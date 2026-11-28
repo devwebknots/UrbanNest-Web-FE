@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import UNPopup from '../../../components/common/UNPopup';
 import PMTopBar from '../../../components/layout/PMTopBar';
+import RentalApplicationsPanel from './RentalApplicationsPanel';
 
 const C = {
   primary:     '#002D5B',
@@ -45,6 +46,8 @@ function resolveMediaUrl(u) {
 const TABS = [
   { id: 'all',         label: 'All' },
   { id: 'ownership',   label: 'Ownership' },
+  // Phase 3 Stage 3.5 — submitted rental applications (Marketplace and PM Website).
+  { id: 'applications', label: 'Rental Applications' },
   { id: 'onboarding',  label: 'Onboarding',  future: true },
   { id: 'maintenance', label: 'Maintenance', future: true },
   { id: 'financial',   label: 'Financial',   future: true },
@@ -494,11 +497,13 @@ export default function PMApprovalsOverview() {
   // Panel + modal state
   const [panelRecord,   setPanelRecord]   = useState(null);
   const [rejectTarget,  setRejectTarget]  = useState(null);
+  const [appCount,      setAppCount]      = useState(0);
 
   const token   = localStorage.getItem('access_token');
   const headers = { 'Content-Type':'application/json', Authorization:`Bearer ${token}` };
 
   const fetchApprovals = useCallback(async () => {
+    if (activeTab === 'applications') return;   // own panel, own endpoint (received/)
     setLoading(true); setError(null);
     try {
       const params = new URLSearchParams();
@@ -601,6 +606,7 @@ export default function PMApprovalsOverview() {
   const tabCounts = {
     all:       approvals.length,
     ownership: approvals.filter(a=>a.category==='ownership').length,
+    applications: appCount,
   };
 
   const filteredRows = approvals.filter(row => {
@@ -677,6 +683,7 @@ export default function PMApprovalsOverview() {
             })}
           </div>
 
+          {activeTab === 'applications' ? <RentalApplicationsPanel onCount={setAppCount} /> : (<>
           {/* ── 4-column top panel ─────────────────────────── */}
           <div style={{ display:'flex', gap:14, marginBottom:22, alignItems:'stretch' }}>
 
@@ -907,6 +914,7 @@ export default function PMApprovalsOverview() {
               </table>
             )}
           </div>
+          </>)}
 
           <p style={{ textAlign:'center', fontFamily:F.body, fontSize:10, color:C.textTert, margin:'16px 0 8px', letterSpacing:'0.04em' }}>© 2026 URBANNEST. ALL RIGHTS RESERVED.</p>
         </div>

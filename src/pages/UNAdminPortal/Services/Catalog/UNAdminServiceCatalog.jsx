@@ -168,6 +168,8 @@ function buildFormData(form) {
   fd.append('price_unit', form.price_unit);
   fd.append('icon', form.icon || 'ti-package');
   fd.append('display_order', form.display_order || 0);
+  fd.append('service_code', form.service_code || '');
+  fd.append('allows_quantity', form.allows_quantity ? 'true' : 'false');
   if (form.start_date)       fd.append('start_date',       form.start_date);
   if (form.end_date)         fd.append('end_date',         form.end_date);
   if (form.scheduled_status) fd.append('scheduled_status', form.scheduled_status);
@@ -177,10 +179,25 @@ function buildFormData(form) {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const PRICE_UNIT_LABELS = {
-  PER_UNIT: 'Per Unit', PER_MONTH: 'Per Month',
-  PER_PROPERTY: 'Per Property', FLAT_FEE: 'Flat Fee',
-};
+// Phase 3 Stage 3.5 — price units are no longer hardcoded here. They are the
+// UN Dropdown PRICE_UNIT options, served by /api/admin/services/references/
+// (price_units: [{ref_code, ref_value}]). Loaded once per page and shared.
+let _priceUnitsPromise = null;
+function loadPriceUnits() {
+  if (!_priceUnitsPromise) {
+    _priceUnitsPromise = apiGetReferences()
+      .then(d => (d.price_units || []).map(u => ({ value: u.ref_code, label: u.ref_value })))
+      .catch(() => { _priceUnitsPromise = null; return []; });
+  }
+  return _priceUnitsPromise;
+}
+function usePriceUnits() {
+  const [units, setUnits] = useState([]);
+  useEffect(() => { let live = true; loadPriceUnits().then(u => { if (live) setUnits(u); }); return () => { live = false; }; }, []);
+  const labels = {};
+  units.forEach(u => { labels[u.value] = u.label; });
+  return { units, labels };
+}
 
 const RECEIVER_OPTIONS = [
   { value: 'INDEPENDENT_PM',   label: 'Independent PM' },
@@ -242,8 +259,8 @@ function fmtDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
 }
 
-function priceShort(service) {
-  const unit = (PRICE_UNIT_LABELS[service.price_unit] || '').split(' ')[1] || 'Unit';
+function priceShort(service, labels = {}) {
+  const unit = labels[service.price_unit] || service.price_unit || 'Unit';
   return `$${parseFloat(service.price || 0).toFixed(0)}/${unit}`;
 }
 
@@ -304,6 +321,7 @@ function ErrorBanner({ message, onDismiss }) {
 
 // ─── Service Detail Panel ─────────────────────────────────────────────────────
 function ServiceDetailPanel({ service, onClose, onEdit, onDelete, onStatusChange }) {
+  const { labels: priceUnitLabels } = usePriceUnits();
   const [toggling, setToggling] = useState(false);
   const isActive = service.status === 'ACTIVE';
 
@@ -369,7 +387,7 @@ function ServiceDetailPanel({ service, onClose, onEdit, onDelete, onStatusChange
             <div>
               <p style={{ fontFamily: F.body, fontSize: 10, fontWeight: 700, color: C.textTertiary, letterSpacing: '0.08em', textTransform: 'uppercase', margin: '0 0 8px' }}>Pricing Model</p>
               <span style={{ fontFamily: F.headline, fontSize: 'clamp(18px, 1.8vw, 22px)', fontWeight: 700, color: C.textPrimary }}>${service.price}</span>
-              <span style={{ fontFamily: F.body, fontSize: 13, color: C.textSecondary, marginLeft: 4 }}>/ {PRICE_UNIT_LABELS[service.price_unit] || service.price_unit}</span>
+              <span style={{ fontFamily: F.body, fontSize: 13, color: C.textSecondary, marginLeft: 4 }}>/ {priceUnitLabels[service.price_unit] || service.price_unit}</span>
             </div>
             {/* Scheduled Status — only show if set */}
             {service.scheduled_status && (
@@ -405,6 +423,7 @@ function ServiceDetailPanel({ service, onClose, onEdit, onDelete, onStatusChange
 // ─── Add / Edit Modal ─────────────────────────────────────────────────────────
 function ServiceFormModal({ mode, service, onClose, onSaved }) {
   const isEdit = mode === 'edit';
+  const { units: priceUnits, labels: priceUnitLabels } = usePriceUnits();
   const fileInputRef = useRef();
 
   const [form, setForm] = useState({
@@ -415,7 +434,9 @@ function ServiceFormModal({ mode, service, onClose, onSaved }) {
     start_date:        service?.start_date || '',
     end_date:          service?.end_date || '',
     price:             service?.price || '',
-    price_unit:        service?.price_unit || 'PER_UNIT',
+    price_unit:        service?.price_unit || '',
+    service_code:      service?.service_code || '',
+    allows_quantity:   service ? service.allows_quantity !== false : true,
     status:            service?.status || 'ACTIVE',
     scheduled_status:  service?.scheduled_status || '',
     effective_from:    service?.effective_from || '',
@@ -454,6 +475,7 @@ function ServiceFormModal({ mode, service, onClose, onSaved }) {
     if (!form.short_description.trim()) e.short_description = 'Short description is required';
     if (form.receivers.length === 0)    e.receivers = 'Select at least one receiver';
     if (!form.price || isNaN(form.price)) e.price = 'Valid price is required';
+    if (!form.price_unit)               e.price_unit = 'Select a price unit';
     if (Object.keys(e).length) { setErrors(e); return false; }
     return true;
   };
@@ -603,12 +625,12 @@ function ServiceFormModal({ mode, service, onClose, onSaved }) {
               <label style={labelStyle}>Price Unit</label>
               <div style={{ position: 'relative' }}>
                 <div onClick={() => setPriceUnitOpen(o => !o)} style={{ ...inputStyle(), display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', background: priceUnitOpen ? '#E4ECFC' : C.neutral, border: `1px solid ${priceUnitOpen ? '#BFDBFE' : C.border}` }}>
-                  <span style={{ fontSize: 13 }}>{PRICE_UNIT_LABELS[form.price_unit]}</span>
+                  <span style={{ fontSize: 13 }}>{priceUnitLabels[form.price_unit] || form.price_unit || 'Select…'}</span>
                   <SvgChevron direction={priceUnitOpen ? 'up' : 'down'} />
                 </div>
                 {priceUnitOpen && (
                   <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.12)', marginTop: 4 }}>
-                    {Object.entries(PRICE_UNIT_LABELS).map(([val, lbl]) => (
+                    {priceUnits.map(({ value: val, label: lbl }) => (
                       <div key={val} onClick={() => { set('price_unit', val); setPriceUnitOpen(false); }} style={{ padding: '10px 14px', cursor: 'pointer', fontFamily: F.body, fontSize: 13, color: form.price_unit === val ? C.primary : C.textPrimary, fontWeight: form.price_unit === val ? 600 : 400, background: form.price_unit === val ? '#E4ECFC' : 'transparent' }}>
                         {lbl}
                       </div>
@@ -616,6 +638,25 @@ function ServiceFormModal({ mode, service, onClose, onSaved }) {
                   </div>
                 )}
               </div>
+              {errors.price_unit && <p style={errStyle}>{errors.price_unit}</p>}
+            </div>
+          </div>
+
+          {/* Phase 3 Stage 3.5 — billing identity of the service */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+            <div>
+              <label style={labelStyle}>Service Code</label>
+              <input style={inputStyle(errors.service_code)} placeholder="e.g. WEBSITE" value={form.service_code}
+                onChange={(e) => set('service_code', e.target.value.toUpperCase())} />
+              <p style={{ fontFamily: F.body, fontSize: 11, color: C.textTertiary, margin: '4px 0 0' }}>Stable code the billing engine uses. Letters, digits and underscores. Optional.</p>
+              {errors.service_code && <p style={errStyle}>{errors.service_code}</p>}
+            </div>
+            <div>
+              <label style={labelStyle}>Quantity</label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: F.body, fontSize: 13, color: C.textPrimary, marginTop: 10 }}>
+                <input type="checkbox" checked={form.allows_quantity} onChange={(e) => set('allows_quantity', e.target.checked)} />
+                Customers can buy more than one
+              </label>
             </div>
           </div>
 
@@ -712,6 +753,7 @@ function DeleteConfirmModal({ service, onClose, onDeleted }) {
 
 // ─── Service Card ─────────────────────────────────────────────────────────────
 function ServiceCard({ service, onViewDetails }) {
+  const { labels: priceUnitLabels } = usePriceUnits();
   const [hover, setHover] = useState(false);
   return (
     <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ background: C.white, borderRadius: 14, border: `1px solid ${hover ? C.borderMedium : C.border}`, overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'box-shadow 0.2s, border-color 0.2s', boxShadow: hover ? '0 8px 24px rgba(0,45,91,0.10)' : '0 2px 8px rgba(0,0,0,0.04)' }}>
@@ -721,7 +763,7 @@ function ServiceCard({ service, onViewDetails }) {
       <div style={{ padding: '14px 16px 16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
           <h3 style={{ fontFamily: F.headline, fontSize: 16, fontWeight: 700, color: C.textPrimary, margin: 0, lineHeight: 1.3 }}>{service.name}</h3>
-          <span style={{ background: C.primary, color: C.white, borderRadius: 20, padding: '3px 9px', fontFamily: F.body, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{priceShort(service)}</span>
+          <span style={{ background: C.primary, color: C.white, borderRadius: 20, padding: '3px 9px', fontFamily: F.body, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{priceShort(service, priceUnitLabels)}</span>
         </div>
         <p style={{ fontFamily: F.body, fontSize: 9, fontWeight: 700, color: C.textTertiary, letterSpacing: '0.1em', textTransform: 'uppercase', margin: '0 0 6px' }}>
           {service.short_description?.split(' ').slice(0, 4).join(' ').toUpperCase()}

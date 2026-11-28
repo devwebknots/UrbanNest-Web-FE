@@ -126,7 +126,7 @@ function applicationFromServer(household, prev, listingSummary) {
   };
 }
 
-export function ApplicationIntakeProvider({ kind, listingId, unitListingId, listingSummary, invitationToken, basePath, children }) {
+export function ApplicationIntakeProvider({ kind, listingId, unitListingId, siteSlug, listingSummary, invitationToken, basePath, children }) {
   const { user } = useAuth();
   const [application, setApplicationState] = useState(null);
   const [applicant, setApplicantState] = useState(() => emptyApplicant(invitationToken ? 'CO_APPLICANT' : 'PRIMARY'));
@@ -218,7 +218,7 @@ export function ApplicationIntakeProvider({ kind, listingId, unitListingId, list
       try {
         const result = invitationToken
           ? await api.apiAcceptInvitation(invitationToken)
-          : await api.apiStartApplication(kind, listingId, unitListingId);
+          : await api.apiStartApplication(kind, listingId, unitListingId, siteSlug);
         const household = result.household_application;
         const serverApplicant = result.applicant || result.primary_applicant;
         connectedRef.current = true;

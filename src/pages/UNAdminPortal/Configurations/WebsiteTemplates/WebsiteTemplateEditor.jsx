@@ -32,6 +32,8 @@ const S = {
   block: { ...UI2.inset, ...UI2.stack(SP2.sm) },
   sectionBox: { background: C2.white, borderRadius: R2.md, padding: SP2.md, ...UI2.stack(SP2.sm) },
   fieldRow: { display: 'grid', gridTemplateColumns: '1.4fr 1.1fr 1fr auto auto', gap: SP2.sm, alignItems: 'center' },
+  // Stage 3.5: the field's starting value for new websites (second line).
+  fieldExtra: { display: 'grid', gridTemplateColumns: '2.5fr 1fr', gap: SP2.sm, alignItems: 'start', paddingBottom: SP2.sm },
   rowBetween: { ...UI2.row(SP2.sm), justifyContent: 'space-between' },
   error: { ...UI2.inset, background: C2.errorTint, color: C2.errorDark, ...T2.body },
   notice: { ...UI2.inset, background: C2.warningTint, color: C2.warningDark, ...T2.body },
@@ -45,6 +47,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 // ─── Field list (site fields or a section's fields) ──────────────────────────
 function FieldList({ fields, onChange, refs }) {
   const types = refs.field_types || [];
+  const prefill = refs.prefill_sources || [];
   const update = (i, patch) => onChange(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const remove = (i) => onChange(fields.filter((_, j) => j !== i));
   const add = () => {
@@ -60,8 +63,15 @@ function FieldList({ fields, onChange, refs }) {
           <span>Label</span><span>Key</span><span>Type</span><span>Required</span><span />
         </div>
       )}
+      {fields.length > 0 && (
+        <div style={T2.caption}>
+          Under each field: the value new websites start with, and optionally an account detail to use instead
+          (falls back to the default when the account has none). Owners can change both.
+        </div>
+      )}
       {fields.map((f, i) => (
-        <div key={i} style={S.fieldRow}>
+        <React.Fragment key={i}>
+        <div style={S.fieldRow}>
           <input style={UI2.input} value={f.label} placeholder="Label shown to the owner"
             onChange={e => update(i, { label: e.target.value, ...(f._keyTouched ? {} : { key: toFieldKey(e.target.value) || f.key }) })} />
           <input style={UI2.input} value={f.key} onChange={e => update(i, { key: e.target.value, _keyTouched: true })} />
@@ -76,6 +86,24 @@ function FieldList({ fields, onChange, refs }) {
             <i className="ti ti-trash" />
           </button>
         </div>
+        {/* Stage 3.5 — what a new website starts with: the account detail when
+            available and valid, otherwise this default. Owners edit both. */}
+        <div style={S.fieldExtra}>
+          {f.type === 'LONG_TEXT' ? (
+            <textarea style={S.textarea} value={f.default || ''} placeholder="Default text for new websites (optional)"
+              onChange={e => update(i, { default: e.target.value })} aria-label={`Default for ${f.label || f.key}`} />
+          ) : (
+            <input style={UI2.input} value={f.default || ''} placeholder="Default value for new websites (optional)"
+              onChange={e => update(i, { default: e.target.value })} aria-label={`Default for ${f.label || f.key}`} />
+          )}
+          <select style={UI2.select} value={f.prefill || ''} onChange={e => update(i, { prefill: e.target.value })}
+            aria-label={`Pre-fill for ${f.label || f.key}`} title="Fill from the owner's account details when a website is created">
+            <option value="">No pre-fill</option>
+            {prefill.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+            {f.prefill && !prefill.some(o => o.code === f.prefill) && <option value={f.prefill}>{f.prefill} (inactive)</option>}
+          </select>
+        </div>
+        </React.Fragment>
       ))}
       <div><button type="button" style={S.small} onClick={add}><i className="ti ti-plus" /> Add field</button></div>
     </div>
@@ -167,7 +195,12 @@ const toForm = (t) => ({
 
 // Drops UI-only helper flags before sending.
 const toPayload = (form) => {
-  const strip = (fields) => (fields || []).map(({ _keyTouched, ...f }) => f);
+  // Stage 3.5: empty default / pre-fill are not sent (the server stores them only when set).
+  const strip = (fields) => (fields || []).map(({ _keyTouched, default: dflt, prefill, ...f }) => ({
+    ...f,
+    ...(dflt && String(dflt).trim() ? { default: dflt } : {}),
+    ...(prefill ? { prefill } : {}),
+  }));
   const structure = {
     site_fields: strip(form.structure.site_fields),
     pages: form.structure.pages.map(p => ({ ...p, sections: p.sections.map(s => ({ ...s, fields: strip(s.fields) })) })),
@@ -176,6 +209,19 @@ const toPayload = (form) => {
   // Sample content only keeps values for fields the manifest still defines.
   return { ...form, structure, sample_content: pruneContent(form.sample_content, structure) };
 };
+
+// Stage 3.5: copies sample values into the matching fields' defaults.
+function withSampleDefaults(structure, sample) {
+  const apply = (fields, values) => (fields || []).map(f => (values && values[f.key] ? { ...f, default: values[f.key] } : f));
+  return {
+    ...structure,
+    site_fields: apply(structure.site_fields, sample?.site),
+    pages: structure.pages.map(p => ({
+      ...p,
+      sections: p.sections.map(s => ({ ...s, fields: apply(s.fields, sample?.pages?.[p.page]?.[s.section]) })),
+    })),
+  };
+}
 
 export default function WebsiteTemplateEditor({ template, refs, onBack, onSaved }) {
   const [current, setCurrent] = useState(template);       // last server state (null when new)
@@ -336,7 +382,13 @@ export default function WebsiteTemplateEditor({ template, refs, onBack, onSaved 
           </>
           ) : (
             <SectionCard icon="ti-forms" title="Sample content"
-              subtitle="Owner content used only by the UN Admin visual preview. Never part of a published version.">
+              subtitle="Owner content used only by the UN Admin visual preview. Never part of a published version."
+              action={(
+                <button type="button" style={S.small} onClick={() => setStructure(withSampleDefaults(form.structure, form.sample_content))}
+                  title="Copy every sample value into its field's default (Structure tab). Review, then save and publish.">
+                  <i className="ti ti-copy" /> Use as defaults
+                </button>
+              )}>
               <ContentForm structure={form.structure} content={form.sample_content} refs={refs}
                 onChange={sample_content => set({ sample_content })} />
             </SectionCard>

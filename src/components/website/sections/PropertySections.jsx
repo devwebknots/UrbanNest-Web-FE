@@ -175,23 +175,54 @@ export function PropertyGallerySection() {
   const { compact } = useWebsite();
   const { item } = useProperty();
   const [open, setOpen] = useState(null);
-  if (!item || !item.photos.length) return null;
-  const [first, ...rest] = item.photos;
+  const videos = (item && item.videos) || [];
+  if (!item || (!item.photos.length && !videos.length)) return null;
+  // 2026-11-28: a tour video, when there is one, is the main tile (muted,
+  // autoplay, with controls — same as the Marketplace detail hero); photos
+  // follow. The lightbox walks videos then photos.
+  const media = [
+    ...videos.map(url => ({ type: 'video', url })),
+    ...item.photos.map(url => ({ type: 'photo', url })),
+  ];
+  const [first, ...rest] = media;
   const side = rest.slice(0, 2);
-  const lightboxItems = item.photos.map(url => ({ type: 'photo', url }));
+  const lightboxItems = media;
+  const countLabel = [
+    videos.length ? `${videos.length} video${videos.length === 1 ? '' : 's'}` : null,
+    item.photos.length ? `${item.photos.length} photo${item.photos.length === 1 ? '' : 's'}` : null,
+  ].filter(Boolean).join(' · ');
   return (
     <Band style={{ paddingTop: 0, paddingBottom: 24 }}>
       <div style={{ display: 'grid', gridTemplateColumns: compact || !side.length ? '1fr' : '2fr 1fr', gap: 10, height: compact ? 'auto' : 460 }}>
-        <button type="button" onClick={() => setOpen(0)} style={{ padding: 0, border: 'none', cursor: 'zoom-in', background: 'none' }}>
-          <Picture src={first} alt={item.title} height={compact ? 240 : '100%'}>
-            <Tag tone="dark" style={{ position: 'absolute', top: 14, left: 14 }}>{`1 / ${item.photos.length} photos`}</Tag>
-          </Picture>
-        </button>
+        {first.type === 'video' ? (
+          <div style={{ position: 'relative', borderRadius: RADIUS.md, overflow: 'hidden', background: '#0F172A', height: compact ? 240 : '100%' }}>
+            <video src={first.url} muted autoPlay loop playsInline controls
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            <Tag tone="dark" style={{ position: 'absolute', top: 14, left: 14 }}>{countLabel}</Tag>
+            <button type="button" onClick={() => setOpen(0)} aria-label="Open gallery"
+              style={{ position: 'absolute', top: 12, right: 12, border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'zoom-in', background: 'rgba(15,23,42,0.7)', color: '#fff', fontSize: 12 }}>
+              Expand
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setOpen(0)} style={{ padding: 0, border: 'none', cursor: 'zoom-in', background: 'none' }}>
+            <Picture src={first.url} alt={item.title} height={compact ? 240 : '100%'}>
+              <Tag tone="dark" style={{ position: 'absolute', top: 14, left: 14 }}>{`1 / ${countLabel}`}</Tag>
+            </Picture>
+          </button>
+        )}
         {!compact && side.length > 0 && (
           <div style={{ display: 'grid', gridTemplateRows: `repeat(${side.length}, 1fr)`, gap: 10 }}>
-            {side.map((url, i) => (
-              <button key={url} type="button" onClick={() => setOpen(i + 1)} style={{ padding: 0, border: 'none', cursor: 'zoom-in', background: 'none' }}>
-                <Picture src={url} alt="" height="100%" />
+            {side.map((m, i) => (
+              <button key={m.url} type="button" onClick={() => setOpen(i + 1)} style={{ padding: 0, border: 'none', cursor: 'zoom-in', background: 'none' }}>
+                {m.type === 'video' ? (
+                  <div style={{ position: 'relative', height: '100%', borderRadius: RADIUS.md, overflow: 'hidden', background: '#0F172A' }}>
+                    <video src={m.url} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <Tag tone="dark" style={{ position: 'absolute', top: 10, left: 10 }}>Video</Tag>
+                  </div>
+                ) : (
+                  <Picture src={m.url} alt="" height="100%" />
+                )}
               </button>
             ))}
           </div>
@@ -296,7 +327,9 @@ export function IncludedServicesSection({ section }) {
 
 export function AvailableUnitsSection({ section }) {
   const { item } = useProperty();
-  const { compact } = useWebsite();
+  const { compact, actions } = useWebsite();
+  const canApply = useCapability('APPLY_NOW');
+  const applyUnit = canApply && actions && actions.apply ? (u) => actions.apply(item, u.id) : null;
   if (!item || !item.units.length) return null;
   return (
     <DetailBlock title={section.title}>
@@ -310,7 +343,10 @@ export function AvailableUnitsSection({ section }) {
             {!compact && <span>{u.beds !== null && u.beds !== undefined ? `${u.beds} bd` : ''}</span>}
             {!compact && <span>{u.baths !== null && u.baths !== undefined ? `${u.baths} ba` : ''}</span>}
             {!compact && <span>{u.sqft ? `${Number(u.sqft).toLocaleString()} sq ft` : ''}</span>}
-            <span style={{ textAlign: 'right', fontFamily: FONT.heading, fontSize: 17 }}>{u.price || ''}</span>
+            <span style={{ textAlign: 'right', fontFamily: FONT.heading, fontSize: 17 }}>
+              {u.price || ''}
+              {applyUnit && <span style={{ marginLeft: 12 }}><Action small kind="soft" onClick={() => applyUnit(u)}>Apply</Action></span>}
+            </span>
           </div>
         ))}
       </div>
@@ -324,7 +360,9 @@ export function ApplyCtaSection({ section }) {
   const c = useSectionContent(section.section);
   const canApply = useCapability('APPLY_NOW');
   const canTour = useCapability('TOUR_BOOKING');
+  const { actions } = useWebsite();
   if (!item) return null;
+  const onApply = actions && actions.apply ? () => actions.apply(item) : undefined;
   const rows = [
     item.applicationFee && { icon: 'ti-receipt', label: 'Application fee', value: item.applicationFee },
     item.leaseTerm && { icon: 'ti-calendar', label: 'Lease term', value: item.leaseTerm },
@@ -345,7 +383,7 @@ export function ApplyCtaSection({ section }) {
         )}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 20 }}>
-        {canApply && <Action full icon="ti-bolt">{c.button_label || 'Apply Now'}</Action>}
+        {canApply && <Action full icon="ti-bolt" onClick={onApply}>{c.button_label || 'Apply Now'}</Action>}
         {canApply && c.helper_text && <div style={{ textAlign: 'center', fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>{c.helper_text}</div>}
         {canTour && <Action kind="soft" full icon="ti-calendar-event">{c.tour_button_label || 'Schedule a Viewing'}</Action>}
       </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBillingOptions, labelOf, statusLabel } from '../../AccountBilling/billingShared';
 
 if (typeof document !== 'undefined' && !document.getElementById('tabler-icons-cdn')) {
   const l = document.createElement('link');
@@ -134,6 +135,8 @@ function SectionHead({ icon, label, mt }) {
 
 // ─── View detail slide-in panel ───────────────────────────────────────────────
 function DetailPanel({ org, onClose, onApprove, onReject, actionLoading }) {
+  // Phase 3 Stage 3.5 — cycle and status labels from configuration.
+  const { options: billingOptions } = useBillingOptions();
   const [subscription,   setSubscription]   = useState(null);   // null=loading, false=none
   const [paymentMethod,  setPaymentMethod]  = useState(null);
   const [billingLoading, setBillingLoading] = useState(true);
@@ -245,11 +248,11 @@ function DetailPanel({ org, onClose, onApprove, onReject, actionLoading }) {
                 <div>
                   <p style={{ margin:0, fontFamily:F.body, fontSize:'13px', fontWeight:700, color:C.textPrimary }}>{subscription.plan_name || subscription.plan?.name || 'Plan'}</p>
                   <p style={{ margin:'2px 0 0', fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>
-                    {subscription.billing_cycle === 'ANNUAL' ? 'Annual billing' : 'Monthly billing'}
+                    {subscription.billing_cycle ? `${labelOf(billingOptions && billingOptions.billing_cycles, subscription.billing_cycle)} billing` : '—'}
                   </p>
                 </div>
                 <span style={{ fontFamily:F.body, fontSize:'11px', fontWeight:700, color:C.primary, background:'#EFF6FF', padding:'3px 10px', borderRadius:'99px' }}>
-                  {subscription.status || 'TRIAL'}
+                  {subscription.status ? statusLabel(billingOptions, 'subscription', subscription.status) : '—'}
                 </span>
               </div>
               <InfoRow label="Trial start"   value={formatDate(subscription.trial_start)} />

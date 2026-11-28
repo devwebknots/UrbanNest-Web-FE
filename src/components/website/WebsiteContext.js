@@ -7,6 +7,8 @@
 //   mode         'preview' (UN Admin — every action is inert) | 'live' (future)
 //   compact      true when the website is narrower than COMPACT_BELOW
 //   navigate     (pageCode, params?) => void — internal page navigation only
+//   actions      live mode only (Stage 3.5): { apply(item, unitId?) } supplied by
+//                the public website container; {} in preview
 
 import { createContext, useContext } from 'react';
 

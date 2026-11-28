@@ -351,6 +351,25 @@ export default function ListMultiUnits() {
     setTimeout(() => scrollTo(specRef), 0);
   };
 
+  // 2026-11-28 — arriving from a Step 4 compliance link: open that unit on
+  // the named tab and, for a missing deposit, put the cursor in the field.
+  const focusRequestRef = useRef(location.state?.focusUnitListingId
+    ? { id: location.state.focusUnitListingId, tab: location.state.focusTab || 'details', field: location.state.focusField || null }
+    : null);
+  useEffect(() => {
+    const req = focusRequestRef.current;
+    if (!req || !units.some(u => u.id === req.id)) return;
+    focusRequestRef.current = null;          // one-shot
+    openUnit(req.id, req.tab);
+    if (req.field) {
+      setTimeout(() => {
+        const el = document.getElementById('un-multi-security-deposit');
+        if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }, 150);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [units]);
+
   const updateUnit = (unitListingId, patch) => {
     setUnits(prev => prev.map(u => (u.id === unitListingId ? { ...u, ...patch } : u)));
   };
@@ -950,6 +969,7 @@ export default function ListMultiUnits() {
                         <span style={LS.lbl}>Security Deposit ($)</span>
                         <input
                           style={LS.inp}
+                          id="un-multi-security-deposit"
                           value={activeUnit.rentalTerms.securityDeposit}
                           onChange={e => updateUnitTerms(activeUnit.id, { securityDeposit: e.target.value })}
                         />

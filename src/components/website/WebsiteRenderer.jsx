@@ -11,6 +11,9 @@
 //             item = propertyData.detailView(detail payload)
 //
 // plus page (current page code), mode ('preview' | 'live') and onNavigate.
+// Phase 3 Stage 3.5: a live container may also pass `actions`
+// ({ apply(item, unitId?) }) — the Apply button then starts the existing
+// UrbanNest Application Intake. Without it (preview) Apply stays inert.
 //
 // The layout comes from manifest.renderer_key (layout registry below). Pages,
 // sections, order and visibility come from manifest.structure; capabilities
@@ -105,7 +108,7 @@ function PropertyDetailsBody({ pageConfig, mode, compact }) {
   );
 }
 
-export default function WebsiteRenderer({ manifest, content, data, page, mode = 'preview', onNavigate }) {
+export default function WebsiteRenderer({ manifest, content, data, page, mode = 'preview', onNavigate, actions }) {
   const [ref, width] = useContainerWidth();
   const compact = width < COMPACT_BELOW;
   const layout = LAYOUT_REGISTRY[manifest?.renderer_key];
@@ -115,7 +118,8 @@ export default function WebsiteRenderer({ manifest, content, data, page, mode = 
   const ctx = useMemo(() => ({
     manifest, content: content || {}, data: data || {}, page: pageConfig ? pageConfig.page : null,
     mode, compact, layout, navigate: (to, params) => onNavigate && onNavigate(to, params),
-  }), [manifest, content, data, pageConfig, mode, compact, layout, onNavigate]);
+    actions: mode === 'live' ? (actions || {}) : {},
+  }), [manifest, content, data, pageConfig, mode, compact, layout, onNavigate, actions]);
 
   const root = {
     ...themeVars(content?.site), background: V.bg, color: NEUTRAL.text, fontFamily: FONT.body,

@@ -12,6 +12,7 @@
  *   dashboard                    → /admin-portal/dashboard
  *   operations-verifications     → /admin-portal/operations/verifications
  *   operations-applications      → /admin-portal/operations/applications
+ *   operations-payment-review    → /admin-portal/operations/payment-review (Stage 3.5)
  *   operations-license-review    → /admin-portal/operations/license-review
  *   indpm-insight                → /admin-portal/independent-pm/insight
  *   indpm-registry               → /admin-portal/independent-pm/registry
@@ -91,6 +92,8 @@ const NAV_SECTIONS = [
     children: [
       { id: 'operations-verifications',  label: 'Verifications',  route: '/admin-portal/operations/verifications' },
       { id: 'operations-applications',   label: 'Applications',   route: '/admin-portal/operations/applications' },
+      // Phase 3 Stage 3.5 — NEEDS_REVIEW / CHARGED_UNAPPLIED payment review.
+      { id: 'operations-payment-review', label: 'Payment Review', route: '/admin-portal/operations/payment-review' },
       { id: 'operations-license-review', label: 'License Review', route: '/admin-portal/operations/license-review' },
       { id: 'operations-support',        label: 'Support Tickets',route: '/admin-portal/operations/support' },
     ],

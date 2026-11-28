@@ -84,6 +84,8 @@ export function detailView(d) {
     leaseTerm,
     facts,
     photos,
+    // Tour videos (Marketplace detail payload gallery.videos).
+    videos: Array.isArray(gallery.videos) ? gallery.videos.filter(present) : [],
     floorPlans,
     floorPlanName: d.floorPlan ? d.floorPlan.name : null,
     amenities: Array.isArray(d.amenities) ? d.amenities : [],

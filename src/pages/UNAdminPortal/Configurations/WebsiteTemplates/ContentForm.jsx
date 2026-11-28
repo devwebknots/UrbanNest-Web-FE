@@ -20,6 +20,23 @@ const S = {
   color: { width: 40, height: 34, padding: 0, border: `1px solid ${C2.cardBorder}`, borderRadius: R2.md, background: C2.white },
 };
 
+// Stage 3.5: what goes live — empty fields take the template's default (the
+// server applies the same rule on publish and on the public site).
+export function withDefaults(content, structure) {
+  const fill = (fields, values) => {
+    const out = { ...(values || {}) };
+    (fields || []).forEach(f => { if (!out[f.key] && f.default) out[f.key] = f.default; });
+    return out;
+  };
+  const pages = { ...(content?.pages || {}) };
+  (structure?.pages || []).forEach(p => {
+    const secs = { ...(pages[p.page] || {}) };
+    (p.sections || []).forEach(s => { secs[s.section] = fill(s.fields, secs[s.section]); });
+    pages[p.page] = secs;
+  });
+  return { ...(content || {}), site: fill(structure?.site_fields, content?.site), pages };
+}
+
 // Keeps only keys the manifest defines (drops values for removed fields).
 export function pruneContent(content, structure) {
   const out = { site: {}, pages: {} };
@@ -41,7 +58,7 @@ export function pruneContent(content, structure) {
   return out;
 }
 
-function Input({ field, value, onChange, refs }) {
+function Input({ field, value, onChange, refs, markDefaults }) {
   const typeLabel = labelFor(refs.field_types, field.type);
   const common = { value: value || '', onChange: e => onChange(e.target.value), placeholder: typeLabel };
   let control;
@@ -62,13 +79,21 @@ function Input({ field, value, onChange, refs }) {
   }
   return (
     <label style={S.field}>
-      <span style={S.label}>{field.label}{field.required ? ' *' : ''}</span>
+      {/* Owner editor (markDefaults): no field is mandatory — empty fields go
+          live with the template default, so no required marker is shown. */}
+      <span style={S.label}>{field.label}{field.required && !markDefaults ? ' *' : ''}</span>
       {control}
+      {markDefaults && field.default && value === field.default && (
+        <span style={T2.caption}>Template default — edit to personalise</span>
+      )}
+      {markDefaults && field.default && !value && (
+        <span style={T2.caption}>Empty — the template default will be used</span>
+      )}
     </label>
   );
 }
 
-function Group({ title, subtitle, fields, values, onChange, refs, defaultOpen }) {
+function Group({ title, subtitle, fields, values, onChange, refs, defaultOpen, markDefaults }) {
   const [open, setOpen] = useState(defaultOpen);
   if (!fields.length) return null;
   const filled = fields.filter(f => values[f.key]).length;
@@ -82,7 +107,7 @@ function Group({ title, subtitle, fields, values, onChange, refs, defaultOpen })
       {open && (
         <div style={S.grid}>
           {fields.map(f => (
-            <Input key={f.key} field={f} refs={refs} value={values[f.key]} onChange={v => onChange(f.key, v)} />
+            <Input key={f.key} field={f} refs={refs} value={values[f.key]} onChange={v => onChange(f.key, v)} markDefaults={markDefaults} />
           ))}
         </div>
       )}
@@ -90,7 +115,9 @@ function Group({ title, subtitle, fields, values, onChange, refs, defaultOpen })
   );
 }
 
-export default function ContentForm({ structure, content, onChange, refs }) {
+// markDefaults (Stage 3.5, owner editor): flags values still equal to the
+// template's default so owners see what they have not personalised yet.
+export default function ContentForm({ structure, content, onChange, refs, markDefaults = false }) {
   const site = content?.site || {};
   const pages = content?.pages || {};
   const setSite = (key, value) => onChange({ ...content, site: { ...site, [key]: value } });
@@ -101,7 +128,7 @@ export default function ContentForm({ structure, content, onChange, refs }) {
 
   return (
     <div style={UI2.stack(SP2.md)}>
-      <Group title="Site-wide content" fields={structure?.site_fields || []} values={site} onChange={setSite} refs={refs} defaultOpen />
+      <Group title="Site-wide content" fields={structure?.site_fields || []} values={site} onChange={setSite} refs={refs} defaultOpen markDefaults={markDefaults} />
       {(structure?.pages || []).map(p => (
         <div key={p.page} style={UI2.stack(SP2.sm)}>
           <div style={{ ...UI2.text.eyebrow, marginTop: SP2.sm }}>{p.title || labelFor(refs.pages, p.page)}{p.enabled ? '' : ' · hidden'}</div>
@@ -112,7 +139,7 @@ export default function ContentForm({ structure, content, onChange, refs }) {
               fields={s.fields || []}
               values={(pages[p.page] || {})[s.section] || {}}
               onChange={(key, value) => setSection(p.page, s.section, key, value)}
-              refs={refs} defaultOpen={false} />
+              refs={refs} defaultOpen={false} markDefaults={markDefaults} />
           ))}
         </div>
       ))}

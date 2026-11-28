@@ -29,6 +29,9 @@ const NAV_MAIN = [
   { id: 'documents',   label: 'Documents',   icon: 'ti-files',            route: '/landlord-portal/documents' },
   // Phase 5 (Neyora) Step 3 — opens LandlordCalendarPage.jsx (Neyora Calendar widget).
   { id: 'calendar',    label: 'Calendar',    icon: 'ti-calendar',         route: '/landlord-portal/calendar' },
+  // Phase 3 Stage 3.5 — the Website service and billing & payments.
+  { id: 'website',     label: 'Website',     icon: 'ti-world',            route: '/landlord-portal/website' },
+  { id: 'billing',     label: 'Billing',     icon: 'ti-receipt-2',        route: '/landlord-portal/billing' },
 ];
 
 const NAV_BOTTOM = [

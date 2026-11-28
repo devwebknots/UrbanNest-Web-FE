@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBillingOptions, cycleOption, planPriceFor } from '../AccountBilling/billingShared';
 
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
@@ -177,6 +178,7 @@ function SubmissionSuccess({ companyName }) {
 
 export default function OrgPMS_Step7_ReviewSubmit() {
   const navigate = useNavigate();
+  const { options: billingOptions } = useBillingOptions();
 
   const [userName,     setUserName]     = useState('');
   const [summary,      setSummary]      = useState(null);
@@ -258,7 +260,9 @@ export default function OrgPMS_Step7_ReviewSubmit() {
 
   const scenario     = localStorage.getItem('org_pms_scenario');
   const integration  = localStorage.getItem('org_pms_integration_method');
-  const billingCycle = localStorage.getItem('org_pms_billing_cycle') || 'MONTHLY';
+  // Phase 3 Stage 3.5 — the cycle chosen in Step 4; its label and the plan
+  // price for it come from UN Dropdown BILLING_CYCLE (no MONTHLY / ANNUAL).
+  const billingCycle = localStorage.getItem('org_pms_billing_cycle') || '';
 
   const INTEGRATION_LABELS = {
     MANUAL:'Manual Entry', CSV:'CSV Import', API:'API Integration',
@@ -270,10 +274,12 @@ export default function OrgPMS_Step7_ReviewSubmit() {
     C:'Scenario C — Parallel Sync',
   };
 
+  const cycleOpt  = cycleOption(billingOptions, billingCycle);
+  const cyclePlan = planDetails ? planPriceFor(planDetails, billingOptions, billingCycle) : { price: null };
   const planPrice = planDetails
-    ? billingCycle === 'ANNUAL' && planDetails.annual_price
-      ? `$${planDetails.annual_price}/yr`
-      : `$${planDetails.monthly_price}/mo`
+    ? (cyclePlan.price != null
+      ? `${cyclePlan.currency ? cyclePlan.currency + ' ' : ''}${cyclePlan.price} / ${cycleOpt ? cycleOpt.label.toLowerCase() : billingCycle}`
+      : '—')
     : null;
 
   const addonTotal       = addonDetails.reduce((sum, s) => sum + parseFloat(s.effective_price || s.addon_price || s.service_price || 0), 0);
@@ -363,7 +369,7 @@ export default function OrgPMS_Step7_ReviewSubmit() {
                         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'10px 12px', background:C.neutral, borderRadius:'8px', marginBottom:'8px' }}>
                           <div>
                             <p style={{ margin:'0 0 2px', fontFamily:F.body, fontSize:'13px', fontWeight:600, color:C.textPrimary }}>{planDetails.name}</p>
-                            <p style={{ margin:0, fontFamily:F.body, fontSize:'11px', color:C.textSecondary }}>{billingCycle === 'ANNUAL' ? 'Annual billing' : 'Monthly billing'}</p>
+                            <p style={{ margin:0, fontFamily:F.body, fontSize:'11px', color:C.textSecondary }}>{cycleOpt ? `${cycleOpt.label} billing` : (billingCycle || '—')}</p>
                           </div>
                           <div style={{ display:'flex', alignItems:'center', gap:'12px' }}>
                             <span style={{ fontFamily:F.headline, fontSize:'15px', fontWeight:700, color:C.primary }}>{planPrice}</span>

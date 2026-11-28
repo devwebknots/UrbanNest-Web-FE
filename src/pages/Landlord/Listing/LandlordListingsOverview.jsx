@@ -128,6 +128,10 @@ import {
 } from '../../../constants';
 import { C, F } from '../landlordTokens';
 import { getPMListingsOverview } from './listingApi';
+// Phase 3 Stage 3.5 — applications received on this landlord's listings
+// (Marketplace and Property Website), read-only. The same panel PM Approvals →
+// Overview uses, over the existing GET /marketplace/application/received/.
+import RentalApplicationsPanel from '../../PMPortal/Approvals/RentalApplicationsPanel';
 import heroImage from '../../../assets/landlord/listings-hero.jpg';   // Downloads/image 85.png with its baked-in text removed
 import propertyPlaceholder from '../../../assets/landlord/property-placeholder.jpg';
 
@@ -739,6 +743,11 @@ export default function LandlordListingsOverview() {
             />
           )}
         </div>
+      </section>
+
+      {/* ── RENTAL APPLICATIONS: received on these listings (read-only) ── */}
+      <section className="un2-cq" aria-label="Rental applications">
+        <RentalApplicationsPanel />
       </section>
 
       {viewingUnit && (

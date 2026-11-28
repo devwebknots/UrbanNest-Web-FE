@@ -87,7 +87,10 @@ export function Action({ children, kind = 'primary', to, href, onDark = false, f
   // Everything else (apply, booking, form submit, external `href`) is inert
   // in preview mode.
   const internal = Boolean(pageEnabled);
-  const inert = disabled || (mode === 'preview' && !internal && !onClick);
+  // Live (Stage 3.5): an action with nothing behind it (no page, handler or
+  // link — e.g. a capability the platform doesn't run yet) is shown disabled
+  // rather than a button that does nothing.
+  const inert = disabled || (!internal && !onClick && (mode === 'preview' || !href));
   const palette = {
     primary: { background: V.primary, color: NEUTRAL.white, border: '1px solid transparent' },
     accent: { background: V.accent, color: NEUTRAL.white, border: '1px solid transparent' },

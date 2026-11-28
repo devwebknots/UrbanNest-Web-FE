@@ -44,8 +44,8 @@ const DETAIL = {
 const fullData = { properties: { status: 'ready', items: [CARD] }, property: { status: 'ready', item: detailView(DETAIL) } };
 const emptyData = { properties: { status: 'ready', items: [] }, property: { status: 'error', item: null } };
 
-function show(tpl, page, { data = fullData, mode = 'preview', manifest, onNavigate = jest.fn() } = {}) {
-  render(<WebsiteRenderer manifest={manifest || tpl.manifest} content={tpl.content} data={data} page={page} mode={mode} onNavigate={onNavigate} />);
+function show(tpl, page, { data = fullData, mode = 'preview', manifest, onNavigate = jest.fn(), actions } = {}) {
+  render(<WebsiteRenderer manifest={manifest || tpl.manifest} content={tpl.content} data={data} page={page} mode={mode} onNavigate={onNavigate} actions={actions} />);
   return onNavigate;
 }
 
@@ -175,5 +175,58 @@ describe('capabilities and inert preview actions', () => {
     fireEvent.click(screen.getAllByText('Properties')[0]);
     expect(onNavigate).toHaveBeenCalledWith('PROPERTIES', undefined);
     openSpy.mockRestore();
+  });
+});
+
+// Phase 3 Stage 3.5 — the published site's renter actions (live mode only).
+describe('live-mode actions (Stage 3.5)', () => {
+  test('Apply Now calls actions.apply with the property in live mode', () => {
+    const apply = jest.fn();
+    show(T.community, 'PROPERTY_DETAILS', { mode: 'live', actions: { apply } });
+    const button = screen.getByText('Apply Now').closest('button');
+    expect(button).not.toHaveAttribute('data-inert');
+    fireEvent.click(button);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][0].id).toBe('real-7');
+  });
+  test('actions are ignored in preview mode', () => {
+    const apply = jest.fn();
+    show(T.community, 'PROPERTY_DETAILS', { mode: 'preview', actions: { apply } });
+    const button = screen.getByText('Apply Now').closest('button');
+    expect(button).toHaveAttribute('data-inert', 'true');
+    fireEvent.click(button);
+    expect(apply).not.toHaveBeenCalled();
+  });
+  test('a live action with no target (tour booking) is disabled', () => {
+    show(T.community, 'PROPERTY_DETAILS', { mode: 'live', actions: { apply: jest.fn() } });
+    const tour = screen.getByText('Schedule a Viewing').closest('button');
+    expect(tour).toHaveAttribute('data-inert', 'true');
+  });
+});
+
+// 2026-11-28 — a tour video is the main gallery tile on the property page.
+describe('property gallery video (2026-11-28)', () => {
+  const withVideo = detailView({ ...DETAIL, gallery: { ...DETAIL.gallery, videos: ['https://img.test/tour.mp4'] } });
+  const videoData = { ...fullData, property: { status: 'ready', item: withVideo } };
+
+  test('the video is the main tile, before the photos', () => {
+    const { container } = render(
+      <WebsiteRenderer manifest={T.community.manifest} content={T.community.content} data={videoData}
+        page="PROPERTY_DETAILS" mode="live" onNavigate={jest.fn()} />,
+    );
+    const videos = container.querySelectorAll('video');
+    expect(videos.length).toBeGreaterThan(0);
+    expect(videos[0].getAttribute('src')).toBe('https://img.test/tour.mp4');
+    expect(videos[0].muted).toBe(true);
+    expect(screen.getByText('1 video · 2 photos')).toBeInTheDocument();
+  });
+
+  test('without a video the gallery shows the photos as before', () => {
+    const { container } = render(
+      <WebsiteRenderer manifest={T.community.manifest} content={T.community.content} data={fullData}
+        page="PROPERTY_DETAILS" mode="live" onNavigate={jest.fn()} />,
+    );
+    expect(container.querySelectorAll('video').length).toBe(0);
+    expect(screen.getByText('1 / 2 photos')).toBeInTheDocument();
   });
 });
