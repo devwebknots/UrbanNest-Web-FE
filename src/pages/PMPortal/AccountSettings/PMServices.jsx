@@ -3,7 +3,7 @@
 // modals) inside its PMPageShell frame — this file is presentation only.
 //
 // Redesign 2 (client found the first pass cluttered) — each section gets ONE clear presentation:
-//   Header stats   — PMServicesStats (below) = the shared ui/StatsCard (design 6075650184646956507), rendered by PMSubscriptionPage IN THE PAGE
+//   Header stats   — PMServicesStats (below) = the shared slim ui/StatsLine (= PM Transactions, user 2026-11-30), rendered by PMSubscriptionPage IN THE PAGE
 //                    HEADER under the title / subtitle (= Landlord Dashboard hero), not under the tabs (user 2026-11-27)
 //   Gate notice    — plan gate as a soft tinted notice row (UI2.tintRow), only when there is no plan
 //   Included       — open section heading (title · count pill · note │ Manage Plan Limits — no white card around the section,
@@ -20,7 +20,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
-import { NavyGlow, TextLink, Carousel, PhotoCard, StatsCard, StepList } from '../../../components/ui';
+import { NavyGlow, TextLink, Carousel, PhotoCard, StatsLine, StepList } from '../../../components/ui';
 import { C2, TONES2, ACCENT2, accentTone, FS2, R2, SP2, SZ2, T2, UI2, pad } from '../../../constants';
 
 const ON = C2.onDark;
@@ -102,16 +102,16 @@ const S = {
   btnIcon:    UI2.btnIcon,
 };
 
-// ── Header stats (Services tab) = the shared stats card (ui/StatsCard — moved out of this file 2026-11-30, same look;
+// ── Header stats (Services tab) = the shared slim stats strip (ui/StatsLine, user 2026-11-30;
 //    also used by PM Transactions)
 export function PMServicesStats({ ownedCount, subIncludedCount, subAddonCount, availableAddons, activeCampaignsCount }) {
   return (
-    <StatsCard ariaLabel="Services summary" stats={[
-      { icon: 'ti-stack-2',     tone: TONES2.primary,             label: 'Active Services',   value: ownedCount },
-      { icon: 'ti-stack-3',     tone: accentTone(ACCENT2.violet), label: 'In Plan',           value: subIncludedCount },
-      { icon: 'ti-puzzle',      tone: accentTone(ACCENT2.blue),   label: 'Active Add-ons',    value: subAddonCount },
-      { icon: 'ti-circle-plus', tone: accentTone(ACCENT2.teal),   label: 'Available Add-ons', value: availableAddons },
-      { icon: 'ti-speakerphone', tone: accentTone(ACCENT2.rose),  label: 'Active Campaigns',  value: activeCampaignsCount },
+    <StatsLine ariaLabel="Services summary" stats={[
+      { icon: 'ti-stack-2',     label: 'Active Services',   value: ownedCount },
+      { icon: 'ti-stack-3',     label: 'In Plan',           value: subIncludedCount },
+      { icon: 'ti-puzzle',      label: 'Active Add-ons',    value: subAddonCount },
+      { icon: 'ti-circle-plus', label: 'Available Add-ons', value: availableAddons },
+      { icon: 'ti-speakerphone', label: 'Active Campaigns',  value: activeCampaignsCount },
     ]} />
   );
 }

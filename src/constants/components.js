@@ -588,6 +588,13 @@ UI2.stepForm = {
 // long step lists (5+): the step column scrolls by itself; xs inset so the current step's halo isn't clipped
 UI2.stepForm.stepsScroll = { ...UI2.stepForm.steps, minHeight: 0, overflowY: 'auto', paddingLeft: SP2.xs, marginLeft: -SP2.xs, paddingBottom: LAYOUT2.pageBottom };
 
+// ── Stats card surface — white → lightest-blue wash + the corner curve (ui/StatsSwoosh). Single source: StatsCard · StatsLine.
+UI2.statsWash = {
+  ...UI2.card, background: `linear-gradient(90deg, ${C2.white} 0%, ${C2.primaryWash} 55%, ${C2.primaryTint} 100%)`,
+  position: 'relative', overflow: 'hidden',
+};
+UI2.statsSwoosh = { position: 'absolute', right: 0, bottom: 0, width: '45%', height: '100%', pointerEvents: 'none' };
+
 // ── Details list with the label ABOVE the value — single source: PM Subscription & Billing (Commercial Entity Info / Linked
 //    Bank Accounts) · Org PMS onboarding (Review). 12 above / below each hairline (un2-row-divided), first row starts flush,
 //    caps label (UI2.capsLabel) → value 4, value 14 · 400.   <div className="un2-row-divided" style={UI2.detail.row(i === 0)}>
