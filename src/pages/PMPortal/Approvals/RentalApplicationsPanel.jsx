@@ -22,6 +22,7 @@
 // call the same backend service; statuses and labels come from the API.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import ScreeningWorkspace from './ScreeningWorkspace';
 import { apiScreeningListings, apiInitiateListing, apiInitiateApplication } from './screeningApi';
 
@@ -73,7 +74,9 @@ function Detail({ appId, onClose, sourceLabel }) {
     const url = URL.createObjectURL(await res.blob());
     window.open(url, '_blank', 'noopener');
   };
-  return (
+  // Portal to <body>: inside PMPageShell the scrolling content is its own stacking layer, so the page top bar would
+  // cover this drawer's title and Close button.
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.35)', zIndex: 50, display: 'flex', justifyContent: 'flex-end' }} onClick={onClose}>
       <div style={{ width: 480, maxWidth: '100%', background: C.white, height: '100%', overflowY: 'auto', padding: 24, fontFamily: F.body }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -110,7 +113,8 @@ function Detail({ appId, onClose, sourceLabel }) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

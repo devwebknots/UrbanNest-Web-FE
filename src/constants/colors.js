@@ -121,6 +121,8 @@ export const C2 = {
   heroWaveBase:   '#B9CDF1',   // … deepening to this blue mid-way (then softening to chipBlue at the bottom edge)
   skeleton:       '#E2E8F0',
   photoBadge:     'rgba(11, 29, 58, 0.62)',      // dark translucent label on a photo (PropertyCard type tag)
+  photoGlass:     'rgba(11, 29, 58, 0.45)',      // smoked navy GLASS on a photo (UI2.photoTagGlass) — keeps white text readable on bright photos
+  photoGlassText: '0 1px 2px rgba(11, 29, 58, 0.35)', // text-shadow for white text on photoGlass
 
   // Text
   textPrimary:    '#1E293B',
@@ -225,6 +227,20 @@ export const CHART2 = {
   gridOnDark:       C2.onDark.borderSoft,
 };
 
+// Approval / application statuses — one colour per status for charts (MultiLineChart series, SegmentDonut)
+// and their legend keys. Calm app palette: brand blue · navy · green for real success (approved) · red (warnings) · grey. No yellow.
+export const STATUS2 = {
+  submitted: '#0659B2',          // brand blue (G2.brandButton end)
+  pending:   '#7AAAF8',          // light primary blue (ACCENT2.blue bar end)
+  approved:  '#16A34A',          // success green (C2.successStrong) — approved is a real success state
+  rejected:  '#D93636',          // red (GSTOPS2.error start)
+  expired:   '#CBD5E1',          // grey
+  track:     '#EEF3FB',          // donut ring behind the segments
+  // Status Breakdown ring as ONE blue gradient (SegmentDonut ramp), dark → light — existing app blues only:
+  // brand blue (G2.brandButton end) → primary → light primary (ACCENT2.blue bar end) → soft bar blue (CHART2.bar)
+  ramp:      ['#0659B2', '#2563EB', '#7AAAF8', '#BFD4FB'],
+};
+
 export const ILLUS2 = {
   personBack:     '#C7D7F5',
   personBackBody: '#DCE6F8',
@@ -274,6 +290,10 @@ export const G2 = {
   button:        'linear-gradient(135deg, #03264C 0%, #0659B2 100%)',
   // Mobile app "brand" button: gradients.button left → right (UrbanNestMobile/src/components/Button.tsx)
   brandButton:   'linear-gradient(90deg, #03264C 0%, #0659B2 100%)',
+  // Create Listing stepper: current-step badge = white face inside a brand-gradient ring (padding-box / border-box trick)
+  stepRing:      'linear-gradient(#FFFFFF, #FFFFFF) padding-box, linear-gradient(135deg, #03264C 0%, #0659B2 100%) border-box',
+  stepLead:      'linear-gradient(90deg, #3B82F6 0%, rgba(59, 130, 246, 0.22) 100%)',   // connector after the current step: one continuous blue fade over the full track (no hard split)
+  stepTrack:     'rgba(11, 42, 91, 0.12)',                                               // stepper connector track — navy tint, stays visible on the light-blue wave backdrop
   menuSelected:  'linear-gradient(90deg, #EFF6FF 0%, #DBEAFE 100%)',   // dropdown (FilterMenu) selected row: C2.primaryTint → C2.primarySoft, left → right
   brandBar:      'linear-gradient(180deg, #0659B2 0%, #03264C 100%)',   // same dark brand gradient, vertical — selected-row indicator pill
   primaryButton: `linear-gradient(135deg, ${GSTOPS2.primary[0]} 0%, ${GSTOPS2.primary[1]} 100%)`,
@@ -317,6 +337,8 @@ export const G2 = {
   // Property hero (full-bleed photo): readable left text column + soft base for the thumbnail strip
   propertyHeroScrim: 'linear-gradient(90deg, rgba(7,21,38,0.82) 0%, rgba(9,40,80,0.62) 28%, rgba(9,40,80,0.18) 52%, rgba(9,40,80,0) 70%)',
   propertyHeroBase:  'linear-gradient(180deg, rgba(7,21,38,0) 55%, rgba(7,21,38,0.45) 100%)',
+  // Soft navy shade rising from the bottom of a photo (UI2.photoShade) — white text on it, photo stays sharp, no box
+  photoShade:    'linear-gradient(180deg, rgba(11,29,58,0.08) 0%, rgba(11,29,58,0.2) 30%, rgba(11,29,58,0.62) 64%, rgba(11,29,58,0.88) 100%)',
   imageDark:     'linear-gradient(180deg, rgba(11,29,58,0) 0%, rgba(11,29,58,0.92) 70%, #0B1D3A 100%)',
   // Sidebar promo (NavF):
   //   photoMask  — alpha mask: photo fades in from fully transparent, so it melts into
@@ -411,7 +433,7 @@ export const G2 = {
 };
 
 // Radii — same scale as mobile `borderRadius`
-export const R2 = { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, xxl: 20, header: 28, button: 7, pill: 9999, round: '50%' };
+export const R2 = { xs: 4, sm: 6, md: 8, panel: 10, lg: 12, xl: 16, xxl: 20, header: 28, button: 7, pill: 9999, round: '50%' };   // panel 10 = compact summary card (PM Services stats)
 
 // Shadows — web equivalents of mobile `shadows`
 export const SH2 = {
@@ -439,6 +461,10 @@ export const SH2 = {
   controlHover: '0 2px 4px rgba(16, 24, 40, 0.08), 0 6px 14px rgba(30, 64, 124, 0.14)',
   darkButton:   '0 6px 14px rgba(15, 23, 42, 0.25)',
   brandButton:  '0 6px 14px rgba(3, 38, 76, 0.28)',
+  stepDone:     '0 4px 10px -2px rgba(3, 38, 76, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22)',   // stepper ✓ badge: lift + glossy top edge
+  stepCurrent:  '0 0 0 4px rgba(6, 89, 178, 0.10), 0 6px 14px -4px rgba(3, 38, 76, 0.30)',      // stepper current badge: soft blue halo + lift
+  stepTodo:     '0 0 0 2px #FFFFFF, 0 4px 10px -2px rgba(3, 38, 76, 0.22)',                      // stepper upcoming badge: white rim + soft navy lift so it never melts into the light-blue backdrop
+  stepPulse:    '0 0 0 2px rgba(6, 89, 178, 0.35)',                                               // stepper current badge: breathing outer ring
   lightButton:  '0 4px 12px rgba(3, 38, 76, 0.22)',
   focus:      '0 0 0 3px rgba(37, 99, 235, 0.12)',
   successBadge: '0 10px 24px -6px rgba(3, 38, 76, 0.45), 0 0 0 6px rgba(255, 255, 255, 0.18)',   // SuccessModal check badge: lift + soft white halo

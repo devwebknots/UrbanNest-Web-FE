@@ -107,6 +107,10 @@ export const T2 = {
   // Open page hero (OpenHero — list pages like Portfolio): big Playfair title + Inter sub line
   pageHeroTitle:  { fontFamily: F2.heading, fontSize: FS2.xxxl, fontWeight: FW2.semibold, lineHeight: LH2.tight, letterSpacing: LS2.tighter, color: C2.navyDeep },
   pageHeroSub:    { fontFamily: F2.body, fontSize: FS2.md, fontWeight: FW2.regular, lineHeight: LH2.body, color: C2.textSecondary },
+  // THE v2 page heading — single source for every light page / hero title: WaveHero (Portfolio "Property List"),
+  // ProfileHero (Dashboard), ListingsHero, DetailHeader (property / unit), Create Listing wizard, PM Approvals.
+  // Playfair 24 semibold navy. Subtitle = T2.lead (Playfair 13 grey), SP2.xs below. Spread it — never re-type these values.
+  heroHeading:    { fontFamily: F2.heading, fontSize: FS2.xxxl, fontWeight: FW2.semibold, lineHeight: LH2.snug, letterSpacing: LS2.tight, color: C2.navyDeep },
   pageTitle:     { fontFamily: F2.heading, fontSize: FS2.xl, fontWeight: FW2.semibold, lineHeight: LH2.heading, letterSpacing: LS2.snug, color: C2.textPrimary },
   sectionTitle:   { fontFamily: F2.heading, fontSize: FS2.lg, fontWeight: FW2.semibold, lineHeight: LH2.heading, letterSpacing: LS2.snug, color: C2.textPrimary },
   brandTitle:     { fontFamily: F2.heading, fontSize: FS2.xl, fontWeight: FW2.semibold, color: C2.white },
@@ -136,5 +140,8 @@ export const T2 = {
   figureMd:       { fontFamily: F2.body, fontSize: FS2.xxxl, fontWeight: FW2.medium, lineHeight: LH2.none, letterSpacing: LS2.tight, color: C2.navyDeep },
   // KPI figure: big numbers in KPI strips / target blocks — Inter 20px Regular (one standard for every KPI value)
   kpiValue:       { fontFamily: F2.body, fontSize: FS2.xxl, fontWeight: FW2.regular, lineHeight: LH2.none, letterSpacing: LS2.tight, color: C2.navyDeep },
+  // SMALL FIGURE — the 16px / 400 version of kpiValue for amounts inside a card (PM Services add-on price) and the mini
+  // stats row (HeroStats size="sm"). Same family / weight / colour, one size step down (user 2026-11-27).
+  cardFigure:     { fontFamily: F2.body, fontSize: FS2.lg, fontWeight: FW2.regular, lineHeight: LH2.none, letterSpacing: LS2.tight, color: C2.navyDeep },
   price:          { fontFamily: F2.body, fontSize: FS2.md, fontWeight: FW2.semibold, lineHeight: LH2.heading, color: C2.textPrimary },
 };

@@ -90,6 +90,8 @@ export { default as TabBar } from './TabBar';
 export { default as MetricBar } from './MetricBar';
 export { default as ActionTile } from './ActionTile';
 export { default as MediaListItem } from './MediaListItem';
+export { default as MediaCard } from './MediaCard';
+export { default as PhotoCard } from './PhotoCard';   // vertical photo card: inset photo + glass tags · title · text · hairline footer (PM Services, PM Subscription plans)   // horizontal page card: flush photo │ status · title · text · small actions (PM Services Included)
 export { default as PropertyCard, OptionsMenu } from './PropertyCard';
 export { default as PropertyRow } from './PropertyRow';
 export { default as SectionHeader } from './SectionHeader';
@@ -97,6 +99,7 @@ export { default as DataTable } from './DataTable';
 export { default as ProfileHero } from './ProfileHero';
 export { default as WaveHero } from './WaveHero';
 export { default as ListingsHero } from './ListingsHero';
+export { default as HeroStats } from './HeroStats';   // Listings hero stats row (round icon · caps label · figure, hairline split) — reusable on its own
 export { default as OpenHero } from './OpenHero';
 export { default as KpiStrip } from './KpiStrip';
 export { default as AssetRow } from './AssetRow';
@@ -106,17 +109,27 @@ export { default as Particles } from './Particles';   // falling leaves / rain o
 export { default as ActionTray } from './ActionTray';
 export { default as DetailHeader } from './DetailHeader';
 export { default as StatGroup } from './StatGroup';
+export { default as StatSpark } from './StatSpark';   // tiny month bars + % (StatGroup value)
 export { default as FactCard } from './FactCard';
-export { default as FilterMenu } from './FilterMenu';
+export { default as FilterMenu, filterTrigger } from './FilterMenu';
 export { default as PhotoBento } from './PhotoBento';
-export { BarChart, DonutChart, Sparkline, LineChart, Gauge, ProgressRing, MiniBars } from './Charts';
+export { BarChart, DonutChart, Sparkline, LineChart, Gauge, ProgressRing, MiniBars, MultiLineChart, SegmentDonut, rampColor, segmentMidpoints } from './Charts';
 
 // Forms + wizards (Create Listing is the reference) — VERSION 2 FORM STANDARD documented at the top of FormField.jsx:
 //   Stepper (numbered steps) · FormField + ReadField + FIELD2 (caps label · standard field boxes) ·
 //   Switch · Checkbox · RadioPill · ChoiceTile (amenity picker) · MapPreview (static map) · WizardFooter (sticky bar)
 export { default as Stepper } from './Stepper';
+export { default as StepList } from './StepList';   // VERTICAL step list beside a form (PM My Profile) — <Grid layout="steps">
+export { default as BankArt } from './BankArt';     // bank empty-state illustration (blob · bank · "+" badge) — PM Bank Accounts
+export { default as CardsArt } from './CardsArt';
+export { default as StatsCard } from './StatsCard';   // page-header stats in one white card (icon · label · value · note) — PM Services · PM Transactions
+export { default as Carousel } from './Carousel';   // THE sideways card row with the standard round white arrows (UI2.carouselArrow)
+export { default as NavyGlow } from './NavyGlow';
+export { default as PaymentCard } from './PaymentCard';   // payment card visual (masked) — PM Subscription & Billing · Org onboarding Payment
+export { default as LayersArt } from './LayersArt';   // glassy stack-of-layers mark for navy plan-card heads (PM Subscription)   // navy feature-card background (glow + wave band + sweep lines) — PM Subscription banner   // two tilted bank cards — "select an account" empty state (PM Bank Accounts)
+
 export { default as FormField, ReadField, SelectField, IconField, FIELD2 } from './FormField';
-export { Switch, Checkbox, RadioPill, ChoiceTile } from './FormControls';
+export { Switch, Checkbox, RadioPill, RadioMark, CheckMark, ChoiceTile } from './FormControls';
 export { default as MapPreview } from './MapPreview';
 export { default as WizardFooter } from './WizardFooter';
 export { default as SuccessModal } from './SuccessModal';   // celebration pop-up for completed actions (banner · animated check · receipt ticket)

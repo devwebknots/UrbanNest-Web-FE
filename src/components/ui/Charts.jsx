@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Chart, registerables } from 'chart.js';
-import { C2, CHART2, G2, GSTOPS2, SH2, T2, F2, FS2, FW2, LH2, R2, SP2, SZ2, pad, UI2 } from '../../constants';
+import { C2, CHART2, STATUS2, G2, GSTOPS2, SH2, T2, F2, FS2, FW2, LH2, R2, SP2, SZ2, pad, UI2 } from '../../constants';
 
 Chart.register(...registerables);
 
@@ -331,6 +331,195 @@ export function Gauge({ value = 0, max = 100, caption, tone, gradient, dark = fa
         {/* Type presets (fonts.js rules): score = T2.figure (Inter 500 28, same as Portfolio Insights) · "/ max" = number 16px → Inter 600 · caption = T2.label (Inter 400 12) */}
         <div style={{ ...UI2.text.number, fontSize: FS2.lg, color: dark ? C2.onDark.textSoft : C2.textSecondary, marginTop: SP2.xs }}>/ {max}</div>
         {caption && <div style={{ ...T2.label, color: dark ? C2.onDark.textMuted : T2.label.color, marginTop: SP2.xs }}>{caption}</div>}
+      </div>
+    </div>
+  );
+}
+
+// hex colour → rgba() with alpha (fills / halos tinted in a series' own colour)
+const hexA = (hex, a) => {
+  const [r, g, b] = [1, 3, 5].map(k => parseInt(String(hex).slice(k, k + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+};
+
+// Peak marker: the highest point (latest one on a tie) gets a soft halo in its series colour and a tinted
+// "Series: value" pill above it — always visible, so the key number reads without hovering.
+const peakPlugin = {
+  id: 'un2Peak',
+  afterDatasetsDraw(chart) {
+    let best = null;
+    chart.data.datasets.forEach((ds, di) => {
+      if (chart.getDatasetMeta(di).hidden) return;
+      ds.data.forEach((raw, ix) => {
+        const v = Number(raw) || 0;
+        if (v > 0 && (!best || v > best.v || (v === best.v && ix > best.ix))) best = { v, ix, di };
+      });
+    });
+    if (!best) return;
+    const ds = chart.data.datasets[best.di];
+    const pt = chart.getDatasetMeta(best.di).data[best.ix];
+    if (!pt) return;
+    const { ctx, chartArea } = chart;
+    const color = ds.borderColor;
+    const text = `${ds.label}: ${best.v}`;
+    ctx.save();
+    // halo round the point
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, SP2.md, 0, Math.PI * 2);
+    ctx.fillStyle = hexA(color, 0.18);
+    ctx.fill();
+    // label pill above it (kept inside the chart's width)
+    ctx.font = `${FW2.semibold} ${FS2.sm}px ${F2.body}`;
+    const w = ctx.measureText(text).width + SP2.md * 2;
+    const h = FS2.sm + SP2.md;
+    const x = Math.max(chartArea.left, Math.min(pt.x - w / 2, chart.width - w));
+    const y = Math.max(SP2.xxs, pt.y - SP2.md - SP2.xs - h);   // never above the canvas top
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, h / 2); else ctx.rect(x, y, w, h);
+    ctx.fillStyle = hexA(color, 0.16);
+    ctx.fill();
+    ctx.fillStyle = C2.textPrimary;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + w / 2, y + h / 2);
+    ctx.restore();
+  },
+};
+
+// Multi-series trend line with axes — one smooth line per series (e.g. Submitted · Approved · Rejected):
+// white-ringed points, a soft fade under EACH line in its own colour, dashed horizontal grid, flat (unrotated)
+// x labels, the peak point ringed + labelled ("Approved: 3"), white tooltip listing every series.
+// Fills its parent (give the parent a height). Pair with legend chips (dot · name · count) on the page.
+// Props: labels, series [{ label, values, color (hex) }], emptyMax (y max when everything is 0), ariaLabel
+//   <div style={{ position: 'relative', height: SZ2.chart }}>
+//     <MultiLineChart labels={weeks} series={[{ label: 'Submitted', values: s, color: STATUS2.submitted }, …]} />
+//   </div>
+export function MultiLineChart({ labels = [], series = [], emptyMax = 4, ariaLabel = 'Trend chart' }) {
+  const ref = useChart(() => {
+    const tickFont = { size: FS2.sm, family: F2.body };
+    const maxVal = Math.max(0, ...series.flatMap(s => s.values || []));
+    return {
+      type: 'line',
+      plugins: [peakPlugin],
+      data: {
+        labels,
+        datasets: series.map(s => ({
+          label: s.label,
+          data: s.values,
+          borderColor: s.color, borderWidth: 2.5, tension: 0.4,
+          fill: 'origin',
+          backgroundColor: ({ chart }) => {
+            const { ctx, chartArea } = chart;
+            if (!chartArea) return hexA(s.color, 0.12);
+            const g = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            g.addColorStop(0, hexA(s.color, 0.24));
+            g.addColorStop(1, hexA(s.color, 0));
+            return g;
+          },
+          pointRadius: 4, pointHoverRadius: 6, pointBorderWidth: 2,
+          pointBackgroundColor: C2.white, pointBorderColor: s.color,
+        })),
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        layout: { padding: { top: SP2.huge + SP2.xs, right: SP2.md } },   // room for the peak label (halo + gap + pill)
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: C2.white, titleColor: C2.navyDeep, bodyColor: C2.textSecondary,
+            titleFont: { size: FS2.sm, weight: FW2.semibold, family: F2.body }, bodyFont: { size: FS2.xs, family: F2.body },
+            padding: SP2.sm, cornerRadius: R2.md, caretSize: SP2.sm, boxPadding: SP2.xs, usePointStyle: true,
+            borderColor: C2.border, borderWidth: 1,
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false }, border: { display: true, color: C2.border },
+            ticks: { font: tickFont, color: CHART2.tick, maxRotation: 0, minRotation: 0, autoSkip: true, autoSkipPadding: SP2.sm },
+          },
+          y: {
+            beginAtZero: true, suggestedMax: maxVal > 0 ? undefined : emptyMax,
+            border: { display: false, dash: [SP2.xs, SP2.xs] }, grid: { color: C2.border },   // dashed horizontal guides
+            ticks: { font: tickFont, color: CHART2.tick, maxTicksLimit: 5, precision: 0 },
+          },
+        },
+      },
+    };
+  }, [JSON.stringify(labels), JSON.stringify(series)]);
+  return <canvas ref={ref} role="img" aria-label={ariaLabel}>{ariaLabel}</canvas>;
+}
+
+// Colour at position t (0–1) along a ramp of hex stops — colours a SegmentDonut legend dot so it matches its
+// part of a gradient ring:  rampColor(STATUS2.ramp, 0.25)
+export function rampColor(ramp = [], t = 0) {
+  if (!ramp.length) return C2.primary;
+  if (ramp.length === 1) return ramp[0];
+  const x = Math.max(0, Math.min(1, t)) * (ramp.length - 1);
+  const i = Math.min(Math.floor(x), ramp.length - 2);
+  const f = x - i;
+  const rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+  const a = rgb(ramp[i]);
+  const b = rgb(ramp[i + 1]);
+  return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * f).toString(16).padStart(2, '0')).join('');
+}
+
+// Where each non-zero part's middle sits along the ring (0–1), in the same order — pair with rampColor:
+//   segmentMidpoints([{ value: 4 }, { value: 2 }]) → [0.333, 0.833]
+export function segmentMidpoints(segments = []) {
+  const parts = segments.filter(s => Number(s.value) > 0);
+  const total = parts.reduce((n, s) => n + Number(s.value), 0) || 1;
+  let acc = 0;
+  return parts.map(s => { const v = Number(s.value); const mid = (acc + v / 2) / total; acc += v; return mid; });
+}
+
+// Segment donut — several parts of one whole (status breakdown), rounded segment ends with a small
+// gap, total + caption in the centre. Empty (all 0) → plain track ring with 0 in the middle.
+// Colours: each segment's own `color`, OR `ramp` (hex stops, dark → light) paints the whole ring as ONE continuous
+// gradient running clockwise from 12 o'clock (conic) — parts are told apart by the gaps; colour their legend dots
+// with rampColor(ramp, segmentMidpoints(segments)[i]).
+// Props: segments [{ label, value, color }], ramp (optional), value (centre figure, default the sum),
+//        label (centre caption), size (default SZ2.donut)
+//   <SegmentDonut label="Total" ramp={STATUS2.ramp} segments={[{ label: 'Pending', value: 3 }, …]} />
+export function SegmentDonut({ segments = [], ramp, value, label, size = SZ2.donut }) {
+  const parts = segments.filter(s => Number(s.value) > 0);
+  const total = parts.reduce((n, s) => n + Number(s.value), 0);
+  const ref = useChart(() => {
+    // One gradient around the whole ring (conic from the top); diagonal linear fallback for older browsers
+    const ringFill = ({ chart }) => {
+      const a = chart.chartArea;
+      if (!a) return ramp[0];
+      const { ctx } = chart;
+      const g = ctx.createConicGradient
+        ? ctx.createConicGradient(-Math.PI / 2, (a.left + a.right) / 2, (a.top + a.bottom) / 2)
+        : ctx.createLinearGradient(a.left, a.top, a.right, a.bottom);
+      ramp.forEach((c, i) => g.addColorStop(i / (ramp.length - 1), c));
+      return g;
+    };
+    const fills = !parts.length ? [STATUS2.track] : (ramp && ramp.length > 1 ? ringFill : parts.map(s => s.color));
+    return {
+      type: 'doughnut',
+      data: {
+        labels: parts.length ? parts.map(s => s.label) : ['—'],
+        datasets: [{
+          data: parts.length ? parts.map(s => s.value) : [1],
+          backgroundColor: fills,
+          hoverBackgroundColor: fills,
+          borderWidth: 0, borderRadius: parts.length > 1 ? R2.sm : 0, spacing: parts.length > 1 ? SP2.xxs : 0,
+        }],
+      },
+      options: {
+        responsive: false, cutout: '78%',
+        plugins: { legend: { display: false }, tooltip: { enabled: parts.length > 0 } },
+      },
+    };
+  }, [JSON.stringify(parts), JSON.stringify(ramp || null)]);
+  return (
+    <div style={{ position: 'relative', width: size, height: size }}>
+      <canvas ref={ref} width={size} height={size} role="img" aria-label={`${label || 'Total'} ${value ?? total}`}>{value ?? total}</canvas>
+      <div style={{ ...UI2.center, position: 'absolute', inset: 0, flexDirection: 'column', pointerEvents: 'none' }}>
+        <div style={T2.figure}>{value ?? total}</div>
+        {label && <div style={{ ...T2.label, marginTop: SP2.xs }}>{label}</div>}
       </div>
     </div>
   );

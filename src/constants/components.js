@@ -20,6 +20,7 @@ const CHIP_ICON_ACCENTS = [ACCENT2.blue, ACCENT2.teal, ACCENT2.violet, ACCENT2.r
 
 const center = { display: 'flex', alignItems: 'center', justifyContent: 'center' };
 const rowBetween = (gap = SP2.md) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap });
+const row = (gap = SP2.sm) => ({ display: 'flex', alignItems: 'center', gap });
 const hairline = `1px solid ${C2.borderLight}`;
 // Small caps label used as a card's heading when it has no icon header ("RENT COLLECTION")
 const capsLabel = { ...T2.eyebrow, fontSize: FS2.xs, color: C2.textSecondary, letterSpacing: LS2.wide };
@@ -42,14 +43,29 @@ const btnBase = {
   cursor: 'pointer',
   transition: `filter ${MOTION2.fast}, background ${MOTION2.fast}`,
 };
+// Round icon-only button (top-bar bell, row actions) — defined once: UI2.btn.icon + UI2.btn.rowIcon
+const btnIconRound = (size = SZ2.control.md) => ({
+  ...center, position: 'relative', width: size, height: size, flexShrink: 0, padding: 0,
+  borderRadius: R2.round, border: 'none', background: 'transparent', color: C2.navyDeep, cursor: 'pointer', fontSize: FS2.xl,
+});
+// Soft (secondary) button — light blue fill, navy text. Defined once: UI2.btn.soft + UI2.toolbar.button
+const btnSoft = { ...btnBase, background: C2.chipBlue, color: C2.navy };
+
+// Pill search field wrapper — defined once here so UI2.searchField and UI2.toolbar.search share it
+const searchField = {
+  display: 'flex', alignItems: 'center', gap: SP2.sm, height: SZ2.control.md, padding: pad(0, SP2.sm, 0, SP2.lg),
+  background: C2.white, border: `1px solid ${C2.cardBorder}`, borderRadius: R2.pill, boxShadow: SH2.control,
+};
+// The bare text input inside a search field (top bars, list toolbars)
+const searchInput = { flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontFamily: F2.body, fontSize: FS2.base, color: C2.textPrimary };
 
 // Icon glyph size that fits a given box size
-const glyphFor = (size) => (size >= SZ2.icon.lg ? FS2.xxl : size >= SZ2.icon.md ? FS2.xl : size >= SZ2.icon.sm ? FS2.lg : FS2.base);
+const glyphFor =(size) => (size >= SZ2.icon.lg ? FS2.xxl : size >= SZ2.icon.md ? FS2.xl : size >= SZ2.icon.sm ? FS2.lg : FS2.base);
 
 export const UI2 = {
   // ── Layout helpers ─────────────────────────────────────────────────────────
   center,
-  row:        (gap = SP2.sm) => ({ display: 'flex', alignItems: 'center', gap }),
+  row,
   rowBetween,
   stack:      (gap = SP2.sm) => ({ display: 'flex', flexDirection: 'column', gap }),
   truncate:   { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
@@ -120,6 +136,7 @@ export const UI2 = {
     title:    { fontSize: FS2.base, fontWeight: FW2.semibold, color: C2.textPrimary, lineHeight: LH2.heading },
     // List item title (ListRow) — regular weight (400); pair with UI2.text.meta for its description line
     rowTitle: { fontSize: FS2.base, fontWeight: FW2.regular, color: C2.textPrimary, lineHeight: LH2.heading },   // 400 — every list / item row title
+    rowTitleLg: { fontSize: FS2.md, fontWeight: FW2.regular, color: C2.textPrimary, lineHeight: LH2.heading },   // 14 · 400 — rowTitle one step up (card / block titles inside compact cards, e.g. PM Subscription middle column)
     titleLg:  { fontSize: FS2.md, fontWeight: FW2.semibold, color: C2.textPrimary, lineHeight: LH2.heading },
     titleXl:  { fontFamily: F2.body, fontSize: FS2.lg, fontWeight: FW2.semibold, color: C2.textPrimary, lineHeight: LH2.heading },   // Inter 16 semibold — prominent item title (e.g. distribution channel name)
     body:     { ...T2.body },
@@ -215,7 +232,7 @@ export const UI2 = {
   btn: {
     base:    btnBase,
     brand:   { ...btnBase, background: G2.brandButton, color: C2.white, boxShadow: SH2.brandButton },
-    soft:    { ...btnBase, background: C2.chipBlue, color: C2.navy },
+    soft:    btnSoft,
     light:   { ...btnBase, background: C2.white, color: C2.navy, boxShadow: SH2.lightButton },
     textLink: {
       display: 'inline-flex', alignItems: 'center', gap: SP2.xs, padding: 0, background: 'none', border: 'none', cursor: 'pointer',
@@ -233,9 +250,12 @@ export const UI2 = {
       display: 'inline-flex', alignItems: 'center', gap: SP2.xs, padding: 0, background: 'none', border: 'none', cursor: 'pointer',
       fontFamily: F2.body, fontSize: FS2.sm, fontWeight: FW2.medium, color: C2.primary, whiteSpace: 'nowrap',
     },
-    icon: (size = SZ2.control.md) => ({
-      ...center, position: 'relative', width: size, height: size, flexShrink: 0, padding: 0,
-      borderRadius: R2.round, border: 'none', background: 'transparent', color: C2.navyDeep, cursor: 'pointer', fontSize: FS2.xl,
+    icon: btnIconRound,
+    // Small round tinted row action (eye / ✓ / ✕ in tables and list rows): tone glyph on its soft tint;
+    // on = false → grey + not-allowed (pair with disabled + a title saying why). Single source for every row icon action.
+    rowIcon: (tone = TONES2.primary, on = true) => ({
+      ...btnIconRound(SZ2.icon.xs), fontSize: FS2.sm,
+      color: on ? tone.strong : C2.textSubtle, background: on ? tone.soft : C2.surfaceMuted, ...(on ? {} : { cursor: 'not-allowed' }),
     }),
     iconOutline: (size = SZ2.control.md) => ({
       ...center, width: size, height: size, flexShrink: 0, padding: 0,
@@ -250,6 +270,44 @@ export const UI2 = {
   // STANDARD SMALL BUTTON — fixed width so a column of row actions (View · List · View Unit · Resume) all match.
   // Spread after a button colour: { ...UI2.btn.brand, ...UI2.btnSmStd }  (primary small button = brand colour)
   btnSmStd: { minHeight: SZ2.control.sm, width: SZ2.btnSm.w, padding: pad(0, SP2.sm), fontSize: FS2.sm, gap: SP2.xs, justifyContent: 'center' },
+
+  // STANDARD PHOTO TAG — dark translucent label sitting ON a photo (PropertyCard type label · PM Services add-on ribbon).
+  //   <span style={UI2.photoTag}>Condominium</span>   (position the row of tags per use: absolute top-left SP2.sm)
+  photoTag: {
+    display: 'inline-flex', alignItems: 'center', padding: pad(SP2.xs, SP2.md), borderRadius: R2.pill,
+    background: C2.photoBadge, color: C2.white, fontSize: FS2.sm, fontWeight: FW2.semibold, lineHeight: LH2.heading,
+    backdropFilter: BLUR2.sm, WebkitBackdropFilter: BLUR2.sm, whiteSpace: 'nowrap',
+  },
+
+  // STANDARD GLASS PHOTO TAG (compact) — frosted-glass label ON a card photo (PM Services add-on ribbon / Sample / Added).
+  // Smoked navy glass (C2.photoGlass 45% — a clear 8% fill vanished on bright photos) + white glass edge + frosted-card
+  // blur + soft text shadow, so the white text reads on ANY photo; fixed height SZ2.photoTagSm (20),
+  // 10px Regular white text, 8px side padding. Use it for any small tag over a photo on a card; UI2.photoTag (dark navy,
+  // 12px semibold) stays for the larger Portfolio property-card label.
+  //   <div style={{ position: 'absolute', top: SP2.sm, left: SP2.sm, display: 'flex', gap: SP2.xs }}>
+  //     <span style={UI2.photoTagGlass}>Instant Decision</span>
+  //   </div>
+  photoTagGlass: {
+    display: 'inline-flex', alignItems: 'center', height: SZ2.photoTagSm, boxSizing: 'border-box', padding: pad(0, SP2.sm),
+    borderRadius: R2.pill, border: `1px solid ${C2.onDark.border}`, background: C2.photoGlass, color: C2.white, textShadow: C2.photoGlassText,
+    fontFamily: F2.body, fontSize: FS2.xxs, fontWeight: FW2.regular, lineHeight: LH2.heading, whiteSpace: 'nowrap',
+    backdropFilter: BLUR2.glass, WebkitBackdropFilter: BLUR2.glass,
+  },
+
+  // SHADED PHOTO CAPTION — white text straight on a photo over a soft navy shade (no box, no blur):
+  //   <div style={{ position: 'relative', overflow: 'hidden' }}> <img …/> <span style={UI2.photoShade.layer} />
+  //     <div style={UI2.photoShade.copy}>…white text (C2.onDark)…</div> </div>
+  photoShade: {
+    layer: { position: 'absolute', inset: 0, background: G2.photoShade, pointerEvents: 'none' },
+    copy:  { position: 'absolute', left: SP2.xl, right: SP2.xl, bottom: SP2.md + SP2.xxs, color: C2.white, textShadow: C2.photoGlassText },
+  },
+
+  // STANDARD EXTRA-SMALL BUTTON — use wherever a normal / small button looks bulky or there's no room
+  // (actions inside tiles, dense cards, tight rows). Size only — spread AFTER a colour:
+  //   { ...UI2.btn.brand, ...UI2.btnXs }  ·  { ...UI2.btn.soft, ...UI2.btnXs }  ·  icon: <i style={UI2.btnXsIcon} />
+  // 28 high (SZ2.control.sm — user found 24 too short) · 10 side padding · 11px Medium text · 4 gap. First used: PM Services Included tiles.
+  btnXs:       { minHeight: SZ2.control.sm, padding: pad(0, SP2.sm + SP2.xxs), fontSize: FS2.xs, gap: SP2.xs },
+  btnXsIcon:   { fontSize: FS2.sm },                                                       // 12 — icon inside a btnXs button
 
   // STANDARD COMPACT CONTROL SIZE — every compact control shares it (same box size, same text size):
   //   compact inputs (FIELD2.inputSm) · choice / amenity tiles (ChoiceTile) · any future compact chip-row control
@@ -270,9 +328,41 @@ export const UI2 = {
 
   // ── Inputs ─────────────────────────────────────────────────────────────────
   // Pill search field wrapper (pair with className="un2-focus-ring")
-  searchField: {
-    display: 'flex', alignItems: 'center', gap: SP2.sm, height: SZ2.control.md, padding: pad(0, SP2.sm, 0, SP2.lg),
-    background: C2.white, border: `1px solid ${C2.cardBorder}`, borderRadius: R2.pill, boxShadow: SH2.control,
+  searchField,
+  // Its text input (no box of its own) — every search box: top bars + list toolbars
+  searchInput,
+
+  // ── Open page header block (PM Approvals is the reference) — single source for its vertical rhythm ──
+  //   <section style={UI2.pageHead.block}>
+  //     title (T2.heroHeading) + subtitle (T2.lead)
+  //     <div style={UI2.pageHead.next}>  tabs / toolbar row  </div>      ← SP2.xl under the title
+  //     <div style={UI2.pageHead.stats}> <HeroStats …/> </div>             ← SP2.xxl under that row
+  //   </section>                                                          ← SP2.sm extra air before the first panel
+  pageHead: {
+    block: { paddingBottom: SP2.sm },
+    next:  { marginTop: SP2.xl },
+    stats: { marginTop: SP2.xxl },
+  },
+  // ── Page section (PM Approvals / Listings are the reference) — every section under the header block:
+  //   heading → content LAYOUT2.sectionGap (16) apart, plus SP2.sm extra air above the section (on top of the
+  //   shell's section gap) so each section reads as its own block.  <section style={UI2.pageSection}>…</section>
+  pageSection: { display: 'flex', flexDirection: 'column', gap: LAYOUT2.sectionGap, minWidth: 0, paddingTop: SP2.sm },
+
+  // ── List toolbar (Listings is the reference) — single source for every "search · Options ▸ filters" toolbar ──
+  //   <div className="un2-tray-tools" style={UI2.toolbar.tools}>
+  //     <label className="un2-focus-ring un2-tray-search" style={UI2.toolbar.search}>
+  //       <i className="ti ti-search" style={UI2.toolbar.searchIcon} /> <input style={UI2.searchInput} … />
+  //     </label>
+  //     <ActionTray compact label="Options">
+  //       <div style={UI2.toolbar.menuWrap}><FilterMenu triggerStyle={UI2.toolbar.button} … /></div> …
+  //     </ActionTray>
+  //   </div>
+  toolbar: {
+    tools:      { ...row(LAYOUT2.inlineGap), marginLeft: 'auto', justifyContent: 'flex-end', flexWrap: 'wrap' },   // stays on the right, also when it wraps
+    search:     { ...searchField, width: SZ2.searchSm, maxWidth: '100%' },   // compact search box
+    searchIcon: { fontSize: FS2.lg, color: C2.textSecondary },
+    menuWrap:   { flexShrink: 0 },   // FilterMenu with a custom trigger spans its parent — this keeps it button-sized
+    button:     btnSoft,   // the soft (secondary) button — Filter / Sort triggers on a light surface
   },
 
   // ── Misc ───────────────────────────────────────────────────────────────────
@@ -336,6 +426,13 @@ export const UI2 = {
 
   // ── Icons ──────────────────────────────────────────────────────────────────
   btnIcon:  { fontSize: FS2.md },                                  // leading icon inside a button
+  // Unavailable action — spread AFTER a button style: { ...UI2.btn.soft, ...UI2.btnOff } (+ disabled attr + a title
+  // explaining why). One look for every "not available yet" button.
+  btnOff:   { opacity: OP2.muted, cursor: 'not-allowed', boxShadow: 'none' },
+  // Unavailable action ON THE PAGE ARTWORK (wave backdrop / photo — where buttons are UI2.btn.light): fading it would
+  // make it vanish into the art, so it stays an opaque white button and only its text / icon go grey.
+  //   { ...UI2.btn.light, ...UI2.btnOffOnArt }
+  btnOffOnArt: { color: C2.textMuted, cursor: 'not-allowed' },
   chevron:  { fontSize: FS2.xl, color: C2.textSecondary },         // "go to" chevron on cards / rows
   minWidth0:{ minWidth: 0 },                                       // let a flex child truncate
   // Limit text to N lines with an ellipsis
@@ -366,6 +463,11 @@ export const UI2 = {
   // Small round "×" on a photo (remove) — light button rule: white fill on photos
   photoRemove: { ...center, position: 'absolute', top: SP2.xs, right: SP2.xs, width: SZ2.icon.xs, height: SZ2.icon.xs, padding: 0, border: 'none', borderRadius: R2.round, background: C2.white, color: C2.navyDeep, boxShadow: SH2.lightButton, fontSize: FS2.sm, cursor: 'pointer' },
   // Round light arrow on a photo (gallery ‹ ›): position left / right with UI2.photoArrow('left')
+  // STANDARD carousel / sideways-row arrow — round white button, navy chevron, soft lift; both arrows always look the
+  // same (user rule) — at the end of the row the arrow is just inactive (not-allowed cursor), never faded / flattened.
+  // Use the Carousel component (components/ui/Carousel.jsx) for a whole scrolling row; this style alone for a
+  // hand-placed arrow:  <button style={UI2.carouselArrow(atStart)}><i className="ti ti-chevron-left" /></button>
+  carouselArrow: (disabled = false) => ({ ...center, flexShrink: 0, width: SZ2.control.md, height: SZ2.control.md, padding: 0, border: 'none', borderRadius: R2.round, background: C2.white, color: C2.navyDeep, boxShadow: SH2.lightButton, fontSize: FS2.lg, cursor: 'pointer', ...(disabled ? { cursor: 'not-allowed' } : {}) }),   // disabled keeps the SAME look (white · shadow · navy chevron) — only the cursor changes
   photoArrow: (side = 'left') => ({ ...center, position: 'absolute', top: '50%', [side]: SP2.md, transform: 'translateY(-50%)', width: SZ2.control.md, height: SZ2.control.md, padding: 0, border: 'none', borderRadius: R2.round, background: C2.white, color: C2.navyDeep, boxShadow: SH2.lightButton, fontSize: FS2.lg, cursor: 'pointer' }),
 
   // ── Tables (DataTable) — one style per column TYPE, used by every table ────
@@ -386,6 +488,17 @@ export const UI2 = {
     text:      { fontSize: FS2.base, fontWeight: FW2.regular, color: C2.textPrimary },                                       // plain values — identical to primary
     amount:    { fontSize: FS2.base, fontWeight: FW2.regular, color: C2.textPrimary, fontVariantNumeric: 'tabular-nums' },   // money — same size + weight as all cells
     status:    { overflow: 'visible', fontSize: FS2.base, fontWeight: FW2.regular, color: C2.textPrimary },                       // pill / dot+word rendered by the column — never clipped; anything plain inside gets the standard 13px cell text
+  },
+
+  // MINI TABLE (<DataTable size="sm">) — the same table one size step down, for tight panels (PM Transactions beside the
+  // detail card). ONLY sizes + spacing change: font family, weights, colours, alignment stay identical (user 2026-11-27).
+  //   heading 13 Medium · cells 12 Regular · vertical padding = the standard table (row 8 · heading band 8 — user: keep the vertical space the same) · sides 8 · column gap 12
+  tableSm: {
+    headPad:   pad(SP2.sm, SP2.sm),          // vertical = standard heading band (8)
+    rowPad:    pad(LAYOUT2.rowY, SP2.sm),     // vertical = standard row (LAYOUT2.rowY 8)
+    thSize:    FS2.base,
+    cellSize:  FS2.sm,
+    columnGap: SP2.md,   // 12 — keeps the 7-col Transactions table inside its card (no stray sideways scrollbar)
   },
 
   // ── Dashboard card patterns (Landlord Dashboard is the reference) ──────────
@@ -439,4 +552,47 @@ export const UI2 = {
   featureChipIcon: (i = 0) => ({ color: CHIP_ICON_ACCENTS[i % CHIP_ICON_ACCENTS.length].fg }),
   // Borderless tinted row at the bottom of a card (feature teaser / shortcut)
   tintRow:   { display: 'flex', alignItems: 'center', gap: SP2.md, padding: SP2.md, borderRadius: R2.lg, background: C2.primaryWash },
+};
+
+// ── Table pager (footer under a DataTable: "Showing x of y" · ‹ 1 › ) — single source for every v2 table footer ──
+//   <div style={UI2.pager.foot}><span>Showing 4 of 4 …</span>
+//     <div style={UI2.pager.row}><button style={UI2.pager.btn} disabled>‹</button><span style={UI2.pager.current}>1</span>…</div></div>
+// (PM Subscription & Billing · PM Transactions)
+UI2.pager = {
+  foot:    { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', ...T2.caption },
+  row:     UI2.row(SP2.xs),
+  // SMALL size (user 2026-11-27: the 34px pager was bulky) — 28px (SZ2.control.sm) squares, 12px page number / chevrons
+  btn:     { ...UI2.btn.iconOutline(SZ2.control.sm), fontSize: FS2.md, cursor: 'not-allowed' },   // prev / next (disabled while there is one page) — full look, no fade
+  current: { ...UI2.btn.brand, width: SZ2.control.sm, minHeight: SZ2.control.sm, padding: 0, fontSize: FS2.sm, justifyContent: 'center', cursor: 'default' },
+};
+
+// ── Step-form page (step list on the left │ form in ONE white card) — single source: PM My Profile · Org PMS onboarding ──
+//   <Grid layout="steps" as="div" style={UI2.stepForm.body}>
+//     <div style={UI2.stepForm.steps}><StepList … /></div>
+//     <div style={UI2.stepForm.scroll}> <div style={UI2.stepForm.card}> head · fields · foot </div> <PageFooter /> </div>
+//   </Grid>
+// The page itself doesn't scroll (PMPageShell contained) — only the form column does.
+UI2.stepForm = {
+  steps:    { alignSelf: 'stretch', paddingRight: SP2.xl, borderRight: `${SZ2.hairline}px solid ${C2.border}` },
+  body:     { flex: '1 1 0', minHeight: 0, alignItems: 'stretch' },
+  scroll:   { minHeight: 0, overflowY: 'auto', padding: pad(SP2.xs, SP2.xs, LAYOUT2.pageBottom) },   // xs inset → card shadow isn't clipped
+  card:     { ...UI2.card, ...UI2.stack(SP2.xl), padding: pad(SP2.xxl, SP2.xxl), maxWidth: SZ2.modal.lg, width: '100%', boxSizing: 'border-box', minWidth: 0 },
+  title:    { ...T2.pageTitle, margin: 0 },
+  sub:      { ...T2.label, margin: `${SP2.xs}px 0 0` },
+  note:     (tone) => ({ ...UI2.tintRow, background: tone.tint, color: tone.fg, ...T2.label }),
+  noteIcon: { fontSize: FS2.lg, flexShrink: 0 },
+  foot:     { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', paddingTop: SP2.lg, borderTop: `${SZ2.hairline}px solid ${C2.border}` },
+  footNote: { ...UI2.btn.link, cursor: 'default' },
+  footActs: { ...UI2.row(SP2.sm), marginLeft: 'auto' },
+};
+// long step lists (5+): the step column scrolls by itself; xs inset so the current step's halo isn't clipped
+UI2.stepForm.stepsScroll = { ...UI2.stepForm.steps, minHeight: 0, overflowY: 'auto', paddingLeft: SP2.xs, marginLeft: -SP2.xs, paddingBottom: LAYOUT2.pageBottom };
+
+// ── Details list with the label ABOVE the value — single source: PM Subscription & Billing (Commercial Entity Info / Linked
+//    Bank Accounts) · Org PMS onboarding (Review). 12 above / below each hairline (un2-row-divided), first row starts flush,
+//    caps label (UI2.capsLabel) → value 4, value 14 · 400.   <div className="un2-row-divided" style={UI2.detail.row(i === 0)}>
+UI2.detail = {
+  row:   (first) => ({ ...UI2.row(SP2.md), alignItems: 'flex-start', padding: pad(first ? 0 : SP2.md, 0, SP2.md) }),
+  body:  { ...UI2.stack(SP2.xs), minWidth: 0, flex: 1 },
+  value: { ...UI2.text.rowTitleLg, ...UI2.truncate },
 };

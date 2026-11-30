@@ -12,12 +12,20 @@ export const pad = (...v) => v.map(n => (typeof n === 'number' ? `${n}px` : n)).
 // Component sizes (px)
 export const SZ2 = {
   icon:    { xs: 20, sm: 28, md: 32, lg: 40 },   // square icon boxes / avatars (compact)
+  profilePhoto: 64,                              // round profile-photo preview beside its upload button (PM My Profile)
+  bankArt:      240,                             // BankArt illustration width (bank empty state)
+  cardsArt:     200,                             // CardsArt illustration width (account details empty state)
+  layersArt:    64,                              // LayersArt mark on a navy plan-card head (PM Subscription)
+  cardsArtSm:   160,                             // CardsArt in the top row of the navy plan banner (PM Subscription)
+  emptyArt:     88,                              // round tinted art circle of a large empty state (PM Bank Accounts)
   control: { sm: 28, md: 34, lg: 40 },           // buttons, inputs, nav items (compact)
   field:   36,                                   // standard form field height (FIELD2.input · ReadField · SelectField · chip inputs)
   btnSm:   { w: 72 },                            // standard small button width — fits the longest row label "View Unit" (≈56px at 12px Medium) + 8px padding each side; (UI2.btnSmStd) — same width for every row action (View / List / View Unit / Resume)
   // Form controls + wizard (Create Listing) — Stepper · Switch · Checkbox · RadioPill · MapPreview · WizardFooter
   stepDot:  28,                                 // Stepper numbered circle
   stepLine: { w: 64, h: 2 },                    // Stepper connector between steps
+  stepBadge: 32,                                // Stepper (premium) numbered circle
+  stepTrack: { w: 72, h: 3 },                   // Stepper (premium) connector track
   switch:   { w: 40, h: 22, knob: 18 },         // Switch (on/off) track + knob
   check:    18,                                 // Checkbox box / RadioPill radio circle
   radioDot: 8,                                  // RadioPill inner dot
@@ -34,6 +42,7 @@ export const SZ2 = {
   modalPhoto: 96,
   success:  { w: 440, banner: 184, badge: 72, edge: 40, notch: 16, msgMax: 320, orb: [180, 120, 150], glow: 300, skyline: 56, sparkle: 14 },   // SuccessModal: width · banner height · check badge · curved edge · ticket notches · message width · banner light orbs                               // photo / upload slot height inside a Modal form (Edit Property photos & video)   // v2 Modal card: default width · max height · size='sm' | 'md' | 'lg'
   pillFixed: 72,                               // fixed-width status pills in a list column (Critical / Medium / Low) — fits the longest label
+  photoTagSm: 20,                              // compact glass tag on a card photo (UI2.photoTagGlass) — fixed height, text centred
   dot:     6,
   menu:    { w: 240, maxH: 280 },           // FilterMenu dropdown: width · max height before it scrolls (rows are SZ2.field high)
   progress:6,
@@ -44,6 +53,9 @@ export const SZ2 = {
   thumbLg: { w: 112, h: 88 },                   // rich list rows (PropertyListItem)
   thumbXl: { w: 144, h: 104 },                  // photo tiles (MediaListItem)
   thumbFeature: { w: 216, h: 120 },             // featured photo tile (MediaListItem size="lg", unit carousel)
+  planPhoto: 146,                               // photo across the top of the current-plan card (PM Subscription) — + 16 under it = the old plain head, so the card never grows
+  incPhoto: 200,                                // selected service's photo card (PM Services → Included with Your Plan)
+  photoCard: { w: 264, photo: 100 },            // PhotoCard (PM Services · PM Subscription carousels): card width · photo height
   propertyCardPhoto: 132,                       // PropertyCard photo height (portfolio property grid)
   searchSm: 240,                                // compact search field in a section header (filters row)
   unitCard: 248,                                // unit card width in the Overview's sideways-scrolling unit row (stacked MediaListItem)
@@ -183,6 +195,8 @@ export const GRID2 = {
   wideRight: 'un2-grid-wide-right',
   aside:     'un2-grid-aside',
   mainSide:  'un2-grid-main-side',
+  leadThree: 'un2-grid-lead-3',     // 1.5 : 1 : 1 — feature card + two side cards
+  steps:     'un2-grid-steps',      // fixed step list (StepList) left + form right
 };
 
 export const MOTION2 = {

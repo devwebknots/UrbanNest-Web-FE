@@ -958,7 +958,7 @@ const V = {
   disabled:    { opacity: OP2.muted, cursor: 'not-allowed' },
   hidden:      { display: 'none' },
   // Unit & Lease Overview rows = UI2.kvRow / UI2.kvVal (shared row spacing LAYOUT2.rowY)
-  eyeBtn:      (on) => ({ ...UI2.btn.icon(SZ2.icon.xs), fontSize: FS2.sm, color: on ? C2.primary : C2.textSubtle, background: on ? C2.primarySoft : C2.surfaceMuted, ...(on ? {} : { cursor: 'not-allowed' }) }),
+  eyeBtn:      (on) => UI2.btn.rowIcon(TONES2.primary, on),   // shared round row action (UI2.btn.rowIcon)
   // Floor plan: main sheet + 3 page tiles (photo tiles / dashed add tiles — same look as PhotoBento)
   fpOpen:      { display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: LAYOUT2.cardY },   // same top inset as the card beside it → headers line up
   fpMain:      { ...UI2.photoTile, height: SZ2.floorPlanMain },   // fixed — keeps the Overview / Floor Plan row compact
@@ -1648,7 +1648,7 @@ export default function LandlordUnitDetailPage() {
                 render: t => t.renewal_window || t.lease_end_date || '—' }
             : { key: 'lease_end', label: 'Lease End', type: 'secondary', fit: true,
                 render: t => t.lease_end_date || '—' },
-          { key: 'view', label: '', align: 'right', fit: true,
+          { key: 'view', label: 'Actions', fit: true,
             render: t => eyeCell(`View ${t.name || 'tenant'} details`, () => setDetailModal({ type: 'tenant', row: { ...t, _past: tenantTab === 'past' } })) },
         ]}
         rows={tenantRows}
@@ -1674,7 +1674,7 @@ export default function LandlordUnitDetailPage() {
             render: o => o.owner_name },
           { key: 'role', label: 'Role', type: 'text', fit: true },
           { key: 'share_pct', label: 'Stake', type: 'secondary', fit: true, render: o => `${o.share_pct}%` },
-          { key: 'view', label: '', align: 'right', fit: true,
+          { key: 'view', label: 'Actions', fit: true,
             render: o => eyeCell(`View ${o.owner_name} details`, () => setDetailModal({ type: 'owner', row: o })) },
         ]}
         rows={ownerRows}

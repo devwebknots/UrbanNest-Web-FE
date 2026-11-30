@@ -72,13 +72,18 @@ export function Switch({ on, onChange, label, disabled = false }) {
   );
 }
 
+// the checkbox square on its own (Checkbox · option rows that bring their own label)
+export function CheckMark({ on }) {
+  return <span style={S.box(on)} aria-hidden="true">{on && <i className="ti ti-check" />}</span>;
+}
+
 export function Checkbox({ checked, onChange, label, hint, strong = false, disabled = false }) {
   return (
     <button
       type="button" role="checkbox" aria-checked={!!checked} disabled={disabled}
       style={{ ...S.checkRow, ...(disabled ? S.disabled : {}) }} onClick={onChange}
     >
-      <span style={S.box(checked)} aria-hidden="true">{checked && <i className="ti ti-check" />}</span>
+      <CheckMark on={checked} />
       {(label || hint) && (
         <span>
           {label && <span style={S.checkLabel(strong)}>{label}</span>}
@@ -89,13 +94,18 @@ export function Checkbox({ checked, onChange, label, hint, strong = false, disab
   );
 }
 
+// the radio circle on its own (RadioPill · option rows that bring their own label)
+export function RadioMark({ on }) {
+  return <span style={S.radio(on)} aria-hidden="true">{on && <span style={S.radioDot} />}</span>;
+}
+
 export function RadioPill({ label, on, onClick, disabled = false }) {
   return (
     <button
       type="button" role="radio" aria-checked={!!on} disabled={disabled} className="un2-raise"
       style={{ ...S.pill(on), ...(disabled ? S.disabled : {}) }} onClick={onClick}
     >
-      <span style={S.radio(on)} aria-hidden="true">{on && <span style={S.radioDot} />}</span>
+      <RadioMark on={on} />
       {label}
     </button>
   );

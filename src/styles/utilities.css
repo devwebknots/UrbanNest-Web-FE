@@ -35,6 +35,9 @@
 .un2-row-divided + .un2-row-divided::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--un2-divider); pointer-events: none; }
 
 /* Inputs (wrapper with focus-within) */
+/* keyboard focus on a soft list item: light blue ring instead of the browser's black outline (StepList picker) */
+.un2-focus-soft:focus { outline: none; }
+.un2-focus-soft:focus-visible { box-shadow: var(--un2-shadow-focus); }
 .un2-focus-ring { transition: border-color var(--un2-motion-fast), box-shadow var(--un2-motion-fast); }
 .un2-focus-ring:focus-within { border-color: var(--un2-primary) !important; box-shadow: var(--un2-shadow-focus); }
 
@@ -58,9 +61,11 @@
      un2-grid-wide-right narrower left + wide right  (≈ 40 / 60)
      un2-grid-aside      content + fixed 168px side column (inside a card)
      un2-grid-main-side  page body + narrow side column (≈ 69 / 31) — detail pages
+     un2-grid-steps      fixed 240px step list (StepList) on the left + form on the right — profile / registration
+     un2-grid-lead-3     three columns, the first wider (1.5 : 1 : 1) — feature card + two side cards (PM Subscription)
    ─────────────────────────────────────────────────────────────────────────── */
 .un2-grid-2, .un2-grid-3, .un2-grid-4, .un2-grid-6,
-.un2-grid-wide-left, .un2-grid-split, .un2-grid-wide-right, .un2-grid-aside, .un2-grid-main-side {
+.un2-grid-wide-left, .un2-grid-split, .un2-grid-wide-right, .un2-grid-aside, .un2-grid-main-side, .un2-grid-steps, .un2-grid-lead-3 {
   display: grid;
   gap: var(--un2-grid-gap);
 }
@@ -73,12 +78,16 @@
 .un2-grid-wide-right { grid-template-columns: minmax(0, 1fr) minmax(0, var(--un2-col-wide)); }
 .un2-grid-aside      { grid-template-columns: minmax(0, 1fr) var(--un2-aside-w); gap: var(--un2-section-gap); }
 .un2-grid-main-side  { grid-template-columns: minmax(0, var(--un2-col-main)) minmax(0, 1fr); }
+.un2-grid-steps      { grid-template-columns: var(--un2-steps-w) minmax(0, 1fr); gap: var(--un2-section-gap); }
+.un2-grid-lead-3     { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
 
 /* Vertical stack of sections (PageShell content uses this) */
 .un2-stack-sections { display: flex; flex-direction: column; gap: var(--un2-section-gap); }
 .un2-stack-sections > * { flex-shrink: 0; }
 
 @media (max-width: 1100px) {
+  .un2-grid-lead-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .un2-grid-lead-3 > :first-child { grid-column: 1 / -1; }
   .un2-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .un2-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .un2-grid-3 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -88,7 +97,7 @@
   .un2-grid-wide-left, .un2-grid-split, .un2-grid-wide-right, .un2-grid-main-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
-  .un2-grid-2, .un2-grid-3, .un2-grid-aside { grid-template-columns: minmax(0, 1fr); }
+  .un2-grid-2, .un2-grid-3, .un2-grid-aside, .un2-grid-steps, .un2-grid-lead-3 { grid-template-columns: minmax(0, 1fr); }
   .un2-grid-3 > :last-child:nth-child(odd) { grid-column: auto; }
   .un2-hide-md { display: none !important; }
 }
@@ -271,6 +280,13 @@
 .un2-tray-toggle:focus-visible, .un2-tray-item > button:focus-visible { box-shadow: var(--un2-shadow-focus) !important; }
 .un2-tray-toggle.is-open .un2-tray-icon { transform: rotate(90deg); }
 .un2-tray-toggle.is-open .un2-tray-chevron { transform: rotate(180deg); }
+/* Opt-in: a LEFT-aligned toolbar (the tray grows towards the right, pushing the toggle along) — add
+   class="un2-tray-expand-right" on the toolbar wrapper. Chevron points › when closed, ‹ when open, and the actions
+   slide in from the left. Default trays (right-aligned toolbars) are unaffected. (PM Transactions) */
+.un2-tray-expand-right .un2-tray-chevron { transform: rotate(180deg); }
+.un2-tray-expand-right .un2-tray-toggle.is-open .un2-tray-chevron { transform: none; }
+.un2-tray-expand-right .un2-tray-capsule { transform: translateX(calc(var(--un2-sp-xl) * -1)); }
+.un2-tray-expand-right .un2-tray-item { transform: translateX(calc(var(--un2-sp-lg) * -1)) scale(0.94); }
 
 @media (prefers-reduced-motion: reduce) {
   .un2-tray, .un2-tray-capsule, .un2-tray-item, .un2-tray-item > button, .un2-tray-icon, .un2-tray-chevron, .un2-tray-toggle { transition: none !important; }
@@ -294,6 +310,9 @@
 }
 .un2-phero-stats { display: flex; flex-wrap: wrap; row-gap: var(--un2-sp-lg); }
 .un2-phero-stats > * + * { border-left: 1px solid var(--un2-border); }
+/* opt-in modifier: every stat takes an equal share of ONE row and its label wraps (5+ stats — PM Services) */
+.un2-phero-stats.un2-phero-stats-fill { flex-wrap: nowrap; }
+.un2-phero-stats.un2-phero-stats-fill > * { flex: 1 1 0; min-width: 0; }
 @media (max-width: 860px) {
   .un2-phero { display: flex; flex-direction: column; }
   .un2-phero-glow { display: none; }
@@ -429,6 +448,30 @@
   .un2-cols { grid-template-columns: minmax(0, 1fr); }
   .un2-cols > * { padding: 0; }
   .un2-cols > * + * { border-left: none; border-top: 1px solid var(--un2-border); padding-top: var(--un2-sp-xl); margin-top: var(--un2-sp-xl); }
+}
+/* Modifier: 3 divided columns with a WIDER middle one (a chart between two lists — PM Approvals insights panel).
+   <div class="un2-cols un2-cols-wide-mid">  · same hairlines / padding as .un2-cols · stacks ≤ 1024px like it. */
+.un2-cols.un2-cols-wide-mid { grid-template-columns: minmax(0, 1fr) minmax(0, var(--un2-col-mid, 1.3fr)) minmax(0, 1fr); }
+@media (max-width: 1024px) { .un2-cols.un2-cols-wide-mid { grid-template-columns: minmax(0, 1fr); } }
+/* Modifiers: divided columns whose LAST column is wider (a table / chart beside a narrower summary — PM Listings).
+   un2-cols-2-wide-last → 1 : 1.8 (2 cols) · un2-cols-3-wide-last → 1 : 1 : 1.5 (3 cols) · stack ≤ 1024px like .un2-cols */
+.un2-cols.un2-cols-2-wide-last { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
+/* un2-cols-2-wide-first → 1.8 : 1 (2 cols) — main list beside a narrower details column (PM Bank Accounts) */
+.un2-cols.un2-cols-2-wide-first { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+@media (max-width: 1024px) { .un2-cols.un2-cols-2-wide-first { grid-template-columns: minmax(0, 1fr); } }
+.un2-cols.un2-cols-3-wide-last { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); }
+/* un2-cols-2-wide-last-lg → 1 : 2.5 — a full table beside a short list (PM Listings: Needs Attention │ Active Listings) */
+.un2-cols.un2-cols-2-wide-last-lg { grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); }
+@media (max-width: 1024px) { .un2-cols.un2-cols-2-wide-last, .un2-cols.un2-cols-3-wide-last, .un2-cols.un2-cols-2-wide-last-lg { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Legend chips row (chart legends: tinted pill chips split by hairlines — PM Approvals trend).
+      <div class="un2-cq"><div class="un2-legend-chips">chip · <span class="un2-legend-sep"/> · chip…</div></div>
+      Narrow column (≤ 480px): hairlines hide (never left dangling at a wrap) and chips tighten so they
+      stay on one line; if they still wrap, they wrap as clean centred chips. ── */
+@container (max-width: 480px) {
+  .un2-legend-chips { column-gap: var(--un2-sp-xs) !important; }
+  .un2-legend-chips .un2-legend-sep { display: none !important; }
+  .un2-legend-chips .un2-legend-chip { gap: var(--un2-sp-xs) !important; padding-left: var(--un2-sp-sm) !important; font-size: var(--un2-fs-xs) !important; }
 }
 
 /* ── StatGroup: open header stats (no box), hairline dividers; 4 → 2 × 2 on phones ── */
@@ -714,3 +757,16 @@
   .un2-success-glow, .un2-success-sparkle { animation: none; }
   .un2-success-tick path { animation: none; stroke-dashoffset: 0; }
 }
+
+/* ── Create Listing stepper (ui/Stepper): the current step's badge breathes a soft brand-blue ring,
+   finished connectors fill left → right one after another, the ✓ pops in. ── */
+@keyframes un2-step-pulse { 0% { opacity: 0.55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes un2-step-pop   { from { opacity: 0; transform: scale(0.4) rotate(-20deg); } to { opacity: 1; transform: none; } }
+.un2-step-pulse { animation: un2-step-pulse 2.2s ease-out infinite; }
+.un2-step-fill  { transform-origin: left center; animation: un2-grow-x 0.7s var(--un2-ease) backwards; animation-delay: calc(0.15s + var(--k, 0) * 0.18s); }
+.un2-step-check { display: inline-block; animation: un2-step-pop 0.45s var(--un2-spring) backwards; animation-delay: calc(0.1s + var(--k, 0) * 0.18s); }
+@media (prefers-reduced-motion: reduce) { .un2-step-pulse { animation: none; opacity: 0; } .un2-step-fill, .un2-step-check { animation: none; } }
+
+/* Flush-start underline tabs: the first tab loses its left padding so its icon starts on the page's content line
+   (Account Settings tab strip — wrap the TabBar in <div className="un2-tabs-flush">). TabBar itself is unchanged. */
+.un2-tabs-flush [role="tab"]:first-of-type { padding-left: 0 !important; }
