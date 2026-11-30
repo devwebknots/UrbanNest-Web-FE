@@ -294,6 +294,14 @@ export const UI2 = {
     backdropFilter: BLUR2.glass, WebkitBackdropFilter: BLUR2.glass,
   },
 
+  // SHADED PHOTO CAPTION — white text straight on a photo over a soft navy shade (no box, no blur):
+  //   <div style={{ position: 'relative', overflow: 'hidden' }}> <img …/> <span style={UI2.photoShade.layer} />
+  //     <div style={UI2.photoShade.copy}>…white text (C2.onDark)…</div> </div>
+  photoShade: {
+    layer: { position: 'absolute', inset: 0, background: G2.photoShade, pointerEvents: 'none' },
+    copy:  { position: 'absolute', left: SP2.xl, right: SP2.xl, bottom: SP2.md + SP2.xxs, color: C2.white, textShadow: C2.photoGlassText },
+  },
+
   // STANDARD EXTRA-SMALL BUTTON — use wherever a normal / small button looks bulky or there's no room
   // (actions inside tiles, dense cards, tight rows). Size only — spread AFTER a colour:
   //   { ...UI2.btn.brand, ...UI2.btnXs }  ·  { ...UI2.btn.soft, ...UI2.btnXs }  ·  icon: <i style={UI2.btnXsIcon} />

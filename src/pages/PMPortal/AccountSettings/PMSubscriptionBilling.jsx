@@ -2,7 +2,7 @@
 // Layout: Downloads/image 181.png. Rendered by PMSubscriptionPage (which owns all data, the cart and the
 // promotion modal) inside its PMPageShell frame — this file is presentation only:
 //
-//   <Grid leadThree>  plan banner (navy, G2.darkCard)  │  3 action cards  │  Allocated Capacity (ProgressRing)
+//   <Grid leadThree>  plan card (plan photo with soft navy shade + white head on top · description · details · actions)  │  3 action cards  │  Allocated Capacity (ProgressRing)
 //   Available Plans — header · carousel of plan cards (ui/PhotoCard: photo + glass status tag · name · text · price │ Subscribe)
 //   Payment Methods & Details card — 3 divided columns (card visual │ entity info │ linked bank accounts) + note
 //   Billing History & Invoices card — toolbar · DataTable · count + pager
@@ -20,6 +20,7 @@ import imgPlanStarter from '../../../assets/landlord/plans/plan-starter.jpg';
 import imgPlanGrowth from '../../../assets/landlord/plans/plan-growth.jpg';
 import imgPlanScale from '../../../assets/landlord/plans/plan-scale.jpg';
 import imgPlanEnterprise from '../../../assets/landlord/plans/plan-enterprise.jpg';
+import imgExpandPlan from '../../../assets/landlord/portfolio-hero-sunset.jpg';   // Expand Your Plan ad card (apartment building at sunset)
 import { Grid } from '../../../components/layout';
 import { DataTable, CardWave, NavyGlow, PhotoCard, ProgressRing, Switch, TextLink, Carousel } from '../../../components/ui';
 import { C2, G2, GSTOPS2, TONES2, ACCENT2, SH2, FS2, FW2, LH2, LS2, R2, SP2, SZ2, T2, UI2, OP2, pad } from '../../../constants';
@@ -43,7 +44,7 @@ const planPhotoFor = (plan, custom) => {
 };
 const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 // "ACTIVE" → "Active" (status word reads like the other status words, not shouted)
-const titleCase = w => String(w).charAt(0).toUpperCase() + String(w).slice(1).toLowerCase();
+// const titleCase = w => String(w).charAt(0).toUpperCase() + String(w).slice(1).toLowerCase();
 // "26th" — billing day label (v1: "Monthly (billed on the 26th)")
 const ordinalDay = n => { const v = n % 100; return n + (['th', 'st', 'nd', 'rd'][(v - 20) % 10] || ['th', 'st', 'nd', 'rd'][v] || 'th'); };
 
@@ -58,36 +59,42 @@ const ON = C2.onDark;
 const S = {
   // ── row 1: plan banner — LIGHT card with the standard light wave artwork (CardWave = Landlord Dashboard
   //    "Occupancy Rate" card), user 2026-11-27; was the navy NavyGlow banner. Text = the light-surface versions.
-  banner:     { ...UI2.card, padding: pad(SP2.xl, SP2.xl, SP2.xxl), position: 'relative',   /* 20 top / sides, 24 under the buttons — 16 looked tight (user 2026-11-27) */ overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100%' },
+  banner:     { ...UI2.card, padding: 0, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100%' },
+  // plan photo, edge to edge across the top; the plan's head (tier · name · dates │ price) is white text on a
+  // soft navy shade — no box, no blur, no crown (user 2026-11-30 picked mockup D; glass cards / white fades looked off)
+  planPhoto:  { position: 'relative', height: SZ2.planPhoto, flexShrink: 0, overflow: 'hidden', background: C2.surfaceMuted },
+  planHeroImg:{ objectPosition: 'center 45%' },
+  planHero:   UI2.photoShade.copy,
+  planHeroRow:{ ...UI2.row(SP2.md), minWidth: 0 },
+  planHeroText:{ ...UI2.stack(0), flex: 1, minWidth: 0 },
+  bannerBody: { ...UI2.stack(SP2.lg), position: 'relative', flex: 1, padding: pad(SP2.lg, SP2.xl, SP2.xxl) },   // 16 under the photo · 20 sides · 24 under the buttons — 16 looked tight (user 2026-11-27)
+  bannerEmpty:{ ...UI2.stack(SP2.lg), position: 'relative', padding: pad(SP2.xl, SP2.xl, SP2.xxl) },
   // grid areas:  head (crown · title) │ art   /   foot (paragraph · button) across both columns
   bannerGrid: { position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gridTemplateAreas: '"head art" "foot foot"', columnGap: SP2.lg, rowGap: SP2.lg, alignItems: 'center' },
   bannerHead: { ...UI2.stack(SP2.md), gridArea: 'head', minWidth: 0 },
   bannerArt:  { gridArea: 'art', width: SZ2.cardsArtSm, pointerEvents: 'none' },
   bannerFoot: { ...UI2.stack(SP2.lg), gridArea: 'foot', minWidth: 0 },
   crown:      { ...UI2.iconBox(SZ2.icon.lg, TONES2.primary, { round: true }), fontSize: FS2.xl },
-  bannerEyebrow: { ...T2.eyebrow, color: C2.textSecondary },
+  planName:   { ...T2.heroTitle, fontSize: FS2.xxl, margin: 0 },
   bannerTitle:{ ...T2.heroTitle, fontSize: FS2.xxl, color: C2.textPrimary, margin: 0 },
   bannerText: { ...T2.body, color: C2.textSecondary, margin: 0 },
-  bannerPrice:T2.kpiValue,   // standard 20px · 400 figure (user 2026-11-27; was figureMd 24)
-  bannerUnit: { fontSize: FS2.base, color: C2.textSecondary, fontWeight: FW2.regular },
+  bannerPrice:{ ...T2.kpiValue, color: ON.text, whiteSpace: 'nowrap' },   // standard 20px · 400 figure (user 2026-11-27; was figureMd 24)
+  bannerUnit: { fontSize: FS2.base, color: ON.textSoft, fontWeight: FW2.regular },
   bannerActs: { ...UI2.row(SP2.sm), flexWrap: 'wrap', position: 'relative' },
   progTrack:  UI2.progressTrack,
   progRow:    { ...UI2.rowBetween(SP2.sm), fontSize: FS2.xs, color: C2.textSecondary },
   // current-plan details (the v1 "Active Tier" card content, restored in v2 styles — user 2026-11-27)
-  planTop:    { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: SP2.lg, flexWrap: 'wrap' },
-  // tier · status · persona = the Services standard: NO boxes — dot + coloured word (UI2.statusPill, table status),
-  // all on ONE text baseline, each dot centred on its word (= PM Services section counts)
-  planTags:   { ...UI2.row(SP2.md), flexWrap: 'wrap', alignItems: 'baseline' },
-  planTag:    (tone) => ({ ...UI2.statusPill(tone), alignItems: 'baseline' }),
-  planTagDot: (tone) => ({ ...UI2.statusDot(tone), alignSelf: 'center' }),
-  planDates:  { ...UI2.context, marginTop: SP2.xs },
-  planPriceCol:{ ...UI2.stack(SP2.xxs), alignItems: 'flex-end', textAlign: 'right' },
+  // tier · status · persona = the standard glass photo tags (UI2.photoTagGlass, = Available Plans / Services cards), top-left
+  // on the photo, lined up with the plan name below; persona at the right end (user 2026-11-30)
+  planTags:   { position: 'absolute', top: SP2.lg, left: SP2.xl, right: SP2.xl, display: 'flex', flexWrap: 'wrap', gap: SP2.xs },
+  planDates:  { ...UI2.context, color: ON.textSoft },
+  planPriceCol:{ ...UI2.stack(SP2.xxs), alignItems: 'flex-end', textAlign: 'right', maxWidth: '45%', flexShrink: 0 },
   curDesc:    { ...UI2.text.meta, margin: 0 },
   planProgHead: { ...UI2.rowBetween(SP2.sm), flexWrap: 'wrap' },
   planChips:  { display: 'flex', flexWrap: 'wrap', gap: SP2.sm },
   // actions (layout = v1): primary · secondary on the left, quiet grey Cancel on the right, no divider; buttons = the
   // standard extra-small size UI2.btnXs (user 2026-11-27)
-  planActs:   { ...UI2.row(SP2.sm), flexWrap: 'wrap', rowGap: SP2.sm, position: 'relative', marginTop: SP2.xs },
+  planActs:   { ...UI2.row(SP2.sm), flexWrap: 'wrap', rowGap: SP2.sm, position: 'relative', marginTop: 'auto', paddingTop: SP2.xs },   // pinned to the card's bottom
   // quiet grey text action (= v1) — red drew the eye away from Upgrade / Change Plan (user 2026-11-27); not wired: cursor + tooltip
   planCancel: { ...UI2.btn.link, marginLeft: 'auto', fontSize: FS2.xs, color: C2.textSecondary, fontWeight: FW2.regular, cursor: 'not-allowed' },   // same 11px as the btnXs labels
   // ── Available Plans — vertical photo cards (ui/PhotoCard = the Services Add-On card) in the
@@ -103,10 +110,20 @@ const S = {
   planOff:    { cursor: 'not-allowed' },   // current plan / contact sales: full look, cursor + tooltip (no fade)
   // ── row 1: action cards ──
   actions:    UI2.stack(SP2.md),
-  // side-column cards — the v1 content (middle: Billing Breakdown · Expand Your Plan │ right: Allocated Capacity ·
-  // Listing Promotion, the v1 split — user 2026-11-27)
+  // side-column cards — the v1 content (middle: Billing Breakdown · Listing Promotion │ right: Allocated Capacity ·
+  // Expand Your Plan — swapped, user 2026-11-30)
   // in v2 styles, compact so the column never grows past the plan card's height (user 2026-11-27)
   midCard:    { ...UI2.card, ...UI2.stack(SP2.md), flex: 1, padding: pad(SP2.lg, SP2.lg), minWidth: 0 },
+  // Expand Your Plan = an ad, same look as the plan card's photo: full sharp photo · soft navy shade (UI2.photoShade) · glass
+  // tag top-left · white title + ONE short line + white button at the bottom (user 2026-11-30 picked mockup A)
+  adCard:     { ...UI2.card, position: 'relative', overflow: 'hidden', flex: 1, minWidth: 0, padding: 0, display: 'flex' },
+  adImg:      { objectPosition: '88% center' },
+  adBody:     { ...UI2.stack(SP2.sm), position: 'relative', flex: 1, minWidth: 0, padding: SP2.lg, color: ON.text, textShadow: C2.photoGlassText },
+  adTag:      { ...UI2.photoTagGlass, alignSelf: 'flex-start' },
+  adCopy:     { ...UI2.stack(SP2.xxs), marginTop: 'auto' },
+  adTitle:    { ...UI2.text.rowTitleLg, color: ON.text, margin: 0 },
+  adText:     { ...UI2.text.meta, color: ON.textSoft },
+  adBtn:      { ...UI2.btn.light, ...UI2.btnXs, alignSelf: 'flex-start', marginTop: SP2.xxs },
   // the card's link pins to the bottom (card footer rhythm) so a stretched card has no empty gap under its content
   midLink:    { marginTop: 'auto', alignSelf: 'flex-start' },
   midHead:    UI2.rowBetween(SP2.sm),
@@ -247,6 +264,9 @@ export default function PMSubscriptionBilling({
   }, []);
   const defaultBank = banks ? (banks.find(b => b.is_default) || banks[0]) : null;
 
+  // current plan's photo — same source as its Available Plans card
+  const heroPhoto = currentPlan ? planPhotoFor(currentPlan, !monthlyPrice) : PLAN_PHOTO.small;
+
   const remaining = capMax != null ? Math.max(0, capMax - unitsUsed) : null;
 
   // ── Billing history (sample rows) ──
@@ -272,31 +292,37 @@ export default function PMSubscriptionBilling({
           {sub ? (
             /* ── current plan: every v1 detail (tier · status · persona · dates · price + billing day · description ·
                   entitlement · next charge · billing-period progress · included / add-on services · actions) ── */
-            <div style={{ ...UI2.stack(SP2.lg), position: 'relative' }}>
-              <div style={S.planTop}>
-                <div style={{ ...UI2.stack(SP2.sm), minWidth: 0 }}>
-                  <span style={S.crown} aria-hidden="true"><i className="ti ti-crown" /></span>
-                  <div style={S.planTags}>
-                    <span style={S.bannerEyebrow}>Active tier</span>
-                    <span style={S.planTag(TONES2.success)}><span style={S.planTagDot(TONES2.success)} /><span>{titleCase(sub.status || 'Active')}</span></span>
-                    <span style={S.planTag(TONES2.primary)}><span style={S.planTagDot(TONES2.primary)} /><span>Independent PM</span></span>
+            <>
+            <div className="un2-zoom" style={S.planPhoto}>
+              <img src={currentPlan?.image_url || heroPhoto.src} alt="" style={{ ...UI2.photoMedia, ...S.planHeroImg }} />
+              <span style={UI2.photoShade.layer} aria-hidden="true" />
+              <div style={S.planTags}>
+                <span style={UI2.photoTagGlass}>Active Tier</span>
+                {/* Status tag commented out (user 2026-11-30) — uncomment to restore (and titleCase above):
+                <span style={UI2.photoTagGlass}>{titleCase(sub.status || 'Active')}</span> */}
+                <span style={{ ...UI2.photoTagGlass, marginLeft: 'auto' }}>Independent PM</span>
+              </div>
+              <div style={S.planHero}>
+                <div style={S.planHeroRow}>
+                  <div style={S.planHeroText}>
+                    <h2 style={S.planName}>{sub.plan_name}</h2>
+                    {sub.created_at && (
+                      <span style={S.planDates}>
+                        Active {fmtDate(sub.created_at)}{sub.next_billing_date ? ` – ${fmtDate(sub.next_billing_date)}` : ' – ongoing'}
+                      </span>
+                    )}
                   </div>
-                  <h2 style={S.bannerTitle}>{sub.plan_name}</h2>
-                  {sub.created_at && (
-                    <span style={S.planDates}>
-                      <i className="ti ti-calendar-event" aria-hidden="true" />
-                      Active {fmtDate(sub.created_at)}{sub.next_billing_date ? ` – ${fmtDate(sub.next_billing_date)}` : ' – ongoing'}
+                  <div style={S.planPriceCol}>
+                    <div style={S.bannerPrice}>${monthlyPrice.toFixed(2)}</div>
+                    <span style={S.bannerUnit}>
+                      {sub.billing_cycle || 'Monthly'}{sub.next_billing_date ? ` (billed on the ${ordinalDay(new Date(sub.next_billing_date).getDate())})` : ''}
                     </span>
-                  )}
-                </div>
-                <div style={S.planPriceCol}>
-                  <div style={S.bannerPrice}>${monthlyPrice.toFixed(2)}</div>
-                  <span style={S.bannerUnit}>
-                    {sub.billing_cycle || 'Monthly'}{sub.next_billing_date ? ` (billed on the ${ordinalDay(new Date(sub.next_billing_date).getDate())})` : ''}
-                  </span>
+                  </div>
                 </div>
               </div>
+            </div>
 
+            <div style={S.bannerBody}>
               {currentPlan?.long_description && <p style={S.curDesc}>{currentPlan.long_description}</p>}
 
               {/* entitlement · billing · next charge — the standard label ……… value details list (UI2.kvRow, = unit / lease
@@ -348,9 +374,10 @@ export default function PMSubscriptionBilling({
                 </button>
               </div>
             </div>
+            </>
           ) : (
             /* ── no plan yet ── */
-            <div style={{ ...UI2.stack(SP2.lg), position: 'relative' }}>
+            <div style={S.bannerEmpty}>
               <span style={S.crown} aria-hidden="true"><i className="ti ti-crown" /></span>
               <h2 style={S.bannerTitle}>Activate a Plan to Unlock More Value</h2>
               <p style={S.bannerText}>Subscribe to a plan to manage more properties, access premium services, and promote your listings.</p>
@@ -396,16 +423,36 @@ export default function PMSubscriptionBilling({
             )}
           </div>
 
-          {/* Expand Your Plan — CTA to the plan catalog */}
+          {/* Listing Promotion — standing plan summary (name · status · price paid · valid through) */}
           <div style={S.midCard}>
-            <span style={UI2.capsLabel}>Expand your plan</span>
-            <h3 style={S.midTitle}>{capMax != null ? `Managing more than ${capMax} units?` : 'Growing your portfolio?'}</h3>
-            <span style={UI2.text.meta}>Higher-tier plans widen your unit range and bundle more included services — browse the full catalog below.</span>
-            <TextLink onClick={toPlans} style={S.midLink}>Explore Higher-Tier Plans</TextLink>
+            <div style={S.midHead}>
+              <h3 style={S.midTitle}>Listing Promotion</h3>
+              <span style={S.midIcon} aria-hidden="true"><i className="ti ti-ad-2" /></span>
+            </div>
+            {activePromoSub ? (
+              <>
+                <div style={S.promoName}>
+                  <span style={UI2.text.rowTitleLg}>{activePromoSub.plan_detail?.name || activePromoSub.plan_name || 'Plan'}</span>
+                  <span style={UI2.statusPill(TONES2.success)}><span style={UI2.statusDot(TONES2.success)} />Active</span>
+                </div>
+                <div>
+                  <div style={UI2.kvRow(true)}><span>Price Paid</span><span style={UI2.kvVal}>${Number(activePromoSub.price_paid || 0).toFixed(2)}</span></div>
+                  {activePromoSub.expires_at && (
+                    <div style={UI2.kvRow(false)}><span>Valid Through</span><span style={UI2.kvVal}>{fmtDate(activePromoSub.expires_at)}</span></div>
+                  )}
+                </div>
+                <TextLink onClick={onOpenPromo} style={S.midLink}>Explore More Plans</TextLink>
+              </>
+            ) : (
+              <>
+                <span style={UI2.text.meta}>No standing Listing Promotion plan purchased yet — pre-buy one to skip paying again at your next listing's Step 3.</span>
+                <TextLink onClick={onOpenPromo} style={S.midLink}>Explore Plans</TextLink>
+              </>
+            )}
           </div>
         </div>
 
-        {/* right column (= v1 split): Allocated Capacity + Listing Promotion, so both side columns hold two cards */}
+        {/* right column: Allocated Capacity + Expand Your Plan (swapped with Listing Promotion, user 2026-11-30), so both side columns hold two cards */}
         <div style={S.actions}>
           <div style={S.capCard}>
             <div style={S.capHead}>
@@ -436,32 +483,21 @@ export default function PMSubscriptionBilling({
               ))}
             </div>
           </div>
-          {/* Listing Promotion — standing plan summary (name · status · price paid · valid through) */}
-          <div style={S.midCard}>
-            <div style={S.midHead}>
-              <h3 style={S.midTitle}>Listing Promotion</h3>
-              <span style={S.midIcon} aria-hidden="true"><i className="ti ti-ad-2" /></span>
+          {/* Expand Your Plan — CTA to the plan catalog */}
+          <div className="un2-zoom" style={S.adCard}>
+            <img src={imgExpandPlan} alt="" style={{ ...UI2.photoMedia, ...S.adImg }} />
+            <span style={UI2.photoShade.layer} aria-hidden="true" />
+            <div style={S.adBody}>
+              <span style={S.adTag}>Expand Your Plan</span>
+              <div style={S.adCopy}>
+                <h3 style={S.adTitle}>{capMax != null ? `Managing more than ${capMax} units?` : 'Growing your portfolio?'}</h3>
+                {/* full v1 line: "Higher-tier plans widen your unit range and bundle more included services — browse the full catalog below." */}
+                <span style={S.adText}>Wider unit range, more included services.</span>
+              </div>
+              <button type="button" className="un2-btn" style={S.adBtn} onClick={toPlans}>
+                Explore Higher-Tier Plans <i className="ti ti-arrow-right" style={UI2.btnXsIcon} aria-hidden="true" />
+              </button>
             </div>
-            {activePromoSub ? (
-              <>
-                <div style={S.promoName}>
-                  <span style={UI2.text.rowTitleLg}>{activePromoSub.plan_detail?.name || activePromoSub.plan_name || 'Plan'}</span>
-                  <span style={UI2.statusPill(TONES2.success)}><span style={UI2.statusDot(TONES2.success)} />Active</span>
-                </div>
-                <div>
-                  <div style={UI2.kvRow(true)}><span>Price Paid</span><span style={UI2.kvVal}>${Number(activePromoSub.price_paid || 0).toFixed(2)}</span></div>
-                  {activePromoSub.expires_at && (
-                    <div style={UI2.kvRow(false)}><span>Valid Through</span><span style={UI2.kvVal}>{fmtDate(activePromoSub.expires_at)}</span></div>
-                  )}
-                </div>
-                <TextLink onClick={onOpenPromo} style={S.midLink}>Explore More Plans</TextLink>
-              </>
-            ) : (
-              <>
-                <span style={UI2.text.meta}>No standing Listing Promotion plan purchased yet — pre-buy one to skip paying again at your next listing's Step 3.</span>
-                <TextLink onClick={onOpenPromo} style={S.midLink}>Explore Plans</TextLink>
-              </>
-            )}
           </div>
         </div>
       </Grid>
