@@ -17,6 +17,7 @@ const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/a
 const S = {
   sections: { minWidth: 0 },
   // label-over-value rows = UI2.detail (shared with Subscription & Billing): caps label over value │ Edit link
+  value:    { ...UI2.detail.value, ...UI2.text.rowTitle },   // 13 · 400 = form input text (FIELD2.input) — user 2026-11-30
   check:    { ...UI2.rowBetween(SP2.md), padding: pad(LAYOUT2.rowY, 0) },
   checkKey: { ...UI2.row(SP2.sm), minWidth: 0 },
   checkIcon:(tone) => ({ fontSize: FS2.lg, color: tone.strong, flexShrink: 0 }),
@@ -66,7 +67,7 @@ function SummaryRow({ label, value, step, first = false }) {
     <div className="un2-row-divided" style={UI2.detail.row(first)}>
       <div style={UI2.detail.body}>
         <span style={UI2.capsLabel}>{label}</span>
-        <span style={UI2.detail.value}>{value || '—'}</span>
+        <span style={S.value}>{value || '—'}</span>
       </div>
       {step && <button type="button" style={UI2.btn.link} onClick={() => navigate('/org-onboarding/step-'+step)}>Edit</button>}
     </div>
