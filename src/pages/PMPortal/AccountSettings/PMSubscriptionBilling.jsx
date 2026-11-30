@@ -13,35 +13,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-// Available Plans thumbnails — plan-themed photos (Unsplash, free licence; assets/landlord/plans/), chosen by the
-// plan's SIZE (unit range): starter = home-office desk with a listings dashboard · growth = growth dashboard · scale = team planning ·
-// enterprise = executive win
-import imgPlanStarter from '../../../assets/landlord/plans/plan-starter.jpg';
-import imgPlanGrowth from '../../../assets/landlord/plans/plan-growth.jpg';
-import imgPlanScale from '../../../assets/landlord/plans/plan-scale.jpg';
-import imgPlanEnterprise from '../../../assets/landlord/plans/plan-enterprise.jpg';
+import { PLAN_PHOTO, planPhotoFor } from '../../../assets/landlord/plans/planPhotos';   // plan photos by portfolio size
 import imgExpandPlan from '../../../assets/landlord/portfolio-hero-sunset.jpg';   // Expand Your Plan ad card (apartment building at sunset)
 import { Grid } from '../../../components/layout';
-import { DataTable, CardWave, NavyGlow, PhotoCard, ProgressRing, Switch, TextLink, Carousel } from '../../../components/ui';
-import { C2, G2, GSTOPS2, TONES2, ACCENT2, SH2, FS2, FW2, LH2, LS2, R2, SP2, SZ2, T2, UI2, OP2, pad } from '../../../constants';
+import { DataTable, CardWave, PaymentCard, PhotoCard, ProgressRing, Switch, TextLink, Carousel } from '../../../components/ui';
+import { C2, G2, GSTOPS2, TONES2, FS2, FW2, LH2, SP2, SZ2, T2, UI2, OP2, pad } from '../../../constants';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('access_token')}`, 'Content-Type': 'application/json' });
-// plan photo by portfolio size (+ the crop that frames each photo in the card's photo strip):
-//   ≤ 50 units → Starter · ≤ 200 → Growth · larger capped range → Scale · no cap / custom pricing → Enterprise
-const PLAN_PHOTO = {
-  small:  { src: imgPlanStarter,    pos: 'center 60%' },
-  medium: { src: imgPlanGrowth,     pos: 'center 40%' },
-  large:  { src: imgPlanScale,      pos: 'center 45%' },
-  top:    { src: imgPlanEnterprise, pos: 'center 40%' },
-};
-const planPhotoFor = (plan, custom) => {
-  const max = plan.unit_limit_max;
-  if (custom || max == null) return PLAN_PHOTO.top;
-  if (max <= 50) return PLAN_PHOTO.small;
-  if (max <= 200) return PLAN_PHOTO.medium;
-  return PLAN_PHOTO.large;
-};
 const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 // "ACTIVE" → "Active" (status word reads like the other status words, not shouted)
 const titleCase = w => String(w).charAt(0).toUpperCase() + String(w).slice(1).toLowerCase();
@@ -162,19 +141,6 @@ const S = {
   // "Default" = the standard boxless status (dot + coloured word, = table status) in primary blue — a selected state,
   // not a success (user 2026-11-27: no tinted pill boxes)
   defPill:    UI2.statusPill(TONES2.primary),
-  // payment card visual (design): NavyGlow background · EMV chip + contactless · Mastercard mark · number · holder / expiry
-  ccard:      { borderRadius: R2.xl, boxShadow: SH2.dark, padding: pad(SP2.lg, SP2.xl), color: C2.white, position: 'relative', overflow: 'hidden' },
-  ccIn:       { ...UI2.stack(SP2.lg), position: 'relative' },
-  ccTop:      { ...UI2.rowBetween(SP2.md), alignItems: 'flex-start' },
-  ccChipRow:  { ...UI2.row(SP2.sm), paddingTop: SP2.xs },
-  ccBrand:    { ...UI2.stack(SP2.xxs), alignItems: 'center' },
-  ccBrandName:{ fontSize: FS2.xs, fontWeight: FW2.semibold, color: C2.white },
-  ccNumber:   { ...UI2.row(SP2.md), fontVariantNumeric: 'tabular-nums', lineHeight: LH2.none },
-  ccDots:     { fontSize: FS2.md, letterSpacing: LS2.caps, color: ON.textSoft },
-  ccLast4:    { fontSize: FS2.xl, fontWeight: FW2.semibold, letterSpacing: LS2.wide },
-  ccMeta:     { ...UI2.rowBetween(SP2.md), alignItems: 'flex-end' },
-  ccLabel:    { ...T2.eyebrow, color: ON.textMuted },
-  ccValue:    { fontSize: FS2.sm, fontWeight: FW2.semibold, marginTop: SP2.xxs, ...UI2.truncate },
   autoRow:    { ...UI2.tintRow, ...T2.label, justifyContent: 'space-between' },
   autoText:   UI2.row(SP2.sm),
   cardActs:   { ...UI2.row(SP2.lg), justifyContent: 'space-between', padding: pad(0, SP2.xs) },
@@ -207,47 +173,6 @@ const S = {
   pageOn:     UI2.pager.current,
   btnIcon:    UI2.btnIcon,
 };
-
-// ── Payment card marks (pure SVG, C2 colours, no filters) ──
-// EMV chip: metallic plate with the contact-pad lines (silver-blue — the app never uses gold / yellow)
-function CardChip() {
-  const id = React.useId().replace(/:/g, '');
-  return (
-    <svg width={SZ2.icon.md + SP2.xs} viewBox="0 0 36 28" aria-hidden="true" style={{ display: 'block' }}>
-      <defs>
-        <linearGradient id={`chip-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={C2.white} />
-          <stop offset="0.5" stopColor={C2.chipBlue} />
-          <stop offset="1" stopColor={C2.heroWaveBase} />
-        </linearGradient>
-      </defs>
-      <rect x="0.5" y="0.5" width="35" height="27" rx="5" fill={`url(#chip-${id})`} />
-      <path d="M0.5 9.5H11M0.5 18.5H11M25 9.5H35.5M25 18.5H35.5M11 0.5V27.5M25 0.5V27.5M11 14H25" stroke={C2.primary} strokeOpacity="0.35" strokeWidth="1" fill="none" />
-      <rect x="11" y="6" width="14" height="16" rx="3" fill="none" stroke={C2.primary} strokeOpacity="0.35" strokeWidth="1" />
-    </svg>
-  );
-}
-// contactless waves
-function Contactless() {
-  return (
-    <svg width={SZ2.icon.xs} viewBox="0 0 20 20" aria-hidden="true" style={{ display: 'block' }} fill="none" stroke={C2.white} strokeWidth="1.6" strokeLinecap="round">
-      <path d="M5 6.5c1.6 2.2 1.6 4.8 0 7" opacity="0.6" />
-      <path d="M9 4.5c2.6 3.4 2.6 7.6 0 11" opacity="0.8" />
-      <path d="M13 2.5c3.6 4.6 3.6 10.4 0 15" />
-    </svg>
-  );
-}
-// Mastercard: two overlapping circles, the overlap a blend of both
-function MastercardMark() {
-  return (
-    <svg width={SZ2.icon.lg + SP2.sm} viewBox="0 0 48 30" aria-hidden="true" style={{ display: 'block' }}>
-      <circle cx="15" cy="15" r="14" fill={C2.errorDark} />
-      <circle cx="33" cy="15" r="14" fill={ACCENT2.rose.fg} />
-      <path d="M24 4.3a14 14 0 0 1 0 21.4a14 14 0 0 1 0-21.4z" fill={ACCENT2.rose.fg} opacity="0.55" />
-      <path d="M24 4.3a14 14 0 0 1 0 21.4a14 14 0 0 1 0-21.4z" fill={C2.errorDark} opacity="0.45" />
-    </svg>
-  );
-}
 
 export default function PMSubscriptionBilling({
   plans, sub, currentPlan, includedServices = [], monthlyPrice, addonsList, addonsTotal, totalMonthlySpend, progressPct, daysRemaining, periodStart,
@@ -597,23 +522,7 @@ export default function PMSubscriptionBilling({
               <span style={S.colTitle}>Active Payment Instrument</span>
               <span style={S.defPill}><span style={UI2.statusDot(TONES2.primary)} />Default</span>
             </div>
-            <div style={S.ccard}>
-              <NavyGlow />
-              <div style={S.ccIn}>
-                <div style={S.ccTop}>
-                  <span style={S.ccChipRow}><CardChip /><Contactless /></span>
-                  <span style={S.ccBrand}><MastercardMark /><span style={S.ccBrandName}>Mastercard</span></span>
-                </div>
-                <div style={S.ccNumber}>
-                  <span style={S.ccDots}>••••</span><span style={S.ccDots}>••••</span><span style={S.ccDots}>••••</span>
-                  <span style={S.ccLast4}>4242</span>
-                </div>
-                <div style={S.ccMeta}>
-                  <div style={UI2.minWidth0}><div style={S.ccLabel}>Card holder</div><div style={S.ccValue}>{userLabel.toUpperCase()}</div></div>
-                  <div style={{ textAlign: 'right' }}><div style={S.ccLabel}>Expires</div><div style={S.ccValue}>08/28</div></div>
-                </div>
-              </div>
-            </div>
+            <PaymentCard brand="Mastercard" last4="4242" holder={userLabel} expiry="08/28" />   {/* shared ui/PaymentCard */}
             <div style={S.autoRow}>
               <span style={S.autoText}><i className="ti ti-calendar-repeat" aria-hidden="true" /> Auto-debit enabled for scheduled billings.</span>
               <Switch on disabled label="Auto-debit (payment gateway not yet integrated)" />

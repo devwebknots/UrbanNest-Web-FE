@@ -14,7 +14,8 @@ import { C2, TONES2, R2, SH2, F2, FS2, FW2, T2, SP2, SZ2, LAYOUT2, pad, UI2 } fr
 //
 // VERSION 2 — the v1 equivalents are NavB.jsx + PMTopBar.jsx (older PM screens). The top bar reads the
 // signed-in user from AuthContext (same name / persona labels as PMTopBar) — no props needed.
-// Props: activeId (→ NavPM) · animate · backdrop · searchPlaceholder · onSearch · notificationDot · children
+// Props: activeId (→ NavPM) · nav (opt-in: another sidebar instead, e.g. Org PMS onboarding) · userName / userRole (opt-in: top-bar
+//        name + role instead of the signed-in user's) · animate · backdrop · searchPlaceholder · onSearch · notificationDot · children
 //        contained (opt-in) — the page itself does NOT scroll: content fills the viewport and the screen scrolls its own
 //        panel (give that panel flex: 1 + minHeight: 0 + overflowY: auto). PM My Profile = the v1 layout: header +
 //        step list stay put, only the form column scrolls.
@@ -53,10 +54,10 @@ const S = {
   chevron: { fontSize: FS2.md, color: C2.textSecondary },
 };
 
-export function PMTopBar2({ searchPlaceholder = 'Search properties, applications, tenants...', onSearch, notificationDot = true, overlay = false, solid = false }) {
+export function PMTopBar2({ searchPlaceholder = 'Search properties, applications, tenants...', onSearch, notificationDot = true, overlay = false, solid = false, userName, userRole }) {
   const { user } = useAuth();
-  const fullName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email : '—';
-  const persona = user ? PERSONA_LABELS[user.active_persona] || user.active_persona || 'PM Portal' : 'PM Portal';
+  const fullName = userName || (user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email : '—');
+  const persona = userRole || (user ? PERSONA_LABELS[user.active_persona] || user.active_persona || 'PM Portal' : 'PM Portal');
   const initials = (fullName || '').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
@@ -93,7 +94,7 @@ export function PMTopBar2({ searchPlaceholder = 'Search properties, applications
   );
 }
 
-export default function PMPageShell({ activeId, animate = false, backdrop, contained = false, children, ...topBarProps }) {
+export default function PMPageShell({ activeId, nav, animate = false, backdrop, contained = false, children, ...topBarProps }) {
   const [scrolled, setScrolled] = useState(false);
   const floating = !!backdrop;
   const onScroll = floating
@@ -101,7 +102,7 @@ export default function PMPageShell({ activeId, animate = false, backdrop, conta
     : undefined;
   return (
     <div style={S.shell}>
-      <NavPM activeId={activeId} />
+      {nav || <NavPM activeId={activeId} />}
       <div style={S.main}>
         <PMTopBar2 {...topBarProps} overlay={floating} solid={scrolled} />
         <main className={animate ? 'un2-stack-sections un2-enter-stagger' : 'un2-stack-sections'} style={{ ...S.content, ...(backdrop ? S.withBackdrop : {}), ...(contained ? S.contained : {}) }} onScroll={onScroll}>

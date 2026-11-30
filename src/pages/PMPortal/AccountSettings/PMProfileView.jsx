@@ -22,7 +22,7 @@ import { PMPageShell, Grid, PageFooter, ImageBackdrop } from '../../../component
 import {
   StepList, FormField, ReadField, SelectField, FIELD2, Checkbox, Modal, ModalSection,
 } from '../../../components/ui';
-import { C2, TONES2, SH2, FS2, SP2, SZ2, T2, UI2, LAYOUT2, pad } from '../../../constants';
+import { C2, TONES2, SH2, FS2, SP2, SZ2, T2, UI2 } from '../../../constants';
 import { WZ, ChipInput } from '../../Landlord/Listing/listingWizardV2';   // shared v2 form-layout styles + chip field
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as Approvals / Create Listing)
@@ -67,15 +67,15 @@ const S = {
   sub:       { ...T2.lead, margin: `${SP2.xs}px 0 0` },
   tabs:      UI2.pageHead.next,
   // v1 layout (user 2026-11-27): step column with a hairline rail on its right │ the form in ONE white card (max 760)
-  steps:     { alignSelf: 'stretch', paddingRight: SP2.xl, borderRight: `${SZ2.hairline}px solid ${C2.border}` },
+  steps:     UI2.stepForm.steps,      // frame styles = UI2.stepForm (shared with Org PMS onboarding)
   // v1 scrolling (user 2026-11-27): the page doesn't scroll (PMPageShell contained) — header + step column stay put,
   // ONLY the form column scrolls (with the page footer inside it, like v1)
-  body:      { flex: '1 1 0', minHeight: 0, alignItems: 'stretch' },
-  formScroll:{ minHeight: 0, overflowY: 'auto', padding: pad(SP2.xs, SP2.xs, LAYOUT2.pageBottom) },   // xs inset → card shadow isn't clipped
-  form:      { ...UI2.card, ...UI2.stack(SP2.xl), padding: pad(SP2.xxl, SP2.xxl),   /* 24 all round = Landlord Property Details info panel */ maxWidth: SZ2.modal.lg, width: '100%', boxSizing: 'border-box', minWidth: 0 },
+  body:      UI2.stepForm.body,
+  formScroll:UI2.stepForm.scroll,
+  form:      UI2.stepForm.card,       // 24 all round = Landlord Property Details info panel
   formHead:  { ...UI2.rowBetween(SP2.md), alignItems: 'flex-start' },
-  formTitle: { ...T2.pageTitle, margin: 0 },
-  formSub:   { ...T2.label, margin: `${SP2.xs}px 0 0` },
+  formTitle: UI2.stepForm.title,
+  formSub:   UI2.stepForm.sub,
   headActs:  { ...UI2.row(SP2.sm), flexShrink: 0 },
   // header actions on the light-blue wave = the Listings header pair: white light (secondary) + brand (main)
   editBtn:   UI2.btn.brand,                                             // main action (Edit)
@@ -101,16 +101,16 @@ const S = {
   upload:    { ...UI2.addTile(false), height: SZ2.thumbXl.h },
   uploadOff: UI2.btnOff,
   // info / success notes
-  note:      (tone) => ({ ...UI2.tintRow, background: tone.tint, color: tone.fg, ...T2.label }),
-  noteIcon:  { fontSize: FS2.lg, flexShrink: 0 },
+  note:      UI2.stepForm.note,
+  noteIcon:  UI2.stepForm.noteIcon,
   // fee type + value side by side
   feeRow:    { display: 'flex', gap: SP2.sm, minWidth: 0 },
   feeType:   { flex: 1, minWidth: 0 },
   feeAmt:    { width: SZ2.btnSm.w * 1.5, flexShrink: 0 },   // small amount field beside a fee type (≈ 108)
   // footer
-  foot:      { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', paddingTop: SP2.lg, borderTop: `${SZ2.hairline}px solid ${C2.border}` },
-  footNote:  { ...UI2.btn.link, cursor: 'default' },
-  footActs:  { ...UI2.row(SP2.sm), marginLeft: 'auto' },
+  foot:      UI2.stepForm.foot,
+  footNote:  UI2.stepForm.footNote,
+  footActs:  UI2.stepForm.footActs,
   modalText: { ...T2.body, margin: 0 },
 };
 

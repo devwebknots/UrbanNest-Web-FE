@@ -565,3 +565,25 @@ UI2.pager = {
   btn:     { ...UI2.btn.iconOutline(SZ2.control.sm), fontSize: FS2.md, cursor: 'not-allowed' },   // prev / next (disabled while there is one page) — full look, no fade
   current: { ...UI2.btn.brand, width: SZ2.control.sm, minHeight: SZ2.control.sm, padding: 0, fontSize: FS2.sm, justifyContent: 'center', cursor: 'default' },
 };
+
+// ── Step-form page (step list on the left │ form in ONE white card) — single source: PM My Profile · Org PMS onboarding ──
+//   <Grid layout="steps" as="div" style={UI2.stepForm.body}>
+//     <div style={UI2.stepForm.steps}><StepList … /></div>
+//     <div style={UI2.stepForm.scroll}> <div style={UI2.stepForm.card}> head · fields · foot </div> <PageFooter /> </div>
+//   </Grid>
+// The page itself doesn't scroll (PMPageShell contained) — only the form column does.
+UI2.stepForm = {
+  steps:    { alignSelf: 'stretch', paddingRight: SP2.xl, borderRight: `${SZ2.hairline}px solid ${C2.border}` },
+  body:     { flex: '1 1 0', minHeight: 0, alignItems: 'stretch' },
+  scroll:   { minHeight: 0, overflowY: 'auto', padding: pad(SP2.xs, SP2.xs, LAYOUT2.pageBottom) },   // xs inset → card shadow isn't clipped
+  card:     { ...UI2.card, ...UI2.stack(SP2.xl), padding: pad(SP2.xxl, SP2.xxl), maxWidth: SZ2.modal.lg, width: '100%', boxSizing: 'border-box', minWidth: 0 },
+  title:    { ...T2.pageTitle, margin: 0 },
+  sub:      { ...T2.label, margin: `${SP2.xs}px 0 0` },
+  note:     (tone) => ({ ...UI2.tintRow, background: tone.tint, color: tone.fg, ...T2.label }),
+  noteIcon: { fontSize: FS2.lg, flexShrink: 0 },
+  foot:     { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', paddingTop: SP2.lg, borderTop: `${SZ2.hairline}px solid ${C2.border}` },
+  footNote: { ...UI2.btn.link, cursor: 'default' },
+  footActs: { ...UI2.row(SP2.sm), marginLeft: 'auto' },
+};
+// long step lists (5+): the step column scrolls by itself; xs inset so the current step's halo isn't clipped
+UI2.stepForm.stepsScroll = { ...UI2.stepForm.steps, minHeight: 0, overflowY: 'auto', paddingLeft: SP2.xs, marginLeft: -SP2.xs, paddingBottom: LAYOUT2.pageBottom };

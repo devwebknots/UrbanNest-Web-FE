@@ -125,10 +125,11 @@ export { default as CardsArt } from './CardsArt';
 export { default as StatsCard } from './StatsCard';   // page-header stats in one white card (icon · label · value · note) — PM Services · PM Transactions
 export { default as Carousel } from './Carousel';   // THE sideways card row with the standard round white arrows (UI2.carouselArrow)
 export { default as NavyGlow } from './NavyGlow';
+export { default as PaymentCard } from './PaymentCard';   // payment card visual (masked) — PM Subscription & Billing · Org onboarding Payment
 export { default as LayersArt } from './LayersArt';   // glassy stack-of-layers mark for navy plan-card heads (PM Subscription)   // navy feature-card background (glow + wave band + sweep lines) — PM Subscription banner   // two tilted bank cards — "select an account" empty state (PM Bank Accounts)
 
 export { default as FormField, ReadField, SelectField, IconField, FIELD2 } from './FormField';
-export { Switch, Checkbox, RadioPill, ChoiceTile } from './FormControls';
+export { Switch, Checkbox, RadioPill, RadioMark, CheckMark, ChoiceTile } from './FormControls';
 export { default as MapPreview } from './MapPreview';
 export { default as WizardFooter } from './WizardFooter';
 export { default as SuccessModal } from './SuccessModal';   // celebration pop-up for completed actions (banner · animated check · receipt ticket)

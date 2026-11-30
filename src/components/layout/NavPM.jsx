@@ -13,6 +13,8 @@ import brandLogo from '../../assets/brand/urban-nest-logo.png';
 // "Create Listing" CTA, Help Center + Sign out.
 //
 //   <NavPM activeId="approvals-overview" />          (activeId = a sub-page id from NAV_STRUCTURE)
+//   <NavPM menu={[{ id, label, icon }]} activeId="onboarding" brandSub="Org PMS Portal" />   opt-in: replaces the portal menu
+//     with plain items (Org PMS onboarding — the account has no portal yet): no groups, no Create Listing, logo not a link
 //
 // Groups with sub-pages expand / collapse (one open at a time); the group holding the active page opens
 // on load. Active sub-page = blue pill (G2.primaryButton); its group = white text on the hover tint.
@@ -308,7 +310,7 @@ function LogoMark() {
   return <img src={brandLogo} alt="" aria-hidden="true" style={S.logoMark} />;
 }
 
-export default function NavPM({ activeId = 'my-dashboard' }) {
+export default function NavPM({ activeId = 'my-dashboard', menu, brandSub = 'Estate Management' }) {
   const navigate = useNavigate();
   // restore the sidebar's scroll before the browser paints (no visible jump), then make sure the active item is in view
   const navRef = useRef(null);
@@ -382,16 +384,25 @@ export default function NavPM({ activeId = 'my-dashboard' }) {
   return (
     <nav ref={navRef} className="un2-scroll-hidden" style={S.nav} aria-label="PM navigation" onScroll={e => { savedNavScroll = e.currentTarget.scrollTop; }}>
       {/* Logo */}
-      <div style={S.logo} onClick={() => navigate('/pm-portal/dashboard/my-dashboard')}>
+      <div style={menu ? { ...S.logo, cursor: 'default' } : S.logo} onClick={menu ? undefined : () => navigate('/pm-portal/dashboard/my-dashboard')}>
         <LogoMark />
         <div>
           <div style={S.logoName}>UrbanNest</div>
-          <div style={S.logoSub}>Estate Management</div>
+          <div style={S.logoSub}>{brandSub}</div>
         </div>
       </div>
 
       {/* Menu — same groups, sub-pages, routes and permission checks as NavB */}
-      {NAV_STRUCTURE.map((group, gIdx) => {
+      {menu && (
+        <div style={S.list}>
+          {menu.map(it => (
+            <div key={it.id} style={{ ...S.item(it.id === activeId, false, false), cursor: 'default' }} aria-current={it.id === activeId ? 'page' : undefined}>
+              <i className={`ti ${it.icon}`} style={S.icon} aria-hidden="true" />{it.label}
+            </div>
+          ))}
+        </div>
+      )}
+      {!menu && NAV_STRUCTURE.map((group, gIdx) => {
         if (group.type === 'standalone') {
           if (!isVisible(group.id)) return null;
           return <div key={group.id} style={S.list}>{renderGroup(group)}</div>;
@@ -414,10 +425,12 @@ export default function NavPM({ activeId = 'my-dashboard' }) {
           <div style={S.promoGlass} aria-hidden="true" />
           <div style={S.promoTitle}>Manage Your<br />Portfolio Effortlessly</div>
           <div style={S.promoText}>Leases, maintenance, finances and more — all in one place.</div>
-          <button type="button" className="un2-btn" style={S.ctaBtn}>
-            <i className="ti ti-plus" style={{ fontSize: FS2.md }} aria-hidden="true" />
-            Create Listing
-          </button>
+          {!menu && (
+            <button type="button" className="un2-btn" style={S.ctaBtn}>
+              <i className="ti ti-plus" style={{ fontSize: FS2.md }} aria-hidden="true" />
+              Create Listing
+            </button>
+          )}
           <div style={S.footLinks}>
             {[['ti-help-circle', 'Help Center'], ['ti-logout', 'Sign out']].map(([icon, label]) => (
               <button key={label} type="button" style={S.footLink(hovered === label)} {...hover(label)}>

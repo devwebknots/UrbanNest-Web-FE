@@ -1,46 +1,31 @@
+// OrgPMS_Step1_CompanyPortfolio.jsx — Org PMS onboarding, step 1 (Design System v2)
+// Route: /org-onboarding/step-1 · same UI as PM My Profile (OrgOnboardingShell: StepList │ form in one white card).
+// Fields, validation, pre-fill and API calls are unchanged from the v1 page — only the presentation is v2.
+
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CustomDropdown } from '../../components/ui';
-
+import { bypass } from '../../testVariables';   // test switches (dev only)
+import { FormField, SelectField, FIELD2, RadioPill, ModalSection } from '../../components/ui';
+import { C2, TONES2, ACCENT2, accentTone, FW2, SP2, SZ2, UI2 } from '../../constants';
+import { WZ } from '../Landlord/Listing/listingWizardV2';   // shared v2 form-layout styles (radios)
+import { TextField, Hint, UploadTile, FileRow } from './onboardingFields';
+import OrgOnboardingShell from './OrgOnboardingShell';
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
-if (typeof document !== 'undefined' && !document.getElementById('tabler-icons-cdn')) {
-  const l = document.createElement('link');
-  l.id = 'tabler-icons-cdn'; l.rel = 'stylesheet';
-  l.href = 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css';
-  document.head.appendChild(l);
-}
 
-const C = {
-  primary:'#002D5B', primaryHover:'#003d7a', navBg:'#1a2332', pageBg:'#F1F5F9',
-  border:'#E2E8F0', borderMedium:'#CBD5E1', textPrimary:'#0F172A', textSecondary:'#64748B',
-  textTertiary:'#94A3B8', white:'#FFFFFF', neutral:'#F8FAFC', danger:'#E53E3E',
-  green:'#16A34A', dropdownBg:'#E4ECFC',
+// ── Page-specific layout only (every look comes from v2 tokens / components) ──
+const S = {
+  sections: { minWidth: 0 },
+  fields:   FIELD2.grid,
+  cityRow:  { ...FIELD2.grid, gridTemplateColumns: `minmax(0, 1fr) minmax(0, 1fr) ${SZ2.btnSm.w * 2}px`, gridColumn: '1 / -1' },   // city · state · short zip
+  optional: { fontWeight: FW2.regular, color: C2.textMuted },
+  group:    UI2.stack(SP2.sm),
+  subhead:  { ...UI2.capsLabel, display: 'block' },
+  datePh:   { color: C2.textMuted },
+  // scenario note sits beside the units field, on the field's own line (label line 28 + gap 8)
+  scenario: (tone) => ({ ...UI2.stepForm.note(tone), alignItems: 'flex-start', alignSelf: 'start', marginTop: SZ2.control.sm + SP2.sm }),
+  scTitle:  { display: 'block', fontWeight: FW2.semibold },
 };
-const F = { headline:"'Noto Serif', serif", body:"'Nunito Sans', sans-serif" };
-
-const STEPS = [
-  { n:1, label:'Company & Portfolio',  sub:'Organisation details and unit count' },
-  { n:2, label:'Document Upload',      sub:'Required verification documents' },
-  { n:3, label:'Integration Method',   sub:'PMS setup and data migration' },
-  { n:4, label:'Plan Selection',       sub:'Choose your UrbanNest plan' },
-  { n:5, label:'Additional Services',  sub:'Optional add-on services' },
-  { n:6, label:'Payment',              sub:'Secure card tokenization' },
-  { n:7, label:'Review & Submit',      sub:'Confirm and activate your account' },
-];
-
-const FL = { display:'block', fontFamily:F.body, fontSize:'10px', fontWeight:700, color:C.textSecondary, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:'6px' };
-const inputS = (disabled=false, error=false) => ({
-  width:'100%', height:'40px', boxSizing:'border-box',
-  background:disabled?C.neutral:C.white,
-  border:'1px solid '+(error?C.danger:disabled?C.border:C.borderMedium),
-  borderRadius:'8px', padding:'0 12px',
-  fontFamily:F.body, fontSize:'13px',
-  color:disabled?C.textTertiary:C.textPrimary,
-  cursor:disabled?'not-allowed':'text', outline:'none',
-});
-const hintS = (error=false) => ({ fontFamily:F.body, fontSize:'11px', color:error?C.danger:C.textTertiary, marginTop:'4px' });
-const dividerS = { borderTop:'1px solid '+C.border, margin:'20px 0' };
 
 // ─── Scenario detection ────────────────────────────────────────────────────────
 function detectScenario(hasExistingPms, unitCount) {
@@ -53,9 +38,9 @@ function detectScenario(hasExistingPms, unitCount) {
 }
 
 const SCENARIO_LABELS = {
-  A: { label:'New Setup',      color:C.green,   bg:'#F0FDF4', border:'#BBF7D0', desc:'Manual entry, CSV import, or API integration — ideal for organizations starting fresh on UrbanNest.' },
-  B: { label:'Data Migration', color:'#7C3AED', bg:'#F5F3FF', border:'#DDD6FE', desc:'Full data migration from your existing PMS — we move all your properties, units, tenants and leases.' },
-  C: { label:'Parallel Sync',  color:'#0369A1', bg:'#F0F9FF', border:'#BAE6FD', desc:'Run UrbanNest alongside your current system simultaneously — for large-scale enterprise transitions.' },
+  A: { label:'New Setup',      tone: TONES2.success,             desc:'Manual entry, CSV import, or API integration — ideal for organizations starting fresh on UrbanNest.' },
+  B: { label:'Data Migration', tone: accentTone(ACCENT2.violet), desc:'Full data migration from your existing PMS — we move all your properties, units, tenants and leases.' },
+  C: { label:'Parallel Sync',  tone: TONES2.primary,             desc:'Run UrbanNest alongside your current system simultaneously — for large-scale enterprise transitions.' },
 };
 
 // ─── State lists ───────────────────────────────────────────────────────────────
@@ -74,137 +59,18 @@ function decodeJWT(token) {
   catch { return null; }
 }
 
-// ─── On/Off Toggle ─────────────────────────────────────────────────────────────
-function OnOffToggle({ value, onChange }) {
-  return (
-    <div style={{ display:'flex', alignItems:'center', gap:'0', background:C.neutral, borderRadius:'9px', border:'1px solid '+C.borderMedium, overflow:'hidden', width:'fit-content' }}>
-      <button type="button" onClick={() => onChange(true)}
-        style={{ height:'38px', padding:'0 22px', border:'none', cursor:'pointer', fontFamily:F.body, fontSize:'13px', fontWeight:600, transition:'all 0.15s', borderRadius:'8px 0 0 8px',
-          background: value === true ? C.green : 'transparent',
-          color: value === true ? C.white : C.textSecondary,
-        }}>
-        On
-      </button>
-      <div style={{ width:'1px', height:'24px', background:C.borderMedium }} />
-      <button type="button" onClick={() => onChange(false)}
-        style={{ height:'38px', padding:'0 22px', border:'none', cursor:'pointer', fontFamily:F.body, fontSize:'13px', fontWeight:600, transition:'all 0.15s', borderRadius:'0 8px 8px 0',
-          background: value === false ? C.danger : 'transparent',
-          color: value === false ? C.white : C.textSecondary,
-        }}>
-        Off
-      </button>
-    </div>
-  );
-}
-
-// ─── Logo Upload Zone ──────────────────────────────────────────────────────────
+// ─── Logo upload — dashed slot · picked / saved logo row ──────────────────────
 function LogoUploadZone({ file, preview, onFile, onRemove }) {
-  const ref = useRef();
+  if (file || preview) {
+    return (
+      <FileRow image={preview} title={file ? file.name : 'Existing logo'}
+        sub={file ? `${(file.size / 1024).toFixed(1)} KB` : 'Upload a new file to replace it'}
+        onRemove={onRemove} removeLabel="Remove logo" />
+    );
+  }
   return (
-    <div>
-      {file ? (
-        // New file picked this session — show file name + size
-        <div style={{ display:'flex', alignItems:'center', gap:'16px', background:C.neutral, border:'1px solid '+C.borderMedium, borderRadius:'10px', padding:'14px 16px' }}>
-          {preview && <img src={preview} alt="Brand logo" style={{ height:'40px', maxWidth:'120px', objectFit:'contain', borderRadius:'4px' }} />}
-          <div style={{ flex:1 }}>
-            <p style={{ margin:'0 0 2px', fontFamily:F.body, fontSize:'12px', fontWeight:600, color:C.textPrimary }}>{file.name}</p>
-            <p style={{ margin:0, fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>{(file.size/1024).toFixed(1)} KB</p>
-          </div>
-          <button type="button" onClick={onRemove} style={{ background:'none', border:'none', cursor:'pointer', color:C.textSecondary, fontSize:'18px', lineHeight:1, padding:'0 4px' }}>×</button>
-        </div>
-      ) : preview ? (
-        // Existing logo URL loaded from API (no File object)
-        <div style={{ display:'flex', alignItems:'center', gap:'16px', background:C.neutral, border:'1px solid '+C.borderMedium, borderRadius:'10px', padding:'14px 16px' }}>
-          <img src={preview} alt="Brand logo" style={{ height:'40px', maxWidth:'120px', objectFit:'contain', borderRadius:'4px' }} />
-          <div style={{ flex:1 }}>
-            <p style={{ margin:'0 0 2px', fontFamily:F.body, fontSize:'12px', fontWeight:600, color:C.textPrimary }}>Existing logo</p>
-            <p style={{ margin:0, fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>Upload a new file to replace it</p>
-          </div>
-          <button type="button" onClick={onRemove} style={{ background:'none', border:'none', cursor:'pointer', color:C.textSecondary, fontSize:'18px', lineHeight:1, padding:'0 4px' }}>×</button>
-        </div>
-      ) : (
-        <div onClick={() => ref.current?.click()}
-          style={{ border:'1.5px dashed '+C.borderMedium, borderRadius:'10px', padding:'24px 20px', display:'flex', flexDirection:'column', alignItems:'center', gap:'7px', cursor:'pointer', background:C.white, transition:'border-color 0.15s' }}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = C.primary; }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderMedium; }}>
-          <input ref={ref} type="file" accept=".svg,.png,.jpg,.jpeg" style={{ display:'none' }}
-            onChange={e => { const f = e.target.files[0]; if (f) onFile(f); e.target.value=''; }} />
-          <i className="ti ti-photo-up" style={{ fontSize:'22px', color:C.textTertiary }} />
-          <p style={{ margin:0, fontFamily:F.body, fontSize:'13px', fontWeight:600, color:C.textPrimary }}>Upload brand logo</p>
-          <p style={{ margin:0, fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>SVG or transparent PNG preferred — max 5MB</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LeftNav() {
-  return (
-    <div style={{ width:'185px', minWidth:'185px', flexShrink:0, background:C.navBg, display:'flex', flexDirection:'column', height:'100vh' }}>
-      <div style={{ height:'60px', flexShrink:0, display:'flex', flexDirection:'column', justifyContent:'center', padding:'0 20px', borderBottom:'1px solid rgba(255,255,255,0.08)' }}>
-        <span style={{ fontFamily:F.headline, fontSize:'17px', fontWeight:700, color:C.white }}>UrbanNest</span>
-        <span style={{ fontFamily:F.body, fontSize:'9px', fontWeight:600, color:'rgba(255,255,255,0.4)', textTransform:'uppercase', letterSpacing:'0.1em' }}>Org PMS Portal</span>
-      </div>
-      <div style={{ margin:'16px 10px 0', borderRadius:'6px', padding:'9px 12px', display:'flex', alignItems:'center', gap:'9px', background:'rgba(255,255,255,0.12)', border:'1px solid rgba(255,255,255,0.08)' }}>
-        <i className="ti ti-layout-dashboard" style={{ fontSize:'15px', color:'rgba(255,255,255,0.85)' }} />
-        <span style={{ fontFamily:F.body, fontSize:'13px', fontWeight:600, color:C.white }}>Onboarding</span>
-      </div>
-      <div style={{ marginTop:'auto', padding:'20px' }}>
-        {[['ti-help-circle','Help Center'],['ti-logout','Sign out']].map(([icon,label]) => (
-          <div key={label} style={{ display:'flex', alignItems:'center', gap:'8px', marginBottom:'12px', cursor:'pointer' }}>
-            <i className={'ti '+icon} style={{ fontSize:'14px', color:'rgba(255,255,255,0.35)' }} />
-            <span style={{ fontFamily:F.body, fontSize:'11px', color:'rgba(255,255,255,0.35)' }}>{label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Header({ userName, userRole }) {
-  return (
-    <div style={{ height:'60px', flexShrink:0, background:C.white, borderBottom:'1px solid '+C.border, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 28px' }}>
-      <div style={{ display:'flex', alignItems:'center', gap:'8px', background:C.neutral, borderRadius:'8px', padding:'0 14px', height:'36px', width:'280px' }}>
-        <i className="ti ti-search" style={{ fontSize:'14px', color:C.textTertiary }} />
-        <input type="text" placeholder="Search portfolios, settings, or help…" style={{ background:'none', border:'none', outline:'none', fontFamily:F.body, fontSize:'12px', color:C.textSecondary, width:'100%' }} />
-      </div>
-      <div style={{ display:'flex', alignItems:'center', gap:'16px' }}>
-        <i className="ti ti-bell" style={{ fontSize:'18px', color:C.textSecondary, cursor:'pointer' }} />
-        <div style={{ display:'flex', alignItems:'center', gap:'10px', paddingLeft:'12px', borderLeft:'1px solid '+C.border }}>
-          <div style={{ textAlign:'right' }}>
-            <p style={{ margin:0, fontFamily:F.body, fontSize:'13px', fontWeight:600, color:C.textPrimary }}>{userName}</p>
-            <p style={{ margin:0, fontFamily:F.body, fontSize:'9px', color:C.textTertiary, textTransform:'uppercase', letterSpacing:'0.06em' }}>{userRole}</p>
-          </div>
-          <div style={{ width:'34px', height:'34px', borderRadius:'50%', background:C.primary, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-            <i className="ti ti-user" style={{ fontSize:'16px', color:C.white }} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function VerticalStepper({ current }) {
-  return (
-    <div style={{ width:'200px', minWidth:'200px', flexShrink:0, background:C.pageBg, borderRight:'1px solid '+C.border, padding:'clamp(16px,2vw,24px) 16px 24px clamp(20px,3vw,48px)', display:'flex', flexDirection:'column', overflowY:'hidden' }}>
-      {STEPS.map((step,idx) => {
-        const done = step.n < current, active = step.n === current;
-        return (
-          <div key={step.n} style={{ display:'flex', gap:'12px' }}>
-            <div style={{ display:'flex', flexDirection:'column', alignItems:'center', flexShrink:0 }}>
-              <div style={{ width:'10px', height:'10px', borderRadius:'50%', marginTop:'3px', flexShrink:0, background:active||done?C.primary:'transparent', border:'2px solid '+(active||done?C.primary:C.borderMedium), display:'flex', alignItems:'center', justifyContent:'center' }}>
-                {done && <i className="ti ti-check" style={{ fontSize:'6px', color:C.white }} />}
-              </div>
-              {idx < STEPS.length-1 && <div style={{ width:'1.5px', flex:1, minHeight:'32px', background:done?C.primary:C.borderMedium, margin:'4px 0', opacity:done?1:0.35 }} />}
-            </div>
-            <div style={{ paddingBottom:idx<STEPS.length-1?'12px':0 }}>
-              <p style={{ margin:'0 0 2px', fontFamily:F.headline, fontSize:'12px', fontWeight:active?700:500, color:active?C.textPrimary:done?C.textSecondary:C.textTertiary, lineHeight:1.3 }}>{step.label}</p>
-              <p style={{ margin:0, fontFamily:F.body, fontSize:'10px', color:active?C.textSecondary:C.textTertiary, lineHeight:1.4 }}>{step.sub}</p>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <UploadTile icon="ti-photo-up" title="Upload brand logo" hint="SVG or transparent PNG preferred — max 5MB"
+      accept=".svg,.png,.jpg,.jpeg" onFiles={([f]) => onFile(f)} />
   );
 }
 
@@ -357,6 +223,7 @@ export default function OrgPMS_Step1_CompanyPortfolio() {
   };
 
   const handleContinue = async () => {
+    if (bypass('BYPASS_ORG_STEP_1_COMPANY')) { navigate('/org-onboarding/step-2'); return; }
     const e = validate();
     if (Object.keys(e).length) { setErrors(e); return; }
     setSaving(true);
@@ -424,7 +291,7 @@ export default function OrgPMS_Step1_CompanyPortfolio() {
   };
 
   const COMPANY_TYPE_OPTIONS = [
-    { value:'',     label:'Select type…' }, { value:'LLC',  label:'LLC' },
+    { value:'LLC',  label:'LLC' },
     { value:'CORP', label:'Corporation' },  { value:'SOLE', label:'Sole Proprietorship' },
     { value:'PART', label:'Partnership' },  { value:'OTHER',label:'Other' },
   ];
@@ -442,250 +309,163 @@ export default function OrgPMS_Step1_CompanyPortfolio() {
   ];
 
   const stateList = STATES_BY_COUNTRY[country] || [];
-  const STATE_OPTIONS = [{ value:'', label:'Select state / region…' }, ...stateList.map(s => ({ value:s, label:s }))];
+  const STATE_OPTIONS = stateList.map(s => ({ value:s, label:s }));
   const sc = scenario ? SCENARIO_LABELS[scenario] : null;
 
+  const clearErr = k => setErrors(p => ({ ...p, [k]: '' }));
+
   return (
-    <>
-      <style>{`
-        * { box-sizing:border-box; }
-        html, body, #root { height:100%; overflow:hidden; margin:0; padding:0; }
-        @keyframes fadein { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
-        @keyframes spin    { to{transform:rotate(360deg)} }
-        .org-form-scroll::-webkit-scrollbar { width:5px; }
-        .org-form-scroll::-webkit-scrollbar-track { background:transparent; }
-        .org-form-scroll::-webkit-scrollbar-thumb { background:#CBD5E1; border-radius:99px; }
-      `}</style>
+    <OrgOnboardingShell current={1} userName={userName} userRole={userRole}>
+      <div style={UI2.stepForm.card}>
+        <div>
+          <h2 style={UI2.stepForm.title}>Organizational PMS registration</h2>
+          <p style={UI2.stepForm.sub}>Pre-filled from your account — read-only fields are locked</p>
+        </div>
 
-      <div style={{ display:'flex', height:'100vh', overflow:'hidden', background:C.pageBg, fontFamily:F.body }}>
-        <LeftNav />
-        <div style={{ flex:1, display:'flex', flexDirection:'column', minWidth:0, overflow:'hidden' }}>
-          <Header userName={userName} userRole={userRole} />
-
-          <div style={{ flexShrink:0, padding:'clamp(20px,2.5vw,32px) clamp(20px,3vw,48px) 0', background:C.pageBg }}>
-            <h1 style={{ margin:'0 0 4px', fontFamily:F.headline, fontSize:'clamp(22px,2.2vw,28px)', fontWeight:700, color:C.textPrimary, lineHeight:1.2 }}>Organizational Property Management</h1>
-            <p style={{ margin:'0 0 10px', fontFamily:F.headline, fontSize:'clamp(13px,1.2vw,15px)', fontWeight:600, color:C.green }}>Account Registration &amp; Setup</p>
-            <p style={{ margin:0, fontFamily:F.body, fontSize:'13px', color:C.textSecondary, lineHeight:1.6, maxWidth:'580px' }}>Set up your organization's account on UrbanNest. Progress is auto-saved after every step. Fields marked * are required.</p>
+        {errors.api && (
+          <div style={UI2.errorBanner} role="alert">
+            <i className="ti ti-alert-circle" aria-hidden="true" /><span>{errors.api}</span>
           </div>
+        )}
 
-          <div style={{ flex:1, display:'flex', minHeight:0, overflow:'hidden' }}>
-            <VerticalStepper current={1} />
-
-            <div className="org-form-scroll" style={{ flex:1, overflowY:'auto', padding:'clamp(16px,2vw,24px) clamp(20px,3vw,48px) clamp(20px,2.5vw,36px)', minWidth:0 }}>
-              <div style={{ background:C.white, border:'1px solid '+C.border, borderRadius:'12px', padding:'clamp(20px,2.5vw,32px) clamp(20px,3vw,40px)', maxWidth:'780px', width:'100%', animation:'fadein 0.3s ease both' }}>
-
-                <h2 style={{ margin:'0 0 4px', fontFamily:F.headline, fontSize:'18px', fontWeight:700, color:C.textPrimary }}>Organizational PMS registration</h2>
-                <p style={{ margin:'0 0 18px', fontFamily:F.body, fontSize:'12px', color:C.textTertiary }}>Pre-filled from your account — read-only fields are locked</p>
-
-                {errors.api && (
-                  <div style={{ display:'flex', alignItems:'center', gap:'8px', background:'#FEF2F2', border:'1px solid #FECACA', borderRadius:'8px', padding:'10px 14px', marginBottom:'16px' }}>
-                    <i className="ti ti-alert-circle" style={{ fontSize:'15px', color:'#DC2626', flexShrink:0 }} />
-                    <span style={{ fontFamily:F.body, fontSize:'12px', color:'#DC2626' }}>{errors.api}</span>
-                  </div>
-                )}
-
-                <div style={dividerS} />
-
-                {/* ── Company Information ── */}
-                <p style={{ margin:'0 0 14px', fontFamily:F.body, fontSize:'10px', fontWeight:700, color:C.textSecondary, textTransform:'uppercase', letterSpacing:'0.08em' }}>Company Information</p>
-
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'16px', marginBottom:'16px' }}>
-                  <div>
-                    <span style={FL}>Company / Legal Name *</span>
-                    <input style={inputS(false,!!errors.companyName)} placeholder="e.g. Silicon Property Management Inc." value={companyName}
-                      onChange={e => { setCompanyName(e.target.value); setErrors(p=>({...p,companyName:''})); }} />
-                    {errors.companyName && <p style={hintS(true)}>{errors.companyName}</p>}
-                  </div>
-                  <div>
-                    <span style={FL}>Trading Name</span>
-                    <input style={inputS()} placeholder="e.g. Silicon PMS" value={tradingName} onChange={e => setTradingName(e.target.value)} />
-                    <p style={hintS()}>If different from legal name</p>
-                  </div>
-                </div>
-
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'16px', marginBottom:'16px' }}>
-                  <div>
-                    <span style={FL}>Business Registration No. *</span>
-                    <input style={inputS(false,!!errors.regNumber)} placeholder="EIN / Company No." value={regNumber}
-                      onChange={e => { setRegNumber(e.target.value); setErrors(p=>({...p,regNumber:''})); }} />
-                    {errors.regNumber && <p style={hintS(true)}>{errors.regNumber}</p>}
-                  </div>
-                  <div>
-                    <span style={FL}>Date of Incorporation *</span>
-                    <div style={{ position:'relative' }}>
-                      <input type="date" style={{ ...inputS(false,!!errors.incorporatedAt), paddingRight:'36px', colorScheme:'light', color:incorporatedAt?C.textPrimary:C.textTertiary }}
-                        value={incorporatedAt} onChange={e => { setIncorporatedAt(e.target.value); setErrors(p=>({...p,incorporatedAt:''})); }} />
-                      <i className="ti ti-calendar" style={{ position:'absolute', right:'11px', top:'50%', transform:'translateY(-50%)', fontSize:'14px', color:C.textTertiary, pointerEvents:'none' }} />
-                    </div>
-                    {errors.incorporatedAt && <p style={hintS(true)}>{errors.incorporatedAt}</p>}
-                  </div>
-                </div>
-
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'16px', marginBottom:'16px' }}>
-                  <div>
-                    <span style={FL}>Company Type *</span>
-                    <CustomDropdown options={COMPANY_TYPE_OPTIONS} value={companyType} placeholder="Select type…" error={!!errors.companyType}
-                      onChange={v => { setCompanyType(v); setErrors(p=>({...p,companyType:''})); }} />
-                    {errors.companyType && <p style={hintS(true)}>{errors.companyType}</p>}
-                  </div>
-                  <div>
-                    <span style={FL}>Website</span>
-                    <input style={inputS()} placeholder="e.g. www.yourcompany.com" value={website} onChange={e => setWebsite(e.target.value)} />
-                    <p style={hintS()}>https:// will be added automatically if missing</p>
-                  </div>
-                </div>
-
-                <div style={dividerS} />
-
-                {/* ── Company Address ── */}
-                <p style={{ margin:'0 0 14px', fontFamily:F.body, fontSize:'10px', fontWeight:700, color:C.textSecondary, textTransform:'uppercase', letterSpacing:'0.08em' }}>Company Address</p>
-
-                <div style={{ marginBottom:'16px' }}>
-                  <span style={FL}>Country *</span>
-                  <div style={{ maxWidth:'360px' }}>
-                    <CustomDropdown options={COUNTRY_OPTIONS} value={country} placeholder="Select country…" onChange={handleCountryChange} />
-                  </div>
-                </div>
-
-                <div style={{ marginBottom:'16px' }}>
-                  <span style={FL}>Street Address 1 *</span>
-                  <input style={inputS(false,!!errors.streetAddress1)} placeholder="e.g. 123 Main Street" value={streetAddress1}
-                    onChange={e => { setStreetAddress1(e.target.value); setErrors(p=>({...p,streetAddress1:''})); }} />
-                  {errors.streetAddress1 && <p style={hintS(true)}>{errors.streetAddress1}</p>}
-                </div>
-
-                <div style={{ marginBottom:'16px' }}>
-                  <span style={FL}>Street Address 2</span>
-                  <input style={inputS()} placeholder="Suite, floor, building (optional)" value={streetAddress2}
-                    onChange={e => setStreetAddress2(e.target.value)} />
-                </div>
-
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 140px', gap:'16px', marginBottom:'16px' }}>
-                  <div>
-                    <span style={FL}>City *</span>
-                    <input style={inputS(false,!!errors.city)} placeholder="e.g. San Francisco" value={city}
-                      onChange={e => { setCity(e.target.value); setErrors(p=>({...p,city:''})); }} />
-                    {errors.city && <p style={hintS(true)}>{errors.city}</p>}
-                  </div>
-                  <div>
-                    <span style={FL}>State / Region *</span>
-                    <CustomDropdown options={STATE_OPTIONS} value={state} placeholder="Select…" error={!!errors.state}
-                      onChange={v => { setState(v); setErrors(p=>({...p,state:''})); }} />
-                    {errors.state && <p style={hintS(true)}>{errors.state}</p>}
-                  </div>
-                  <div>
-                    <span style={FL}>Zip / Post Code *</span>
-                    <input style={inputS(false,!!errors.zipCode)} placeholder="00000" value={zipCode}
-                      onChange={e => { setZipCode(e.target.value); setErrors(p=>({...p,zipCode:''})); }} />
-                    {errors.zipCode && <p style={hintS(true)}>{errors.zipCode}</p>}
-                  </div>
-                </div>
-
-                <div style={dividerS} />
-
-                {/* ── Liaison Information ── */}
-                <div style={{ display:'flex', alignItems:'center', gap:'8px', marginBottom:'6px' }}>
-                  <div style={{ width:'28px', height:'28px', borderRadius:'7px', background:'#E0F2FE', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-                    <i className="ti ti-user-shield" style={{ fontSize:'14px', color:'#0369A1' }} />
-                  </div>
-                  <p style={{ margin:0, fontFamily:F.body, fontSize:'10px', fontWeight:700, color:C.textSecondary, textTransform:'uppercase', letterSpacing:'0.08em' }}>Liaison Information</p>
-                </div>
-                <p style={{ margin:'0 0 14px', fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>The primary contact who will be the Super Admin for this account.</p>
-
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'16px', marginBottom:'16px' }}>
-                  <div>
-                    <span style={FL}>Primary Contact Name *</span>
-                    <input style={inputS(false,!!errors.liaisonName)} placeholder="Full name" value={liaisonName}
-                      onChange={e => { setLiaisonName(e.target.value); setErrors(p=>({...p,liaisonName:''})); }} />
-                    {errors.liaisonName && <p style={hintS(true)}>{errors.liaisonName}</p>}
-                  </div>
-                  <div>
-                    <span style={FL}>Department</span>
-                    <CustomDropdown options={DEPT_OPTIONS} value={liaisonDept} placeholder="Select department…" onChange={v => setLiaisonDept(v)} />
-                  </div>
-                </div>
-
-                <div style={{ marginBottom:'16px', maxWidth:'400px' }}>
-                  <span style={FL}>Super Admin Email *</span>
-                  <input style={inputS(false,!!errors.liaisonEmail)} placeholder="admin@yourcompany.com" value={liaisonEmail}
-                    onChange={e => { setLiaisonEmail(e.target.value); setErrors(p=>({...p,liaisonEmail:''})); }} />
-                  {errors.liaisonEmail
-                    ? <p style={hintS(true)}>{errors.liaisonEmail}</p>
-                    : <p style={hintS()}>This email will be used to log in and manage the account</p>}
-                </div>
-
-                <div style={dividerS} />
-
-                {/* ── Brand Assets ── */}
-                <div style={{ display:'flex', alignItems:'center', gap:'8px', marginBottom:'6px' }}>
-                  <div style={{ width:'28px', height:'28px', borderRadius:'7px', background:'#F0FDF4', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-                    <i className="ti ti-photo" style={{ fontSize:'14px', color:C.green }} />
-                  </div>
-                  <p style={{ margin:0, fontFamily:F.body, fontSize:'10px', fontWeight:700, color:C.textSecondary, textTransform:'uppercase', letterSpacing:'0.08em' }}>Brand Assets <span style={{ fontWeight:400, textTransform:'none', letterSpacing:0 }}>(Optional)</span></p>
-                </div>
-                <p style={{ margin:'0 0 12px', fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>Your logo will appear on reports, invoices, and tenant-facing communications.</p>
-                <LogoUploadZone file={logoFile} preview={logoPreview}
-                  onFile={handleLogoFile} onRemove={() => { setLogoFile(null); setLogoPreview(null); }} />
-
-                <div style={dividerS} />
-
-                {/* ── Portfolio Size & Setup ── */}
-                <p style={{ margin:'0 0 6px', fontFamily:F.body, fontSize:'10px', fontWeight:700, color:C.textSecondary, textTransform:'uppercase', letterSpacing:'0.08em' }}>Portfolio Size &amp; Setup</p>
-                <p style={{ margin:'0 0 16px', fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>This helps us detect the right integration scenario and suggest the best plan for you.</p>
-
-                <div style={{ marginBottom:'16px' }}>
-                  <span style={FL}>Do you currently use a Property Management System? *</span>
-                  <OnOffToggle value={hasExistingPms} onChange={handleExistingPmsChange} />
-                  {errors.hasExistingPms && <p style={hintS(true)}>{errors.hasExistingPms}</p>}
-                  {hasExistingPms === true  && <p style={hintS()}>e.g. Yardi, AppFolio, Buildium, MRI, RealPage, custom system</p>}
-                  {hasExistingPms === false && <p style={hintS()}>You'll start fresh — we'll help you set up your portfolio from scratch</p>}
-                </div>
-
-                <div style={{ display:'grid', gridTemplateColumns:'200px 1fr', gap:'16px', alignItems:'flex-start', marginBottom:'16px' }}>
-                  <div>
-                    <span style={{ ...FL, whiteSpace:'nowrap' }}>Total Units Under Management *</span>
-                    <input type="number" min="1" style={inputS(false,!!errors.unitCount)} placeholder="e.g. 120"
-                      value={unitCount} onChange={e => handleUnitCountChange(e.target.value)} />
-                    {errors.unitCount
-                      ? <p style={hintS(true)}>{errors.unitCount}</p>
-                      : <p style={hintS()}>Approximate count is fine</p>}
-                  </div>
-
-                  {sc && (
-                    <div style={{ marginTop:'22px', display:'flex', alignItems:'flex-start', gap:'10px', background:sc.bg, border:'1px solid '+sc.border, borderRadius:'10px', padding:'12px 14px' }}>
-                      <i className="ti ti-info-circle" style={{ fontSize:'15px', color:sc.color, flexShrink:0, marginTop:'1px' }} />
-                      <div>
-                        <p style={{ margin:'0 0 3px', fontFamily:F.body, fontSize:'12px', fontWeight:700, color:sc.color }}>Scenario {scenario} — {sc.label}</p>
-                        <p style={{ margin:0, fontFamily:F.body, fontSize:'11px', color:sc.color, lineHeight:1.5 }}>{sc.desc}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div style={dividerS} />
-
-                {/* ── Footer ── */}
-                <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:'6px' }}>
-                    <i className="ti ti-device-floppy" style={{ fontSize:'13px', color:C.textTertiary }} />
-                    <span style={{ fontFamily:F.body, fontSize:'11px', color:C.textTertiary }}>Progress auto-saved</span>
-                  </div>
-                  <button onClick={handleContinue} disabled={saving}
-                    style={{ display:'flex', alignItems:'center', gap:'8px', height:'44px', padding:'0 28px', background:saving?C.borderMedium:C.primary, color:C.white, border:'none', borderRadius:'9px', fontFamily:F.body, fontSize:'13px', fontWeight:700, cursor:saving?'not-allowed':'pointer', transition:'background 0.15s' }}
-                    onMouseEnter={e => { if(!saving) e.currentTarget.style.background=C.primaryHover; }}
-                    onMouseLeave={e => { if(!saving) e.currentTarget.style.background=C.primary; }}
-                  >
-                    {saving
-                      ? <><div style={{ width:14, height:14, borderRadius:'50%', border:'2px solid rgba(255,255,255,0.3)', borderTopColor:C.white, animation:'spin 0.7s linear infinite' }} />Saving…</>
-                      : <>Continue <i className="ti ti-arrow-right" style={{ fontSize:'14px' }} /></>}
-                  </button>
-                </div>
-              </div>
-              <p style={{ textAlign:'center', fontFamily:F.body, fontSize:'10px', color:C.textTertiary, margin:'24px 0 16px', letterSpacing:'0.04em' }}>© 2026 URBANNEST. ALL RIGHTS RESERVED.</p>
+        <div style={S.sections}>
+          {/* ── Company Information ── */}
+          <ModalSection icon="ti-building" title="Company Information">
+            <div style={S.fields}>
+              <FormField label="Company / Legal Name *">
+                <TextField placeholder="e.g. Silicon Property Management Inc." value={companyName} invalid={!!errors.companyName}
+                  onChange={e => { setCompanyName(e.target.value); clearErr('companyName'); }} />
+                <Hint error={errors.companyName} />
+              </FormField>
+              <FormField label="Trading Name">
+                <TextField placeholder="e.g. Silicon PMS" value={tradingName} onChange={e => setTradingName(e.target.value)} />
+                <Hint>If different from legal name</Hint>
+              </FormField>
+              <FormField label="Business Registration No. *">
+                <TextField placeholder="EIN / Company No." value={regNumber} invalid={!!errors.regNumber}
+                  onChange={e => { setRegNumber(e.target.value); clearErr('regNumber'); }} />
+                <Hint error={errors.regNumber} />
+              </FormField>
+              <FormField label="Date of Incorporation *">
+                <TextField type="date" value={incorporatedAt} invalid={!!errors.incorporatedAt} style={incorporatedAt ? undefined : S.datePh}
+                  onChange={e => { setIncorporatedAt(e.target.value); clearErr('incorporatedAt'); }} />
+                <Hint error={errors.incorporatedAt} />
+              </FormField>
+              <FormField label="Company Type *">
+                <SelectField label="Company type" options={COMPANY_TYPE_OPTIONS} value={companyType} placeholder="Select type…"
+                  onChange={v => { setCompanyType(v || ''); clearErr('companyType'); }} />
+                <Hint error={errors.companyType} />
+              </FormField>
+              <FormField label="Website">
+                <TextField placeholder="e.g. www.yourcompany.com" value={website} onChange={e => setWebsite(e.target.value)} />
+                <Hint>https:// will be added automatically if missing</Hint>
+              </FormField>
             </div>
+          </ModalSection>
+
+          {/* ── Company Address ── */}
+          <ModalSection icon="ti-map-pin" title="Company Address">
+            <div style={S.fields}>
+              <FormField label="Country *">
+                <SelectField label="Country" options={COUNTRY_OPTIONS} value={country} placeholder="Select country…"
+                  onChange={v => handleCountryChange(v || country)} />
+              </FormField>
+              <FormField full label="Street Address 1 *">
+                <TextField placeholder="e.g. 123 Main Street" value={streetAddress1} invalid={!!errors.streetAddress1}
+                  onChange={e => { setStreetAddress1(e.target.value); clearErr('streetAddress1'); }} />
+                <Hint error={errors.streetAddress1} />
+              </FormField>
+              <FormField full label="Street Address 2">
+                <TextField placeholder="Suite, floor, building (optional)" value={streetAddress2} onChange={e => setStreetAddress2(e.target.value)} />
+              </FormField>
+              <div style={S.cityRow}>
+                <FormField label="City *">
+                  <TextField placeholder="e.g. San Francisco" value={city} invalid={!!errors.city}
+                    onChange={e => { setCity(e.target.value); clearErr('city'); }} />
+                  <Hint error={errors.city} />
+                </FormField>
+                <FormField label="State / Region *">
+                  <SelectField label="State / Region" options={STATE_OPTIONS} value={state} placeholder="Select…"
+                    onChange={v => { setState(v || ''); clearErr('state'); }} />
+                  <Hint error={errors.state} />
+                </FormField>
+                <FormField label="Zip / Post Code *">
+                  <TextField placeholder="00000" value={zipCode} invalid={!!errors.zipCode}
+                    onChange={e => { setZipCode(e.target.value); clearErr('zipCode'); }} />
+                  <Hint error={errors.zipCode} />
+                </FormField>
+              </div>
+            </div>
+          </ModalSection>
+
+          {/* ── Liaison Information ── */}
+          <ModalSection icon="ti-user-shield" title="Liaison Information" hint="The primary contact who will be the Super Admin for this account.">
+            <div style={S.fields}>
+              <FormField label="Primary Contact Name *">
+                <TextField placeholder="Full name" value={liaisonName} invalid={!!errors.liaisonName}
+                  onChange={e => { setLiaisonName(e.target.value); clearErr('liaisonName'); }} />
+                <Hint error={errors.liaisonName} />
+              </FormField>
+              <FormField label="Department">
+                <SelectField label="Department" options={DEPT_OPTIONS} value={liaisonDept} placeholder="Select department…" onChange={v => setLiaisonDept(v || '')} />
+              </FormField>
+              <FormField label="Super Admin Email *">
+                <TextField placeholder="admin@yourcompany.com" value={liaisonEmail} invalid={!!errors.liaisonEmail}
+                  onChange={e => { setLiaisonEmail(e.target.value); clearErr('liaisonEmail'); }} />
+                <Hint error={errors.liaisonEmail}>This email will be used to log in and manage the account</Hint>
+              </FormField>
+            </div>
+          </ModalSection>
+
+          {/* ── Brand Assets ── */}
+          <ModalSection icon="ti-photo" title={<>Brand Assets <span style={S.optional}>(Optional)</span></>}
+            hint="Your logo will appear on reports, invoices, and tenant-facing communications.">
+            <LogoUploadZone file={logoFile} preview={logoPreview}
+              onFile={handleLogoFile} onRemove={() => { setLogoFile(null); setLogoPreview(null); }} />
+          </ModalSection>
+
+          {/* ── Portfolio Size & Setup ── */}
+          <ModalSection icon="ti-stack-2" title="Portfolio Size & Setup"
+            hint="This helps us detect the right integration scenario and suggest the best plan for you.">
+            <div style={S.group}>
+              <span style={S.subhead}>Do you currently use a Property Management System? *</span>
+              <div style={WZ.radios} role="radiogroup" aria-label="Do you currently use a Property Management System?">
+                <RadioPill label="On" on={hasExistingPms === true} onClick={() => handleExistingPmsChange(true)} />
+                <RadioPill label="Off" on={hasExistingPms === false} onClick={() => handleExistingPmsChange(false)} />
+              </div>
+              <Hint error={errors.hasExistingPms} />
+              {hasExistingPms === true  && <Hint>e.g. Yardi, AppFolio, Buildium, MRI, RealPage, custom system</Hint>}
+              {hasExistingPms === false && <Hint>You'll start fresh — we'll help you set up your portfolio from scratch</Hint>}
+            </div>
+
+            <div style={S.fields}>
+              <FormField label="Total Units Under Management *">
+                <TextField type="number" min="1" placeholder="e.g. 120" value={unitCount} invalid={!!errors.unitCount}
+                  onChange={e => handleUnitCountChange(e.target.value)} />
+                <Hint error={errors.unitCount}>Approximate count is fine</Hint>
+              </FormField>
+              {sc && (
+                <div style={S.scenario(sc.tone)}>
+                  <i className="ti ti-info-circle" style={UI2.stepForm.noteIcon} aria-hidden="true" />
+                  <span><span style={S.scTitle}>Scenario {scenario} — {sc.label}</span>{sc.desc}</span>
+                </div>
+              )}
+            </div>
+          </ModalSection>
+        </div>
+
+        {/* ── Footer ── */}
+        <div style={UI2.stepForm.foot}>
+          <span style={UI2.stepForm.footNote}><i className="ti ti-device-floppy" style={UI2.btnIcon} aria-hidden="true" />Progress auto-saved</span>
+          <div style={UI2.stepForm.footActs}>
+            <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(saving ? UI2.btnOff : {}) }} onClick={handleContinue} disabled={saving}>
+              {saving
+                ? <><i className="ti ti-loader-2 un2-spin" style={UI2.btnIcon} aria-hidden="true" />Saving…</>
+                : <>Continue <i className="ti ti-arrow-right" style={UI2.btnIcon} aria-hidden="true" /></>}
+            </button>
           </div>
         </div>
       </div>
-    </>
+    </OrgOnboardingShell>
   );
 }

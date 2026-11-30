@@ -21,7 +21,9 @@ import { C2, R2, SP2, SZ2, UI2, pad } from '../../constants';
 // Props: image · imageStyle (extra <img> style, e.g. objectPosition) · tags (node(s) on the photo, top-left) · title ·
 //        description · descLines (default 3) · foot (left side of the footer) · action (right side, a btnXs button) ·
 //        footAlign 'end' (default — bottom-aligned, wraps under on a narrow card: price + caption) |
-//                  'center' (one line, centred: icon + tag line) · as (default 'article') · style
+//                  'center' (one line, centred: icon + tag line) · as (default 'article') · style ·
+//        children (opt-in: block between the description and the footer, e.g. a feature list) · any other prop goes to the
+//        card element (onClick, role, aria-checked … for a selectable card)
 
 const hairline = `${SZ2.hairline}px solid ${C2.border}`;
 const S = {
@@ -41,9 +43,9 @@ const S = {
 // carousel item width (never wider than the row on a small screen)
 PhotoCard.width = `min(${SZ2.photoCard.w}px, 100%)`;
 
-export default function PhotoCard({ image, imageStyle, tags, title, description, descLines = 3, foot, action, footAlign = 'end', as: Tag = 'article', style }) {
+export default function PhotoCard({ image, imageStyle, tags, title, description, descLines = 3, foot, action, footAlign = 'end', as: Tag = 'article', style, children, ...rest }) {
   return (
-    <Tag style={{ ...S.card, ...style }}>
+    <Tag {...rest} style={{ ...S.card, ...style }}>
       <div className="un2-zoom" style={S.photo}>
         {image && <img src={image} alt="" style={{ ...UI2.photoMedia, ...imageStyle }} />}
         {tags && <div style={S.tags}>{tags}</div>}
@@ -53,6 +55,7 @@ export default function PhotoCard({ image, imageStyle, tags, title, description,
           <h3 style={S.title}>{title}</h3>
           {description && <p style={S.desc(descLines)}>{description}</p>}
         </div>
+        {children}
         {(foot || action) && (
           <div style={S.foot[footAlign] || S.foot.end}>
             {foot}
