@@ -30,6 +30,7 @@ const MODULE_MAP = {
   'roles-access':     'ROLES_ACCESS',
   'financials':       'FINANCIALS',
   'marketing':        'MARKETING',
+  'websites':         'MARKETING_WEBSITE',   // Phase 3 Stage 3.5 (top-level RBAC module)
   'analytics':        'ANALYTICS',
   'configuration':    'CONFIG',
   'account-settings': 'ACCOUNT_SETTINGS',
@@ -146,6 +147,13 @@ const NAV_STRUCTURE = [
           { id: 'social',      label: 'Social Media', route: '/pm-portal/marketing/social' },
         ],
       },
+      // Phase 3 Stage 3.5 — the Website service (own L1 item: MARKETING_WEBSITE
+      // is a top-level module, independent of MARKETING).
+      { id: 'websites', label: 'Websites', icon: 'ti-world',
+        children: [
+          { id: 'websites-manage', label: 'My Websites', route: '/pm-portal/marketing/websites' },
+        ],
+      },
       { id: 'analytics', label: 'Analytics', icon: 'ti-chart-bar',
         children: [
           { id: 'perf-dash',     label: 'Performance Dashboard', route: '/pm-portal/analytics/performance' },
@@ -176,6 +184,7 @@ const NAV_STRUCTURE = [
           { id: 'account-profile',      label: 'My Profile',             icon: 'ti-user',          route: '/pm-portal/account/profile' },
           { id: 'account-bank',         label: 'Bank Accounts',          icon: 'ti-building-bank', route: '/pm-portal/account/bank-accounts' },
           { id: 'account-subscription', label: 'Subscription & Billing', icon: 'ti-credit-card',   route: '/pm-portal/account/subscription' },
+          { id: 'account-billing',      label: 'Billing & Payments',     icon: 'ti-receipt-2',     route: '/pm-portal/account/billing' },
           { id: 'account-services',     label: 'Services',               icon: 'ti-stack-2',       route: '/pm-portal/account/services' },
           { id: 'account-transactions', label: 'Transactions',           icon: 'ti-receipt',       route: '/pm-portal/account/transactions' },
           { id: 'account-integrations', label: 'Integrations',           icon: 'ti-plug',          route: '/pm-portal/account/integrations' },

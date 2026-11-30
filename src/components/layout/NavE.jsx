@@ -12,6 +12,7 @@
  *   dashboard                    → /admin-portal/dashboard
  *   operations-verifications     → /admin-portal/operations/verifications
  *   operations-applications      → /admin-portal/operations/applications
+ *   operations-payment-review    → /admin-portal/operations/payment-review (Stage 3.5)
  *   operations-license-review    → /admin-portal/operations/license-review
  *   indpm-insight                → /admin-portal/independent-pm/insight
  *   indpm-registry               → /admin-portal/independent-pm/registry
@@ -91,6 +92,8 @@ const NAV_SECTIONS = [
     children: [
       { id: 'operations-verifications',  label: 'Verifications',  route: '/admin-portal/operations/verifications' },
       { id: 'operations-applications',   label: 'Applications',   route: '/admin-portal/operations/applications' },
+      // Phase 3 Stage 3.5 — NEEDS_REVIEW / CHARGED_UNAPPLIED payment review.
+      { id: 'operations-payment-review', label: 'Payment Review', route: '/admin-portal/operations/payment-review' },
       { id: 'operations-license-review', label: 'License Review', route: '/admin-portal/operations/license-review' },
       { id: 'operations-support',        label: 'Support Tickets',route: '/admin-portal/operations/support' },
     ],
@@ -178,6 +181,8 @@ const NAV_SECTIONS = [
     children: [
       { id: 'config-screening',  label: 'Screening Config', route: '/admin-portal/config/screening' },
       { id: 'config-plans',      label: 'Plan & Billing',   route: '/admin-portal/config/plans' },
+      // Session 60 — Website Builder, Phase 1.
+      { id: 'config-website-templates', label: 'Website Templates', route: '/admin-portal/config/website-templates' },
       { id: 'config-onboard-docs', label: 'Onboard Docs', route: '/admin-portal/config/onboard-docs' },
       { id: 'config-emails',     label: 'Email Templates',  route: '/admin-portal/config/emails' },
       { id: 'config-reference',  label: 'Reference Data',   route: '/admin-portal/config/reference' },

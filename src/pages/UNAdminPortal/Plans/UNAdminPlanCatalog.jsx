@@ -858,6 +858,67 @@ function HistoryPopup({ plan, onClose }) {
 }
 
 // ─── Plan Form Modal (Add / Edit) ──────────────────────────────────────────────
+// ── Phase 3 Stage 3.5 — per-plan service quantities and prices ─────────────
+// Edits the Stage 3.2 plan-service fields: included quantity (INCLUDED rows),
+// the per-subscription cap (blank = no cap), the monthly add-on price and the
+// annual add-on price (blank = not sold on annual plans). Validated on the
+// server; prices are locked on each customer's purchase, so a change affects
+// new purchases only and is recorded in the activity log.
+function PlanServiceQuantities({ planId, svc, onSaved }) {
+  const isIncluded = svc.inclusion_type === 'INCLUDED';
+  const init = () => ({
+    included_quantity: svc.included_quantity ?? '',
+    max_quantity: svc.max_quantity ?? '',
+    addon_price: svc.addon_price ?? '',
+    addon_price_annual: svc.addon_price_annual ?? '',
+  });
+  const [form, setForm] = useState(init);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const field = { width: 96, border: `1px solid ${C.border}`, borderRadius: 6, padding: '5px 8px', fontFamily: F.body, fontSize: 12 };
+  const lbl = { display: 'flex', flexDirection: 'column', gap: 3, fontFamily: F.body, fontSize: 10, fontWeight: 700, color: C.textSecondary, textTransform: 'uppercase', letterSpacing: '0.04em' };
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    const payload = { max_quantity: form.max_quantity === '' ? '' : Number(form.max_quantity) };
+    if (isIncluded) payload.included_quantity = form.included_quantity === '' ? 0 : Number(form.included_quantity);
+    else {
+      payload.addon_price = form.addon_price === '' ? '' : form.addon_price;
+      payload.addon_price_annual = form.addon_price_annual === '' ? '' : form.addon_price_annual;
+    }
+    try { onSaved(await apiUpdateServiceAssignment(planId, svc.service_id, payload)); setMsg({ ok: true, text: 'Saved' }); }
+    catch (e) { setMsg({ ok: false, text: e.message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, padding: '6px 12px 10px 12px', marginTop: -4, marginBottom: 6, background: C.neutral, borderRadius: '0 0 8px 8px' }}>
+      {isIncluded && (
+        <label style={lbl}>Included qty
+          <input type="number" min={0} style={field} value={form.included_quantity} onChange={e => setForm({ ...form, included_quantity: e.target.value })} />
+        </label>
+      )}
+      <label style={lbl}>Max per subscription
+        <input type="number" min={1} placeholder="No cap" style={field} value={form.max_quantity} onChange={e => setForm({ ...form, max_quantity: e.target.value })} />
+      </label>
+      {!isIncluded && (
+        <label style={lbl}>Monthly add-on price
+          <input type="number" min={0} step="0.01" placeholder="Service price" style={field} value={form.addon_price} onChange={e => setForm({ ...form, addon_price: e.target.value })} />
+        </label>
+      )}
+      {!isIncluded && (
+        <label style={lbl}>Annual add-on price
+          <input type="number" min={0} step="0.01" placeholder="Not annual" style={field} value={form.addon_price_annual} onChange={e => setForm({ ...form, addon_price_annual: e.target.value })} />
+        </label>
+      )}
+      <button type="button" disabled={busy} onClick={save}
+        style={{ background: C.primary, color: '#FFFFFF', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontFamily: F.body, fontSize: 11, fontWeight: 700 }}>
+        Save
+      </button>
+      {msg && <span style={{ fontFamily: F.body, fontSize: 11, color: msg.ok ? '#15803D' : C.danger }}>{msg.text}</span>}
+      {svc.service_allows_quantity === false && <span style={{ fontFamily: F.body, fontSize: 11, color: C.textTertiary }}>This service is sold one at a time.</span>}
+    </div>
+  );
+}
+
 function PlanFormModal({ mode, plan, references, onClose, onSaved, onAddedToList }) {
   const isEdit = mode === 'edit';
   const emptyForm = {
@@ -1316,7 +1377,8 @@ function PlanFormModal({ mode, plan, references, onClose, onSaved, onAddedToList
             {assignedServices.length > 0 && (
               <div style={{marginBottom:14}}>
                 {assignedServices.map(svc => (
-                  <div key={svc.id || svc.service_id} style={{display:'flex', alignItems:'center', gap:10, padding:'8px 12px', background:C.neutral, borderRadius:8, marginBottom:6}}>
+                  <React.Fragment key={svc.id || svc.service_id}>
+                  <div style={{display:'flex', alignItems:'center', gap:10, padding:'8px 12px', background:C.neutral, borderRadius:8, marginBottom:6}}>
                     {/* Inclusion badge */}
                     <span style={{
                       background: svc.inclusion_type === 'INCLUDED' ? '#DCFCE7' : '#EFF6FF',
@@ -1351,6 +1413,11 @@ function PlanFormModal({ mode, plan, references, onClose, onSaved, onAddedToList
                       </button>
                     )}
                   </div>
+                  {planSaved && (
+                    <PlanServiceQuantities key={`${svc.service_id}-${svc.inclusion_type}`} planId={savedPlanId} svc={svc}
+                      onSaved={(updated) => setAssignedServices(prev => prev.map(s => s.service_id === updated.service_id ? updated : s))} />
+                  )}
+                  </React.Fragment>
                 ))}
               </div>
             )}

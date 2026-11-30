@@ -147,6 +147,16 @@ export default function ApplicationIntakePage({ kind }) {
     if (kind !== 'property-listing') return null;
     try { return searchParams.get('unit') || sessionStorage.getItem(unitStorageKey) || null; } catch { return searchParams.get('unit') || null; }
   });
+  // Phase 3 Stage 3.5 — the PM Website the renter came from (?site=<slug>),
+  // kept the same way as the unit so sign-in and stage navigation keep it.
+  const siteStorageKey = `un_apply_site:${kind}:${id}`;
+  const [siteSlug] = useState(() => {
+    const fromUrl = searchParams.get('site');
+    try {
+      if (fromUrl) sessionStorage.setItem(siteStorageKey, fromUrl);
+      return fromUrl || sessionStorage.getItem(siteStorageKey) || null;
+    } catch { return fromUrl || null; }
+  });
   function pickUnit(unitId) {
     try { sessionStorage.setItem(unitStorageKey, unitId); } catch { /* not fatal */ }
     setUnitListingId(unitId);
@@ -162,7 +172,12 @@ export default function ApplicationIntakePage({ kind }) {
     if (!user) {
       // Same logged-out gate/destination as Book A Tour elsewhere on
       // Marketplace (ListingContactCard's handleBookTourClick).
-      navigate('/', { state: { postLoginRedirect: `/marketplace/${kind}/${id}/apply` } });
+      // Stage 3.5: keep the query string (?site=, ?unit=) through sign-in.
+      const keep = new URLSearchParams();
+      if (siteSlug) keep.set('site', siteSlug);
+      if (unitListingId) keep.set('unit', unitListingId);
+      const qs = keep.toString();
+      navigate('/', { state: { postLoginRedirect: `/marketplace/${kind}/${id}/apply${qs ? `?${qs}` : ''}` } });
       return;
     }
     const fetcher = kind === 'property-listing' ? apiGetPropertyListingDetail : apiGetListingDetail;
@@ -173,7 +188,7 @@ export default function ApplicationIntakePage({ kind }) {
       })
       .catch((e) => setLoadError(e.message || 'Could not load this listing.'))
       .finally(() => setLoading(false));
-  }, [id, kind, user, authLoading, navigate]);
+  }, [id, kind, user, authLoading, navigate, siteSlug, unitListingId]);
 
   if (authLoading || loading) {
     return <div style={{ padding: 60, textAlign: 'center', fontFamily: F.body, color: C.textSecondary }}>Loading application…</div>;
@@ -193,7 +208,9 @@ export default function ApplicationIntakePage({ kind }) {
         units={units}
         propertyName={listingSummary?.propertyName || 'This property'}
         onPick={pickUnit}
-        onBack={() => navigate(`/marketplace/${kind}/${id}`)}
+        onBack={() => navigate(siteSlug
+          ? `/site/${encodeURIComponent(siteSlug)}?page=PROPERTY_DETAILS&property=${kind === 'property-listing' ? 'realgroup' : 'real'}-${id}`
+          : `/marketplace/${kind}/${id}`)}
       />
     );
   }
@@ -215,6 +232,7 @@ export default function ApplicationIntakePage({ kind }) {
       kind={kind}
       listingId={id}
       unitListingId={unitListingId}
+      siteSlug={siteSlug}
       listingSummary={summaryForUnit}
       basePath={`/marketplace/${kind}/${id}/apply`}
     >

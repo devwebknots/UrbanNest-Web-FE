@@ -111,7 +111,12 @@ async function loadUnitCompliance(propId, summary) {
     floorPlanUrl: unit.floor_plan_url || '',
     photoCount: Array.isArray(media) ? media.filter(m => m.media_type === 'PHOTO').length : 0,
     priceValue: isRent ? Number(terms.rent_amount) || 0 : Number(terms.asking_price) || 0,
-    depositOk: isRent ? Boolean(terms.security_deposit) : Boolean(terms.asking_price),
+    // 2026-11-28 fix — same as the single-unit Step 4 (Session 47): the API
+    // returns decimals as strings, so an unset deposit arrives as "0.00",
+    // which Boolean() treated as set. The server's readiness rule
+    // (listing_readiness _eval_listing_terms_complete) needs a value > 0.
+    depositOk: isRent ? Number(terms.security_deposit) > 0 : Number(terms.asking_price) > 0,
+    isRent,
   };
 }
 
@@ -273,17 +278,26 @@ export default function PMListMultiStep4_Publish() {
     title: photosOk ? 'All units meet the minimum photo count' : 'Attention Required',
     sub: photosOk
       ? `${units.length - notReadyPhotos.length} of ${units.length} units meet the ${MIN_REQUIRED_PHOTOS}-photo minimum`
-      : `${notReadyPhotos.map(u => u.unitName).join(', ')} — needs at least ${MIN_REQUIRED_PHOTOS} photos before this listing can go live.`,
+      : `Needs at least ${MIN_REQUIRED_PHOTOS} photos before this listing can go live:`,
     fixStep: 2,
+    // Each unit links straight to its Photos tab on Step 2.
+    fixUnits: notReadyPhotos.map(u => ({ id: u.id, label: u.unitName })),
+    fixTab: 'photos',
   };
 
   const notReadyDeposit = units.filter(u => !u.depositOk);
   const depositsOk = notReadyDeposit.length === 0;
   const depositsCheck = {
     status: depositsOk ? 'ok' : 'warn',
-    title: depositsOk ? 'Security deposit / asking price set for every unit' : 'Attention Required',
-    sub: depositsOk ? null : `${notReadyDeposit.map(u => u.unitName).join(', ')} — missing a required price field before publishing.`,
+    title: depositsOk ? 'Security deposit / asking price set for every unit' : 'Security deposit / asking price missing',
+    sub: depositsOk ? null : 'Required before publishing. Click a unit to enter it:',
     fixStep: 2,
+    // Each unit links straight to its own Fees & Policies field on Step 2.
+    fixUnits: notReadyDeposit.map(u => ({
+      id: u.id, label: `${u.unitName} — ${u.isRent ? 'security deposit' : 'asking price'}`,
+    })),
+    fixTab: 'fees',
+    fixField: 'security_deposit_or_price',
   };
 
   const contactOk = Boolean(leadSettings.contact_name && leadSettings.contact_phone && leadSettings.contact_email);
@@ -319,8 +333,16 @@ export default function PMListMultiStep4_Publish() {
   ];
   const hasBlockingIssues = checks.some(c => c.status === 'warn');
 
-  const goToStep = (step) => navigate(`/pm-portal/properties/${propId}/list-multi/step-${step}`, {
+  const goToStepPath = (step) => `/pm-portal/properties/${propId}/list-multi/step-${step}`;
+  const goToStep = (step) => navigate(goToStepPath(step), {
     state: { propertyListingId, includedUnitListingIds },
+  });
+  // Opens Step 2 on one unit's tab (and field) to fix a compliance item.
+  const goToFix = (c, unitListingId) => navigate(goToStepPath(2), {
+    state: {
+      propertyListingId, includedUnitListingIds,
+      focusUnitListingId: unitListingId, focusTab: c.fixTab, focusField: c.fixField || null,
+    },
   });
   const handleBack = () => goToStep(3);
   const handleSaveExit = () => navigate(`/pm-portal/properties/${propId}`);
@@ -520,9 +542,20 @@ export default function PMListMultiStep4_Publish() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={LS.checkTitle(c.status)}>{c.title}</div>
                     {c.sub && <div style={LS.checkSub}>{c.sub}</div>}
+                    {c.status === 'warn' && c.fixUnits && c.fixUnits.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {c.fixUnits.map(u => (
+                          <span key={u.id} role="button" tabIndex={0} style={LS.checkFix}
+                            onClick={() => goToFix(c, u.id)}
+                            onKeyDown={e => { if (e.key === 'Enter') goToFix(c, u.id); }}>
+                            {u.label}<i className="ti ti-arrow-right" style={{ fontSize: 10 }} aria-hidden="true" />
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   {c.status === 'warn' && c.fixStep && (
-                    <span style={LS.checkFix} onClick={() => goToStep(c.fixStep)}>
+                    <span style={LS.checkFix} onClick={() => (c.fixUnits && c.fixUnits.length ? goToFix(c, c.fixUnits[0].id) : goToStep(c.fixStep))}>
                       Fix now<i className="ti ti-arrow-right" style={{ fontSize: 10 }} aria-hidden="true" />
                     </span>
                   )}

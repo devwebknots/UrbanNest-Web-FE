@@ -38,6 +38,7 @@ export const ACCOUNT_SETTINGS_TABS = [
   { id: 'profile',      label: 'My Profile',             route: '/pm-portal/account/profile' },
   { id: 'bank',         label: 'Bank Accounts',          route: '/pm-portal/account/bank-accounts' },
   { id: 'subscription', label: 'Subscription & Billing', route: '/pm-portal/account/subscription' },
+  { id: 'billing',      label: 'Billing & Payments',     route: '/pm-portal/account/billing' },   // Phase 3 Stage 3.5
   { id: 'services',     label: 'Services',               route: '/pm-portal/account/services' },
   { id: 'transactions', label: 'Transactions',           route: '/pm-portal/account/transactions' },
   { id: 'integrations', label: 'Integrations',           route: '/pm-portal/account/integrations' },

@@ -78,6 +78,10 @@ import UNAdminPartnerManagement from './pages/UNAdminPortal/Partners/TenantScree
 // precedent of shipping the UI ahead of any backend model. Shell tab
 // switcher wraps all four sub-screens — see PromotionEngine.jsx header.
 import PromotionEngine from './pages/UNAdminPortal/Advertise/PromotionEngine/PromotionEngine';
+// Session 60 — Website Builder, Phase 1: UN Admin Website Template Management.
+import UNAdminWebsiteTemplates from './pages/UNAdminPortal/Configurations/WebsiteTemplates/UNAdminWebsiteTemplates';
+// Session 60 — Website Builder, Phase 2: visual website preview (shared WebsiteRenderer).
+import WebsiteTemplateVisualPreview from './pages/UNAdminPortal/Configurations/WebsiteTemplates/WebsiteTemplateVisualPreview';
 
 // PMS Onboarding (existing — pending refactor)
 import PMSOnboardingStep1   from './PMS_Onboarding_Step1';
@@ -217,6 +221,14 @@ import ApplicationsListPage from './pages/ApplicationIntake/ApplicationsListPage
 // Payment- Cart/Payment Gateway
 import { PaymentCartProvider } from './pages/Payment/PaymentCartContext';
 
+// Phase 3 Stage 3.5 — customer billing, the Website service, the public PM
+// Website and UN Admin payment review.
+import AccountBillingPage from './pages/AccountBilling/AccountBillingPage';
+import WebsitesPage from './pages/Websites/WebsitesPage';
+import WebsiteEditorPage from './pages/Websites/WebsiteEditorPage';
+import PublicSitePage from './pages/PublicSite/PublicSitePage';
+import UNAdminBillingReview from './pages/UNAdminPortal/Billing/UNAdminBillingReview';
+
 // Session 40 — L-4 fix: AddUnitWrapper previously took no props and always
 // hardcoded persona="INDEPENDENT_PM" when calling AddNewProperty. The
 // Landlord standalone "+ Add Unit" route (added S39) already passed
@@ -315,6 +327,10 @@ function AppRoutes() {
       <Route path="/pm-portal/account/services"        element={<PMSubscriptionPage />} />
       <Route path="/pm-portal/account/transactions"    element={<PMTransactionsTab />} />
       <Route path="/pm-portal/account/integrations"    element={<PMIntegrationsTab />} />
+      {/* Phase 3 Stage 3.5 — billing & payments (account owners) and the Website service */}
+      <Route path="/pm-portal/account/billing"         element={<AccountBillingPage portal="pm" />} />
+      <Route path="/pm-portal/marketing/websites" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsitesPage portal="pm" /></PermissionGuard>} />
+      <Route path="/pm-portal/marketing/websites/:siteId/edit" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsiteEditorPage portal="pm" /></PermissionGuard>} />
       <Route path="/pm-portal/config/verification-settings" element={<PMVerificationSettings />} />
       <Route path="/pm-portal/config/listing-readiness"     element={<PMListingReadiness />} />
       <Route path="/pm-portal/config/screening"              element={<PMScreeningConfiguration />} />
@@ -348,6 +364,10 @@ function AppRoutes() {
       {/* Phase 5 (Neyora) Step 3 — real Calendar widget, not a mock. */}
       <Route path="/landlord-portal/calendar" element={<LandlordCalendarPage />} />
       <Route path="/landlord-portal/listings" element={<LandlordListingsOverview />} />
+      {/* Phase 3 Stage 3.5 — billing & payments and the Website service */}
+      <Route path="/landlord-portal/billing" element={<AccountBillingPage portal="landlord" />} />
+      <Route path="/landlord-portal/website" element={<WebsitesPage portal="landlord" />} />
+      <Route path="/landlord-portal/website/:siteId/edit" element={<WebsiteEditorPage portal="landlord" />} />
 
       {/* ── Landlord — Create Listing wizard (Session 41) ── */}
       <Route path="/landlord-portal/property/:id/unit/:uid/list/step-1" element={<ListingStep1_Property />} />
@@ -387,6 +407,11 @@ function AppRoutes() {
           <UNAdminApplicationReview />
         </UNAdminShell>
       } />
+      <Route path="/admin-portal/operations/payment-review" element={
+        <UNAdminShell activeId="operations-payment-review" title="Payment Review">
+          <UNAdminBillingReview />
+        </UNAdminShell>
+      } />
       <Route path="/admin-portal/config/reference" element={
         <UNAdminShell activeId="reference-data" title="Reference Data">
           <UNAdminReferenceData />
@@ -419,6 +444,19 @@ function AppRoutes() {
       <Route path="/admin-portal/config/screening" element={
         <UNAdminShell activeId="config-screening" title="Screening Configuration">
           <UNAdminScreeningConfiguration />
+        </UNAdminShell>
+      } />
+      {/* Session 60 — Website Builder, Phase 1: Website Template library
+          (create / edit / structural preview / publish / unpublish). Backend:
+          /api/admin/website-templates/ (websites app), UN_ADMIN only. */}
+      <Route path="/admin-portal/config/website-templates" element={
+        <UNAdminShell activeId="config-website-templates" title="Website Templates">
+          <UNAdminWebsiteTemplates />
+        </UNAdminShell>
+      } />
+      <Route path="/admin-portal/config/website-templates/:id/preview" element={
+        <UNAdminShell activeId="config-website-templates" title="Website Preview">
+          <WebsiteTemplateVisualPreview />
         </UNAdminShell>
       } />
       <Route path="/admin-portal/config/miscellaneous" element={
@@ -493,6 +531,9 @@ function AppRoutes() {
 
       {/* ── Invites ──────────────────────────────────────────────────── */}
       <Route path="/verify-ownership" element={<VerifyOwnershipPage />} />
+
+      {/* ── Public PM / Landlord website (Phase 3 Stage 3.5) — no login ── */}
+      <Route path="/site/:slug" element={<PublicSitePage />} />
 
       {/* ── Marketplace (public) ─────────────────────────────────────── */}
       <Route path="/marketplace" element={<MarketplaceHomePage />} />

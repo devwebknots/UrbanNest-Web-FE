@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBillingOptions, defaultCycle } from '../AccountBilling/billingShared';
 
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
@@ -210,7 +211,15 @@ export default function OrgPMS_Step4_PlanSelection() {
   const [plans,        setPlans]        = useState([]);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [suggestedId,  setSuggestedId]  = useState(null);
-  const [billingCycle, setBillingCycle] = useState('MONTHLY');
+  // Phase 3 Stage 3.5 — cycles come from UN Dropdown BILLING_CYCLE (no
+  // hardcoded MONTHLY / ANNUAL); the first configured one is the default.
+  const { options: billingOptions } = useBillingOptions();
+  const [billingCycle, setBillingCycle] = useState(() => localStorage.getItem('org_pms_billing_cycle') || '');
+  useEffect(() => {
+    if (!billingOptions) return;
+    const codes = billingOptions.billing_cycles.map(c => c.code);
+    if (!codes.includes(billingCycle)) setBillingCycle(defaultCycle(billingOptions));
+  }, [billingOptions, billingCycle]);
   const [loading,      setLoading]      = useState(true);
   const [saving,       setSaving]       = useState(false);
   const [errors,       setErrors]       = useState({});
@@ -221,10 +230,8 @@ export default function OrgPMS_Step4_PlanSelection() {
     const country     = localStorage.getItem('org_pms_country') || 'US';
     const currency    = CURRENCY_MAP[country] || 'USD';
     const savedPlanId = localStorage.getItem('org_pms_plan_id');
-    const savedCycle  = localStorage.getItem('org_pms_billing_cycle');
     if (!token) return;
 
-    if (savedCycle) setBillingCycle(savedCycle);
 
     fetch(`${API_BASE}/api/auth/me/`, { headers:{ Authorization:'Bearer '+token } })
       .then(r => r.ok ? r.json() : null)
@@ -274,6 +281,7 @@ export default function OrgPMS_Step4_PlanSelection() {
   
   const handleContinue = async () => {
     if (!selectedPlan) { setErrors({ plan:'Please select a plan to continue.' }); return; }
+    if (!billingCycle) { setErrors({ api:'Billing options are not available. Please try again shortly.' }); return; }
     setSaving(true);
 
     try {
@@ -283,43 +291,22 @@ export default function OrgPMS_Step4_PlanSelection() {
       localStorage.setItem('org_pms_plan_id',      selectedPlan);
       localStorage.setItem('org_pms_billing_cycle', billingCycle);
 
-      // Step 1 — fetch org record to get account_number + country
-      const orgRes  = await fetch(`${API_BASE}/api/admin/org-pms/${orgId}/`, {
-        headers: { Authorization:'Bearer '+token },
-      });
-      const orgData = await orgRes.json();
-
-      if (!orgRes.ok) {
-        setErrors({ api:'Could not load account details. Please try again.' });
-        setSaving(false);
-        return;
-      }
-
-      const country  = orgData.account_info?.country || 'US';
-      const currency = CURRENCY_MAP[country] || 'USD';
-      const accountNumber = orgData.account_info?.account_number;
-
-      // Step 2 — create UNSubscription with trial dates
-      const now          = new Date();
-      const trialEnd     = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      const subRes = await fetch(`${API_BASE}/api/admin/billing/subscriptions/`, {
+      // Phase 3 Stage 3.0 (G6): one account-scoped call. The server resolves
+      // the account from this user's own application, sets the trial dates,
+      // status, currency and persona itself, reuses the existing trial
+      // subscription on a re-submit, and links it to the account.
+      const subRes = await fetch(`${API_BASE}/api/account/subscription/`, {
         method:  'POST',
         headers: { Authorization:'Bearer '+token, 'Content-Type':'application/json' },
         body: JSON.stringify({
-          account_number: accountNumber,
-          persona_type:   'ORG_PMS',
-          plan:           selectedPlan,
-          country:        country,
-          currency:       currency,
-          billing_cycle:  billingCycle,
-          status:         'TRIAL',
-          trial_start:    now.toISOString(),
-          trial_end:      trialEnd.toISOString(),
+          org_pms_id:    Number(orgId),
+          plan:          selectedPlan,
+          billing_cycle: billingCycle,
         }),
       });
 
       if (!subRes.ok) {
-        const data = await subRes.json();
+        const data = await subRes.json().catch(() => ({}));
         setErrors({ api: data.detail || 'Could not save plan. Please try again.' });
         setSaving(false);
         return;
@@ -327,14 +314,6 @@ export default function OrgPMS_Step4_PlanSelection() {
 
       const subData = await subRes.json();
       localStorage.setItem('org_pms_subscription_id', subData.id);
-
-      // Step 3 — link subscription to UNAccount via org-pms PATCH
-      // Uses orgId (integer) to avoid slash issue with account_number in URL
-      await fetch(`${API_BASE}/api/admin/org-pms/${orgId}/`, {
-        method:  'PATCH',
-        headers: { Authorization:'Bearer '+token, 'Content-Type':'application/json' },
-        body: JSON.stringify({ link_subscription: subData.id }),
-      });
 
       navigate('/org-onboarding/step-5');
     } catch {
@@ -375,10 +354,10 @@ export default function OrgPMS_Step4_PlanSelection() {
                 <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'4px' }}>
                   <h2 style={{ margin:0, fontFamily:F.headline, fontSize:'18px', fontWeight:700, color:C.textPrimary }}>Select a Plan</h2>
                   <div style={{ display:'flex', background:C.neutral, borderRadius:'8px', padding:'3px', border:'1px solid '+C.border }}>
-                    {['MONTHLY','ANNUAL'].map(cycle => (
+                    {((billingOptions && billingOptions.billing_cycles) || []).map(({ code: cycle, label }) => (
                       <button key={cycle} onClick={() => setBillingCycle(cycle)}
                         style={{ height:'30px', padding:'0 14px', borderRadius:'6px', border:'none', cursor:'pointer', fontFamily:F.body, fontSize:'11px', fontWeight:600, background:billingCycle===cycle?C.white:'transparent', color:billingCycle===cycle?C.textPrimary:C.textTertiary, boxShadow:billingCycle===cycle?'0 1px 3px rgba(0,0,0,0.08)':'none', transition:'all 0.15s' }}>
-                        {cycle === 'MONTHLY' ? 'Monthly' : 'Annual'}{cycle==='ANNUAL'&&<span style={{ color:C.green, marginLeft:'4px' }}>-20%</span>}
+                        {label}
                       </button>
                     ))}
                   </div>

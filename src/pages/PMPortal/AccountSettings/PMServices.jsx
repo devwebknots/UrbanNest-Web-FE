@@ -119,7 +119,7 @@ export function PMServicesStats({ ownedCount, subIncludedCount, subAddonCount, a
 export default function PMServices({
   buyGateClosed, subscription, sub, activeCampaignsCount,
   includedReal, displayIncluded, displayAddons, addonsAvailable, addonsAdded, externalPrograms,
-  visualIncluded, visualAddon, flavorFor, priceUnitLabels,
+  visualIncluded, visualAddon, flavorFor, priceUnitFor,
   isInCart, onOpenService, onAddToCart, onOpenPromo, activePromoSub, minPromoPrice, promoTierCount,
 }) {
   const navigate = useNavigate();
@@ -208,7 +208,7 @@ export default function PMServices({
             const inCart = !sample && isInCart(s.id);
             const flavor = flavorFor(i);
             const priceBig = sample ? s.priceDisplay : `$${(Number(s.price) || 0).toFixed(2)}`;
-            const priceUnit = sample ? s.priceUnitDisplay : (priceUnitLabels[s.price_unit] || '');
+            const priceUnit = sample ? s.priceUnitDisplay : priceUnitFor(s.price_unit);
             let btn;
             if (sample) btn = <button type="button" style={{ ...S.cardBtn, ...OFF }} disabled title={sampleTip}>{buyGateClosed ? 'Subscribe First' : '+ Add to Plan'}</button>;
             else if (s.owned) btn = <button type="button" style={{ ...S.cardBtn, ...OFF }} disabled title="Service configuration isn't built yet">Configure Service</button>;

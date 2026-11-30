@@ -28,7 +28,7 @@
 // this page's own buttons (+ Add Bank Account, Save, etc.) are unchanged, still the
 // raw <button style={S.xxx}> pattern already used throughout the other Landlord pages.
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import NavF from '../../../components/layout/NavF';
 import { C, F } from '../landlordTokens';
@@ -65,6 +65,7 @@ import {
   getPromotionSubscriptionCatalog,
   purchasePromotionSubscription,
 } from '../Listing/listingApi';
+import { useBillingOptions, priceUnitLabel } from '../../AccountBilling/billingShared';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -161,13 +162,9 @@ const initials = n => (n || '').split(' ').map(w => w[0]).join('').toUpperCase()
 // MOCK_SERVICES is gone; requiresBankAccount now reflects the real
 // UNService.requires_payment_collection field instead of a "pending" chip.
 
-// ref: UNService.price_unit choices (core/models.py)
-const PRICE_UNIT_LABELS = {
-  PER_UNIT: '/ Unit',
-  PER_MONTH: '/ Month',
-  PER_PROPERTY: '/ Property',
-  FLAT_FEE: '/ Flat Fee',
-};
+// Phase 3 Stage 3.5 — price-unit labels are UN Dropdown PRICE_UNIT options
+// (GET /api/account/billing/options/), applied at render time below; the
+// billing cycle sent on subscribe is the configured one-month cycle.
 
 // UNService has no dedicated "icon" or short marketing "tag" field yet —
 // every card uses the same glyph, and the tag line reuses short_description
@@ -396,7 +393,8 @@ function normalizeService(s) {
     image: s.image ? (String(s.image).startsWith('http') ? s.image : `${API_ORIGIN}${s.image}`) : null,
     icon: SERVICE_FALLBACK_ICON,
     price: formatPrice(s.price),
-    priceUnit: PRICE_UNIT_LABELS[s.price_unit] || s.price_unit,
+    priceUnitCode: s.price_unit,
+    priceUnit: s.price_unit || '',
     requiresPayment: !!s.requires_payment_collection,
     requiresBankAccount: !!s.requires_payment_collection,
     owned: !!s.owned,
@@ -1768,7 +1766,10 @@ export default function LandlordSettingsPage() {
     return () => window.removeEventListener('resize', measure);
   }, [activeTab, bankAccountsLoading, bankAccountsError, bankAccounts.length]);
 
-  const [services, setServices] = useState([]);
+  const [rawServices, setServices] = useState([]);
+  const { options: billingOptions } = useBillingOptions();
+  const services = useMemo(() => rawServices.map(s => (s.priceUnitCode
+    ? { ...s, priceUnit: `/ ${priceUnitLabel(billingOptions, s.priceUnitCode)}` } : s)), [rawServices, billingOptions]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(null);
   const [openService, setOpenService] = useState(null);
@@ -1857,11 +1858,20 @@ export default function LandlordSettingsPage() {
   // the error and leave the item in the cart to retry, instead of silently
   // completing as if it subscribed.
   const subscribeToPlan = async (planId) => {
+    const monthly = ((billingOptions && billingOptions.billing_cycles) || []).find(o => o.months === 1);
+    if (!monthly) throw new Error('Billing options are not available. Please try again shortly.');
+    const monthlyCycle = monthly.code;
     const token = localStorage.getItem('access_token');
     const res = await fetch(`${API_BASE}/landlord/subscription/`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ country, plan_id: planId }),
+      // Phase 3 Stage 3.1: the backend no longer defaults the billing cycle.
+      // This page offers and charges the monthly price only (see
+      // planToCartItem: "/ mo", amountDueToday = monthly_price), so it sends
+      // that cycle explicitly — Stage 3.5: the configured one-month UN
+      // Dropdown BILLING_CYCLE option, not a hardcoded code. Cycle choice and
+      // the other billing actions live on Billing & Payments.
+      body: JSON.stringify({ country, plan_id: planId, billing_cycle: monthlyCycle }),
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));

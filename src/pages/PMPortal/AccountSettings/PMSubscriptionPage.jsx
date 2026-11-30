@@ -144,6 +144,7 @@ import imgAiMaintenance from '../../../assets/landlord/services/ai-maintenance.j
 import imgRentersInsurance from '../../../assets/landlord/services/renters-insurance.jpg';
 import imgGroceryDelivery from '../../../assets/landlord/services/grocery-delivery.jpg';
 import imgTransportMoving from '../../../assets/landlord/services/transportation-moving.jpg';
+import { useBillingOptions, priceUnitLabel } from '../../AccountBilling/billingShared';
 
 const C = {
   primary:      '#002D5B',
@@ -187,7 +188,16 @@ const purchasePromotionSubscription = (planId) =>
   fetch(`${API_BASE}/listings/promotion-subscriptions/purchase/`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ plan_id: planId }) })
     .then(r => { if (!r.ok) return r.json().then(b => { throw new Error(b.detail || 'Could not complete this purchase.'); }); return r.json(); });
 
-const PRICE_UNIT_LABELS = { PER_UNIT: '/ Unit', PER_MONTH: '/ Month', PER_PROPERTY: '/ Property', FLAT_FEE: '/ Flat Fee' };
+// Phase 3 Stage 3.5 — price-unit labels and the billing cycle come from
+// configuration (UN Dropdowns PRICE_UNIT / BILLING_CYCLE via
+// /api/account/billing/options/), not from constants in this file.
+const unitSuffix = (options, code) => (code ? `/ ${priceUnitLabel(options, code)}` : '');
+// This page offers the monthly plan price, so it subscribes on the configured
+// one-month cycle.
+const monthlyCycleCode = options => {
+  const c = ((options && options.billing_cycles) || []).find(o => o.months === 1);
+  return c ? c.code : null;
+};
 
 // Figma-cropped photo pools for the "Included with Your Plan" / "Add-Ons for
 // Your Plan" carousels — ported from Landlord's own pool/cycling scheme
@@ -263,11 +273,12 @@ const S = {
 };
 
 function ServiceDetailModal({ service, inCart, onClose, onAddToCart }) {
+  const { options: billingOptions } = useBillingOptions();
   return (
     <div style={S.overlay} onClick={onClose}>
       <div style={S.modal} onClick={e => e.stopPropagation()}>
         <h3 style={S.modalH3}>{service.name}</h3>
-        <p style={S.modalSub}>{service.isSample ? 'Sample service — illustrative only.' : (service.price_unit ? `${service.price} ${PRICE_UNIT_LABELS[service.price_unit] || service.price_unit}` : '')}</p>
+        <p style={S.modalSub}>{service.isSample ? 'Sample service — illustrative only.' : (service.price_unit ? `${service.price} ${unitSuffix(billingOptions, service.price_unit)}` : '')}</p>
         <div style={S.bodyLabel}>Description</div>
         <p style={S.bodyText}>{service.long_description || service.short_description}</p>
         <div style={S.bodyLabel}>Your Status</div>
@@ -323,6 +334,7 @@ function PromotionCatalogModal({ plans, loading, error, purchasingId, onClose, o
 }
 
 export default function PMSubscriptionPage() {
+  const { options: billingOptions } = useBillingOptions();
   const location = useLocation();
   const activeTab = location.pathname.endsWith('/services') ? 'services' : 'subscription';
 
@@ -472,7 +484,7 @@ export default function PMSubscriptionPage() {
       name: service.name,
       subtitle: service.short_description,
       icon: 'ti-apps',
-      priceLabel: `$${numericPrice.toFixed(2)} ${PRICE_UNIT_LABELS[service.price_unit] || ''}`,
+      priceLabel: `$${numericPrice.toFixed(2)} ${unitSuffix(billingOptions, service.price_unit)}`,
       amountDueToday: isFlatFee ? numericPrice : 0,
       moduleKey: 'pm-service',
       meta: service,
@@ -498,7 +510,12 @@ export default function PMSubscriptionPage() {
   };
 
   const subscribeToPlan = async (planId) => {
-    const res = await fetch(`${API_BASE}/pm/subscription/`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ plan_id: planId }) });
+    // Phase 3 Stage 3.1: the backend no longer defaults the billing cycle. This
+    // page offers and charges the monthly price only (planToCartItem), so it
+    // sends that cycle explicitly; a UN Dropdowns-fed selector replaces this in 3.5.
+    const billingCycle = monthlyCycleCode(billingOptions);
+    if (!billingCycle) throw new Error('Billing options are not available. Please try again shortly.');
+    const res = await fetch(`${API_BASE}/pm/subscription/`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ plan_id: planId, billing_cycle: billingCycle }) });
     if (!res.ok) { const body = await res.json().catch(() => ({})); throw new Error(body.detail || `Could not subscribe to this plan (${res.status}).`); }
   };
   const buyServices = async (serviceIds) => {
@@ -557,7 +574,7 @@ export default function PMSubscriptionPage() {
         addonsAvailable={planAddonServices.filter(s => !s.owned).length} addonsAdded={planAddonServices.filter(s => s.owned).length}
         externalPrograms={EXTERNAL_PROGRAMS}
         visualIncluded={i => visualFor(INCLUDED_VISUALS, i)} visualAddon={i => visualFor(ADDON_VISUALS, i)}
-        flavorFor={flavorFor} priceUnitLabels={PRICE_UNIT_LABELS}
+        flavorFor={flavorFor} priceUnitFor={code => unitSuffix(billingOptions, code)}
         isInCart={isInCart} onOpenService={setOpenService} onAddToCart={addServiceToCart}
         onOpenPromo={openPromoCatalog} activePromoSub={activePromoSub} minPromoPrice={minPromoPrice} promoTierCount={promoCatalog.length}
       />

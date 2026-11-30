@@ -89,9 +89,13 @@ function kindPath(kind) {
 // specific unit (the marketplace unit picker's child Listing id) — the
 // backend rejects 'property-listing' starts without `unit_listing_id`.
 // Idempotent: returns the renter's existing open application for that unit.
-export function apiStartApplication(kind, id, unitListingId) {
+// Phase 3 Stage 3.5 — `siteSlug` (the PM Website the renter came from)
+// records the application as coming from that website; the backend re-checks
+// the website and that the listing belongs to it.
+export function apiStartApplication(kind, id, unitListingId, siteSlug) {
   const body = { listing_kind: kindPath(kind), listing_id: id };
   if (unitListingId) body.unit_listing_id = unitListingId;
+  if (siteSlug) body.site = siteSlug;
   return post(`${BASE}/start/`, body);
 }
 
