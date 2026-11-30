@@ -106,6 +106,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useReferenceLabel, CLASSIFICATION_REF_TYPE_BY_CATEGORY } from '../../UNAdminPortal/Configurations/Screening/screeningReferences';
 import NavB from '../../../components/layout/NavB';
 import PMTopBar from '../../../components/layout/PMTopBar';
 import { useAuth } from '../../../context/AuthContext';
@@ -126,7 +127,7 @@ import {
   EVALUATION_OUTCOME_OPTIONS, CRITERIA_EXTENDED_DEFAULTS, MODE_OPTIONS, CATEGORY_OPTIONS,
   SCORE_TIER_OUTCOME_OPTIONS, IDENTITY_DOCUMENT_OPTIONS, RENT_BASELINE_TYPE_OPTIONS,
   ALTERNATIVE_DOCUMENT_OPTIONS, SUPPORTED_PROVIDER_OPTIONS, SUPPORTED_PROVIDERS_BY_CRITERION,
-  APPLICANT_SCOPE_OPTIONS,
+  APPLICANT_SCOPE_OPTIONS, APPLICANT_CONTRIBUTION_DEFAULTS,
 } from '../../UNAdminPortal/Configurations/Screening/mockTenantScreeningConfig';
 import {
   C, F, Pill, SampleTag, Toggle, overlayStyle, modalBase, btnPrimary, btnCancel, fieldLabel, hintStyle,
@@ -195,6 +196,7 @@ const UN_ADMIN_FALLBACK = {
   criteriaCategory: defaultCriteriaCategory(),
   criteriaRequirement: defaultCriteriaRequirement(),
   criteriaExtended: CRITERIA_EXTENDED_DEFAULTS,
+  applicantContribution: APPLICANT_CONTRIBUTION_DEFAULTS,
   coapplicantRows: DEFAULT_COAPPLICANT_ROWS,
   householdRows: DEFAULT_HOUSEHOLD_ROWS,
   aiGuardrailRows: DEFAULT_AI_GUARDRAIL_ROWS,
@@ -225,6 +227,7 @@ function unAdminRecordFromApi(apiRecord) {
     criteriaCategory: d.criteriaCategory || UN_ADMIN_FALLBACK.criteriaCategory,
     criteriaRequirement: d.criteriaRequirement || UN_ADMIN_FALLBACK.criteriaRequirement,
     criteriaExtended: d.criteriaExtendedConfig || UN_ADMIN_FALLBACK.criteriaExtended,
+    applicantContribution: { ...APPLICANT_CONTRIBUTION_DEFAULTS, ...(d.applicantContribution || {}) },
     coapplicantRows: d.coapplicantRows || UN_ADMIN_FALLBACK.coapplicantRows,
     householdRows: d.householdRows || UN_ADMIN_FALLBACK.householdRows,
     aiGuardrailRows: d.aiGuardrailRows || UN_ADMIN_FALLBACK.aiGuardrailRows,
@@ -244,7 +247,7 @@ function unAdminRecordFromApi(apiRecord) {
 // row ids are already globally unique (identity_sc_01, income_sc_01, …) so
 // one flat bucket, same shape `coapp`/`household`/`decisionWorkflow` use,
 // is enough — no per-category nesting needed.
-const EMPTY_OVERRIDE_BUCKET = { fields: {}, rows: {}, bands: {}, criteria: {}, coapp: {}, household: {}, decisionWorkflow: {}, scenarioRows: {} };
+const EMPTY_OVERRIDE_BUCKET = { fields: {}, rows: {}, bands: {}, criteria: {}, coapp: {}, household: {}, decisionWorkflow: {}, scenarioRows: {}, applicantContribution: {} };
 
 function overrideBucketFromApi(apiRecord) {
   if (!apiRecord) return { ...EMPTY_OVERRIDE_BUCKET };
@@ -548,10 +551,47 @@ function BandsSection({ category, getBandState, extraToggleValue }) {
 // §27.18): same {code,label,pillBg,pillColor} lookup, just reading colors
 // off this file's own token copy of `C` instead of importing the UN Admin
 // one, matching every other primitive on this screen.
-function OutcomePill({ code, options }) {
+// Application Screening — applicant contribution weighting (Stage 3.6). The
+// PM may override UrbanNest Admin's primary / co-applicant-group weights for
+// this account (and per My Cities location); the pair must total 100% —
+// checked here and on the server when the customization is saved.
+function ApplicantContributionSection({ adminValue, override, onChange }) {
+  const customized = override.primary !== undefined || override.coApplicants !== undefined;
+  const value = { ...adminValue, ...override };
+  const total = Number(value.primary || 0) + Number(value.coApplicants || 0);
+  const set = (key) => (e) => onChange({ ...value, [key]: e.target.value === '' ? '' : Number(e.target.value) });
+  return (
+    <SectionCard title="6. Applicant Contribution Weighting"
+      subtitle="How the primary applicant and co-applicants contribute to a criterion evaluated for each applicant individually. Criteria with a household scenario use that scenario instead."
+      badge={<OverrideStatusBadge customized={customized} />}>
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        {[['primary', 'Primary Applicant (%)'], ['coApplicants', 'Co-Applicant Group (%)']].map(([key, text]) => (
+          <div key={key} style={{ width: 220 }}>
+            <div style={fieldLabel}>{text}</div>
+            <input type="number" min={0} max={100} className={noSpinnerClass} value={value[key]} onChange={set(key)}
+              style={inputStyle()} aria-label={text} />
+            <div style={hintStyle}>UrbanNest Admin default: {adminValue[key]}%</div>
+          </div>
+        ))}
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: total === 100 ? C.green : C.amberText, paddingBottom: 26 }}>
+          {total === 100 ? '✓' : '⚠'} Total {total}% of 100%
+        </div>
+        {customized && (
+          <button type="button" onClick={() => onChange({})} style={{ ...btnCancel, marginBottom: 22 }}>Reset to UrbanNest Admin default</button>
+        )}
+      </div>
+      <div style={hintStyle}>The co-applicant group's share is divided equally among the co-applicants who are screened.</div>
+    </SectionCard>
+  );
+}
+
+// Application Screening — the label is the UN Reference (TENANT_SCREENING)
+// label for `refType`/`code`; `options` only supplies the pill colors.
+function OutcomePill({ code, options, refType }) {
+  const label = useReferenceLabel();
   const opt = (options || []).find((o) => o.code === code);
-  if (!opt) return <span style={{ fontSize: 11.5, color: C.textTertiary }}>{code}</span>;
-  return <Pill bg={C[opt.pillBg] || C.neutral} color={C[opt.pillColor] || C.textSecondary}>{opt.label}</Pill>;
+  if (!opt) return <span style={{ fontSize: 11.5, color: C.textTertiary }}>{label(refType, code)}</span>;
+  return <Pill bg={C[opt.pillBg] || C.neutral} color={C[opt.pillColor] || C.textSecondary}>{label(refType, code)}</Pill>;
 }
 
 // 2026-11-18 — PM-side counterpart to UN Admin's ScenarioOutcomesSection
@@ -587,8 +627,8 @@ function ScenarioOutcomesSection({ category, getRowState }) {
               return (
                 <tr key={row.id}>
                   <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}`, fontSize: 12, color: C.textPrimary, maxWidth: 360 }}>{row.scenario}</td>
-                  <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.classificationCode} options={category.classificationOptions} /></td>
-                  <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.outcomeCode} options={EVALUATION_OUTCOME_OPTIONS} /></td>
+                  <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.classificationCode} options={category.classificationOptions} refType={CLASSIFICATION_REF_TYPE_BY_CATEGORY[category.id]} /></td>
+                  <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.outcomeCode} options={EVALUATION_OUTCOME_OPTIONS} refType="EVALUATION_OUTCOME" /></td>
                   <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>
                     <OverridableStatusCell row={row} state={st} />
                   </td>
@@ -642,6 +682,7 @@ function ScenarioOutcomesSection({ category, getRowState }) {
 // by design, same as AI Guardrails/Compliance Safeguards elsewhere on this
 // screen.
 function OutcomeWeightageSection({ category }) {
+  const refLabel = useReferenceLabel();
   return (
     <SectionCard title={`${category.sectionNumber}. ${category.title}`} subtitle={category.subtitle} badge={<LockedActionsPill />}>
       <div style={{ display: 'flex', gap: 8, background: C.blueBg, border: `1px solid ${C.blueBorder}`, borderRadius: 8, padding: '10px 14px', margin: '0 0 18px' }}>
@@ -670,7 +711,7 @@ function OutcomeWeightageSection({ category }) {
               return (
                 <tr key={row.outcomeCode}>
                   <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}`, fontSize: 13.5, fontWeight: 700, color: C.textPrimary }}>
-                    {(EVALUATION_OUTCOME_OPTIONS.find((o) => o.code === row.outcomeCode) || {}).label || row.outcomeCode}
+                    {refLabel('EVALUATION_OUTCOME', row.outcomeCode)}
                   </td>
                   <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}>
                     <Pill bg={pillBg} color={pillColor}>{label}</Pill>
@@ -1792,6 +1833,12 @@ export default function PMScreeningConfiguration() {
                   ))}
                 </div>
               </SectionCard>
+
+              <ApplicantContributionSection
+                adminValue={unAdmin.applicantContribution || APPLICANT_CONTRIBUTION_DEFAULTS}
+                override={activeBucket.applicantContribution || {}}
+                onChange={(next) => updateOverridesBucket(() => ({ applicantContribution: next }))}
+              />
             </>
           )}
 

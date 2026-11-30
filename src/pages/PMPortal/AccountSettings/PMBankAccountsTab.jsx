@@ -68,6 +68,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import NavB from '../../../components/layout/NavB';
 import PMTopBar from '../../../components/layout/PMTopBar';
 import AccountSettingsSubnav from './AccountSettingsSubnav';
+import { orgProfileApi, useOrgPM } from './orgAccountSettings';
 import { CustomDropdown } from '../../../components/ui';
 
 const C = {
@@ -400,7 +401,31 @@ function AssignAccountModal({ row, pmAccounts, saving, error, onClose, onSave })
   );
 }
 
+// ─── Route component (Phase 3 Stage 3.5 addition, Joe 2026-11-28) ───────────
+// Independent PM: the tab below exactly as before (no persona parameter, all
+// controls). Organizational PM: the same tab against the Org PM account
+// (?persona=ORGANIZATIONAL_PM); write controls only for the account owner.
 export default function PMBankAccountsTab() {
+  const { ready, isOrg } = useOrgPM();
+  const [orgAccess, setOrgAccess] = useState(null);
+  const [orgAccessError, setOrgAccessError] = useState(null);
+  useEffect(() => {
+    if (!ready || !isOrg) return;
+    orgProfileApi.access()
+      .then(setOrgAccess)
+      .catch(e => setOrgAccessError(e.message || 'Could not load your organisation access.'));
+  }, [ready, isOrg]);
+  if (!ready) return null;
+  if (!isOrg) return <BankAccountsTab />;
+  if (orgAccessError) return <BankAccountsTab orgMode={{ canEdit: false, error: orgAccessError }} />;
+  if (!orgAccess) return null;
+  return <BankAccountsTab orgMode={{ canEdit: !!orgAccess.can_edit }} />;
+}
+
+function BankAccountsTab({ orgMode }) {
+  // Org PM: every call names the Org persona; the server resolves the account.
+  const q = orgMode ? '?persona=ORGANIZATIONAL_PM' : '';
+  const canWrite = !orgMode || orgMode.canEdit;
   const [subTab, setSubTab] = useState('pm'); // 'pm' | 'property-owners' | 'unit-owners'
 
   // ── PM Account tab state ──
@@ -431,30 +456,30 @@ export default function PMBankAccountsTab() {
 
   const fetchPmAccounts = useCallback(() => {
     setPmLoading(true);
-    fetch(`${API_BASE}/pm/bank-accounts/`, { headers: authHeaders() })
+    fetch(`${API_BASE}/pm/bank-accounts/${q}`, { headers: authHeaders() })
       .then(r => { if (!r.ok) throw new Error('Could not load your bank accounts.'); return r.json(); })
       .then(data => { setPmAccounts(data); setPmError(null); })
       .catch(e => setPmError(e.message))
       .finally(() => setPmLoading(false));
-  }, []);
+  }, [q]);
 
   const fetchPropRows = useCallback(() => {
     setPropLoading(true);
-    fetch(`${API_BASE}/pm/bank-accounts/property-owners/`, { headers: authHeaders() })
+    fetch(`${API_BASE}/pm/bank-accounts/property-owners/${q}`, { headers: authHeaders() })
       .then(r => { if (!r.ok) throw new Error('Could not load property accounts.'); return r.json(); })
       .then(data => { setPropRows(data); setPropError(null); })
       .catch(e => setPropError(e.message))
       .finally(() => setPropLoading(false));
-  }, []);
+  }, [q]);
 
   const fetchUnitRows = useCallback(() => {
     setUnitLoading(true);
-    fetch(`${API_BASE}/pm/bank-accounts/unit-owners/`, { headers: authHeaders() })
+    fetch(`${API_BASE}/pm/bank-accounts/unit-owners/${q}`, { headers: authHeaders() })
       .then(r => { if (!r.ok) throw new Error('Could not load unit accounts.'); return r.json(); })
       .then(data => { setUnitRows(data); setUnitError(null); })
       .catch(e => setUnitError(e.message))
       .finally(() => setUnitLoading(false));
-  }, []);
+  }, [q]);
 
   useEffect(() => { fetchPmAccounts(); }, [fetchPmAccounts]);
   useEffect(() => { fetchPropRows(); }, [fetchPropRows]);
@@ -466,7 +491,7 @@ export default function PMBankAccountsTab() {
     setBankSaving(true);
     setBankSaveError(null);
     const isEdit = bankModal && bankModal !== 'add';
-    const url = isEdit ? `${API_BASE}/pm/bank-accounts/${bankModal.id}/` : `${API_BASE}/pm/bank-accounts/`;
+    const url = isEdit ? `${API_BASE}/pm/bank-accounts/${bankModal.id}/${q}` : `${API_BASE}/pm/bank-accounts/${q}`;
     const method = isEdit ? 'PATCH' : 'POST';
     fetch(url, { method, headers: authHeaders(), body: JSON.stringify(form) })
       .then(r => { if (!r.ok) return r.json().then(d => { throw new Error(d.detail || 'Could not save this bank account.'); }); return r.json(); })
@@ -476,14 +501,14 @@ export default function PMBankAccountsTab() {
   };
 
   const deleteBankAccount = (account) => {
-    fetch(`${API_BASE}/pm/bank-accounts/${account.id}/`, { method: 'DELETE', headers: authHeaders() })
+    fetch(`${API_BASE}/pm/bank-accounts/${account.id}/${q}`, { method: 'DELETE', headers: authHeaders() })
       .then(r => { if (!r.ok && r.status !== 204) throw new Error('Could not remove this account.'); })
       .then(() => { setDeleteConfirm(null); if (selectedId === account.id) setSelectedId(null); fetchPmAccounts(); })
       .catch(e => setPmError(e.message));
   };
 
   const setDefaultAccount = (id) => {
-    fetch(`${API_BASE}/pm/bank-accounts/${id}/`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ is_default: true }) })
+    fetch(`${API_BASE}/pm/bank-accounts/${id}/${q}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ is_default: true }) })
       .then(r => { if (!r.ok) throw new Error('Could not set this as default.'); })
       .then(fetchPmAccounts)
       .catch(e => setPmError(e.message));
@@ -494,7 +519,7 @@ export default function PMBankAccountsTab() {
     setAssignError(null);
     const { row, kind } = assignModal;
     const base = kind === 'property' ? `${API_BASE}/pm/bank-accounts/property-owners/` : `${API_BASE}/pm/bank-accounts/unit-owners/`;
-    fetch(`${base}${row.id}/`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ pm_bank_account: pmBankAccountId }) })
+    fetch(`${base}${row.id}/${q}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ pm_bank_account: pmBankAccountId }) })
       .then(r => { if (!r.ok) return r.json().then(d => { throw new Error(d.detail || 'Could not save this assignment.'); }); return r.json(); })
       .then(() => { setAssignModal(null); kind === 'property' ? fetchPropRows() : fetchUnitRows(); })
       .catch(e => setAssignError(e.message))
@@ -567,6 +592,12 @@ export default function PMBankAccountsTab() {
 
           <AccountSettingsSubnav activeTab="bank" />
 
+          {orgMode && !canWrite && (
+            <div style={{ fontSize: 12.5, color: C.textSecondary, background: C.pageBg, border: `1px solid ${C.borderMedium}`, borderRadius: 8, padding: '10px 14px', marginBottom: 16 }}>
+              {orgMode.error || 'You can view your organisation’s bank accounts. Only the account owner can add, change or assign them.'}
+            </div>
+          )}
+
           <div style={S.subTabRow}>
             <div style={S.subTab(subTab === 'pm')} onClick={() => setSubTab('pm')}>PM Account</div>
             <div style={S.subTab(subTab === 'property-owners')} onClick={() => setSubTab('property-owners')}>Property Owner</div>
@@ -588,7 +619,7 @@ export default function PMBankAccountsTab() {
               <div style={S.leftCard}>
                 <div style={S.sectionTop}>
                   <div style={S.sectionH2}>Your Bank Accounts</div>
-                  <button style={S.btnLinkAdd} onClick={() => setBankModal('add')}>+ Add Bank Account</button>
+                  {canWrite && <button style={S.btnLinkAdd} onClick={() => setBankModal('add')}>+ Add Bank Account</button>}
                 </div>
                 <p style={S.sectionSub}>Reused across the properties you manage — the dropdown you see there when assigning a PM Operating, PM Trust, Rent Collection, or Security Deposit account pulls from this list.</p>
 
@@ -597,7 +628,7 @@ export default function PMBankAccountsTab() {
                     <div style={S.emptyIcon}><i className="ti ti-building-bank" aria-hidden="true" /></div>
                     <h3 style={S.emptyH3}>No bank accounts added yet</h3>
                     <p style={S.emptyP}>Add your own payout account so it can be assigned to properties and units you manage.</p>
-                    <button style={S.btnPrimary} onClick={() => setBankModal('add')}>+ Add Bank Account</button>
+                    {canWrite && <button style={S.btnPrimary} onClick={() => setBankModal('add')}>+ Add Bank Account</button>}
                   </div>
                 ) : (
                   <div style={S.grid}>
@@ -630,20 +661,20 @@ export default function PMBankAccountsTab() {
                             </div>
                             <div style={S.rowSub}>•••• {a.account_last4 || '····'} · {a.account_type_display || '—'}</div>
                           </div>
-                          <div style={S.rowRight}>
+                          {canWrite && <div style={S.rowRight}>
                             <span style={S.rowIconBtn} onClick={(e) => { e.stopPropagation(); setBankModal(a); }} aria-label="Edit"><i className="ti ti-pencil" aria-hidden="true" /></span>
                             <span style={{ ...S.rowIconBtn, ...S.iconBtnDanger }} onClick={(e) => { e.stopPropagation(); setDeleteConfirm(a); }} aria-label="Delete"><i className="ti ti-trash" aria-hidden="true" /></span>
-                          </div>
+                          </div>}
                         </div>
                       );
                     })}
-                    <div style={S.addCard} onClick={() => setBankModal('add')}>
+                    {canWrite && <div style={S.addCard} onClick={() => setBankModal('add')}>
                       <div style={S.addIcon}><i className="ti ti-plus" aria-hidden="true" /></div>
                       <div>
                         <div style={S.addTitle}>Add another account</div>
                         <div style={S.addSub}>Keep a second account on hand for a different property mix.</div>
                       </div>
-                    </div>
+                    </div>}
                   </div>
                 )}
               </div>
@@ -672,7 +703,9 @@ export default function PMBankAccountsTab() {
                       <span style={S.detailLabel}>Status</span>
                       {selectedAccount.is_default
                         ? <span style={S.statusActive}>● Default</span>
-                        : <span style={S.linkBtn} onClick={() => setDefaultAccount(selectedAccount.id)}>✓ Set as default</span>}
+                        : canWrite
+                          ? <span style={S.linkBtn} onClick={() => setDefaultAccount(selectedAccount.id)}>✓ Set as default</span>
+                          : <span style={{ color: C.textTertiary }}>—</span>}
                     </div>
                   </>
                 ) : (
@@ -758,7 +791,7 @@ export default function PMBankAccountsTab() {
                               </td>
                               <td style={{ ...S.td, textAlign: 'right' }}>
                                 {r.editable ? (
-                                  <span style={S.linkBtn} onClick={() => setAssignModal({ row: r, kind: 'property' })}>{r.account_display ? 'Reassign' : 'Assign'}</span>
+                                  !canWrite ? null : <span style={S.linkBtn} onClick={() => setAssignModal({ row: r, kind: 'property' })}>{r.account_display ? 'Reassign' : 'Assign'}</span>
                                 ) : (
                                   <span style={S.lockPill} title="Filled by the property owner via Landlord Portal"><i className="ti ti-lock" aria-hidden="true" />Owner-filled</span>
                                 )}
@@ -855,7 +888,7 @@ export default function PMBankAccountsTab() {
                               </td>
                               <td style={{ ...S.td, textAlign: 'right' }}>
                                 {r.editable ? (
-                                  <span style={S.linkBtn} onClick={() => setAssignModal({ row: r, kind: 'unit' })}>{r.account_display ? 'Reassign' : 'Assign'}</span>
+                                  !canWrite ? null : <span style={S.linkBtn} onClick={() => setAssignModal({ row: r, kind: 'unit' })}>{r.account_display ? 'Reassign' : 'Assign'}</span>
                                 ) : (
                                   <span style={S.lockPill} title="Filled by the unit owner via Landlord Portal"><i className="ti ti-lock" aria-hidden="true" />Owner-filled</span>
                                 )}

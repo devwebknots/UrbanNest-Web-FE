@@ -15,6 +15,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { CustomDropdown } from '../../../components/ui';
 import NavB from '../../../components/layout/NavB';
 import AccountSettingsSubnav from './AccountSettingsSubnav';
+import OrgPMProfileView from './OrgPMProfileView';
+import { useOrgPM } from './orgAccountSettings';
 
 // ─── Tabler Icons CDN ──────────────────────────────────────────────────────────
 if (typeof document !== 'undefined' && !document.getElementById('tabler-icons-cdn')) {
@@ -305,8 +307,16 @@ function UnsavedWarning({ open, onStay, onLeave }) {
   );
 }
 
-// ─── Main PMProfileView Component ─────────────────────────────────────────────
+// ─── Route component: Org PM → OrgPMProfileView; otherwise the unchanged
+// Independent PM profile below (Phase 3 Stage 3.5 addition, Joe 2026-11-28).
 export default function PMProfileView() {
+  const { ready, isOrg, user } = useOrgPM();
+  if (!ready) return null;
+  return isOrg ? <OrgPMProfileView user={user} /> : <IndependentPMProfileView />;
+}
+
+// ─── Main PMProfileView Component (Independent PM) ────────────────────────────
+function IndependentPMProfileView() {
   const navigate = useNavigate();
   const location = useLocation();
 

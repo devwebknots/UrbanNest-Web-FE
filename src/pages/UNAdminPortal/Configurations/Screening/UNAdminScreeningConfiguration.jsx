@@ -25,6 +25,7 @@
 // screening engine (ApplicantScreening is still a manual status field per
 // the Application Intake backend plan).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useReferenceLabel, CLASSIFICATION_REF_TYPE_BY_CATEGORY } from './screeningReferences';
 import {
   C, F, Pill, SampleTag, DeadEndButton, Toggle,
   SampleOverlayBanner, PermissionRadioGroup, DropdownOrCustom, MultiSelectDropdown,
@@ -55,6 +56,7 @@ import {
   // Supported Providers list.
   MODE_OPTIONS, CATEGORY_OPTIONS, SCORE_TIER_OUTCOME_OPTIONS,
   SUPPORTED_PROVIDERS_BY_CRITERION,
+  APPLICANT_CONTRIBUTION_DEFAULTS,
 } from './mockTenantScreeningConfig';
 import { CustomDropdown } from '../../../../components/ui';
 
@@ -141,6 +143,7 @@ function extractDefaultRecord(stored) {
     decisionWorkflowRows: stored?.decisionWorkflowRows ? deepClone(stored.decisionWorkflowRows) : deepClone(DEFAULT_DECISION_WORKFLOW_ROWS).map((r) => ({ ...r, active: true })),
     complianceSafeguardRows: stored?.complianceSafeguardRows ? deepClone(stored.complianceSafeguardRows) : deepClone(DEFAULT_COMPLIANCE_SAFEGUARD_ROWS).map((r) => ({ ...r, active: true })),
     targetMarketJurisdiction: stored?.targetMarketJurisdiction || 'US',
+    applicantContribution: { ...APPLICANT_CONTRIBUTION_DEFAULTS, ...(stored?.applicantContribution || {}) },
     // A freshly-cloned location always starts unsubmitted/editable, even if
     // Default happens to be submitted right now — submission is per-record.
     isSubmitted: false,
@@ -574,10 +577,43 @@ function BandsSection({ category, onBandChange, onToggleChange, collapsed, onTog
 // executes against them yet; that is the future ScreeningRuleDefinition +
 // evaluator_key engine, still pending the scoring-logic architecture the
 // user is going to provide separately.
-function OutcomePill({ code, options }) {
-  const opt = options.find((o) => o.code === code);
-  if (!opt) return <span style={{ fontSize: 11.5, color: C.textTertiary }}>{code}</span>;
-  return <Pill bg={C[opt.pillBg] || C.neutral} color={C[opt.pillColor] || C.textSecondary}>{opt.label}</Pill>;
+// Application Screening — applicant contribution weighting (Stage 3.6). For
+// a criterion evaluated per applicant, the application-level result combines
+// the primary applicant's result and the co-applicant group's result with
+// these weights; the group's share is split equally among screened
+// co-applicants. Criteria with a configured household scenario use that
+// scenario instead. Must total 100% (checked on Save and on the server).
+function ApplicantContributionCard({ value, onChange, disabled }) {
+  const total = Number(value.primary || 0) + Number(value.coApplicants || 0);
+  const set = (key) => (e) => onChange({ ...value, [key]: e.target.value === '' ? '' : Number(e.target.value) });
+  return (
+    <SectionCard>
+      <SectionHeading number={6} title="Applicant Contribution Weighting"
+        subtitle="How the primary applicant and co-applicants contribute to a criterion evaluated for each applicant individually. Criteria with a household scenario use that scenario instead." />
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        {[['primary', 'Primary Applicant (%)'], ['coApplicants', 'Co-Applicant Group (%)']].map(([key, text]) => (
+          <div key={key} style={{ width: 220 }}>
+            <div style={fieldLabel}>{text}</div>
+            <input type="number" min={0} max={100} className={noSpinnerClass} value={value[key]} disabled={disabled}
+              onChange={set(key)} style={inputStyle(disabled)} aria-label={text} />
+          </div>
+        ))}
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: total === 100 ? C.green : C.amberText, paddingBottom: 10 }}>
+          {total === 100 ? '✓' : '⚠'} Total {total}% of 100%
+        </div>
+      </div>
+      <div style={hintStyle}>The co-applicant group's share is divided equally among the co-applicants who are screened. An applicant who has not submitted or authorized screening receives no contribution, and the application score stays unresolved until they do.</div>
+    </SectionCard>
+  );
+}
+
+// Application Screening — the label is the UN Reference (TENANT_SCREENING)
+// label for `refType`/`code`; `options` only supplies the pill colors.
+function OutcomePill({ code, options, refType }) {
+  const label = useReferenceLabel();
+  const opt = (options || []).find((o) => o.code === code);
+  if (!opt) return <span style={{ fontSize: 11.5, color: C.textTertiary }}>{label(refType, code)}</span>;
+  return <Pill bg={C[opt.pillBg] || C.neutral} color={C[opt.pillColor] || C.textSecondary}>{label(refType, code)}</Pill>;
 }
 
 // 2026-11-18 — the Credit Risk & Bureau Parameters grid's first 3 Scenario
@@ -651,8 +687,8 @@ function ScenarioOutcomesSection({ category, collapsed, onToggleCollapse, onRowC
               return (
               <tr key={row.id}>
                 <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}`, fontSize: 12, color: C.textPrimary, maxWidth: 360 }}>{scenarioText}</td>
-                <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.classificationCode} options={category.classificationOptions} /></td>
-                <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.outcomeCode} options={EVALUATION_OUTCOME_OPTIONS} /></td>
+                <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.classificationCode} options={category.classificationOptions} refType={CLASSIFICATION_REF_TYPE_BY_CATEGORY[category.id]} /></td>
+                <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}><OutcomePill code={row.outcomeCode} options={EVALUATION_OUTCOME_OPTIONS} refType="EVALUATION_OUTCOME" /></td>
                 <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Toggle value={!!row.pmOverride} onChange={(v) => onRowChange(row.id, { pmOverride: v })} />
@@ -725,6 +761,7 @@ function ScenarioOutcomesSection({ category, collapsed, onToggleCollapse, onRowC
 // sits above the grid, the column header reads "Outcome Weightage (%)"
 // (with parentheses), and the footnote is the wireframe's exact copy.
 function OutcomeWeightageSection({ category, collapsed, onToggleCollapse }) {
+  const refLabel = useReferenceLabel();
   return (
     <SectionCard>
       <CollapsibleSectionHeader collapsed={collapsed} onToggle={onToggleCollapse}>
@@ -758,7 +795,7 @@ function OutcomeWeightageSection({ category, collapsed, onToggleCollapse }) {
               return (
                 <tr key={row.outcomeCode}>
                   <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}`, fontSize: 13.5, fontWeight: 700, color: C.textPrimary }}>
-                    {(EVALUATION_OUTCOME_OPTIONS.find((o) => o.code === row.outcomeCode) || {}).label || row.outcomeCode}
+                    {refLabel('EVALUATION_OUTCOME', row.outcomeCode)}
                   </td>
                   <td style={{ padding: '10px', borderBottom: `1px solid ${C.border}` }}>
                     <Pill bg={pillBg} color={pillColor}>{label}</Pill>
@@ -2105,6 +2142,9 @@ export default function UNAdminScreeningConfiguration() {
   // Session 67 — Target Market Jurisdiction, converted from a static
   // display string to a real editable dropdown (US/India).
   const [targetMarketJurisdiction, setTargetMarketJurisdiction] = useState('US');
+  // Application Screening — applicant contribution weights (primary vs
+  // co-applicant group) for criteria evaluated per applicant.
+  const [applicantContribution, setApplicantContribution] = useState(() => ({ ...APPLICANT_CONTRIBUTION_DEFAULTS }));
   // Session 67 — once Submitted, every field across all 3 tabs (plus this
   // Jurisdiction dropdown) is protected/locked; Edit unlocks it again. See
   // handleSubmitForReview/handleEdit below and the locking wrapper around
@@ -2385,6 +2425,7 @@ export default function UNAdminScreeningConfiguration() {
     setDecisionWorkflowRows(record?.decisionWorkflowRows ? deepClone(record.decisionWorkflowRows) : deepClone(DEFAULT_DECISION_WORKFLOW_ROWS).map((r) => ({ ...r, active: true })));
     setComplianceSafeguardRows(record?.complianceSafeguardRows ? deepClone(record.complianceSafeguardRows) : deepClone(DEFAULT_COMPLIANCE_SAFEGUARD_ROWS).map((r) => ({ ...r, active: true })));
     setTargetMarketJurisdiction(record?.targetMarketJurisdiction || 'US');
+    setApplicantContribution({ ...APPLICANT_CONTRIBUTION_DEFAULTS, ...(record?.applicantContribution || {}) });
     setIsSubmitted(record?.isSubmitted || false);
     setSavedAt(record?.savedAt || null);
     setOpenCriterionId(null);
@@ -2492,10 +2533,16 @@ export default function UNAdminScreeningConfiguration() {
       setToast(`Cannot save — Active Screening Criteria weightage must total 100% (currently ${roundedSum}%).`);
       return;
     }
+    const contributionTotal = Number(applicantContribution.primary || 0) + Number(applicantContribution.coApplicants || 0);
+    if (contributionTotal !== 100) {
+      setToastError(true);
+      setToast(`Cannot save — Applicant Contribution weights must total 100% (currently ${contributionTotal}%).`);
+      return;
+    }
     const data = {
       categories, extra, criteriaPermissions, criteriaActive, criteriaWeightage, criteriaWeightEligible, criteriaMode, criteriaCategory, criteriaRequirement, criteriaExtendedConfig,
       coapplicantRows, householdRows, aiGuardrailRows, decisionWorkflowRows, complianceSafeguardRows,
-      targetMarketJurisdiction,
+      targetMarketJurisdiction, applicantContribution,
     };
     try {
       // 2026-11-13 — saves to the active location's own record when one is
@@ -2528,11 +2575,17 @@ export default function UNAdminScreeningConfiguration() {
       setToast(`Cannot submit — Active Screening Criteria weightage must total 100% (currently ${roundedSum}%).`);
       return;
     }
+    const contributionTotal = Number(applicantContribution.primary || 0) + Number(applicantContribution.coApplicants || 0);
+    if (contributionTotal !== 100) {
+      setToastError(true);
+      setToast(`Cannot submit — Applicant Contribution weights must total 100% (currently ${contributionTotal}%).`);
+      return;
+    }
     setOpenCriterionId(null);
     const data = {
       categories, extra, criteriaPermissions, criteriaActive, criteriaWeightage, criteriaWeightEligible, criteriaMode, criteriaCategory, criteriaRequirement, criteriaExtendedConfig,
       coapplicantRows, householdRows, aiGuardrailRows, decisionWorkflowRows, complianceSafeguardRows,
-      targetMarketJurisdiction,
+      targetMarketJurisdiction, applicantContribution,
     };
     try {
       const saved = await apiSaveScreeningConfig(activeLocation, { data, isSubmitted: true });
@@ -2981,6 +3034,8 @@ export default function UNAdminScreeningConfiguration() {
             <DecisionWorkflowTable rows={decisionWorkflowRows} onToggle={handleDecisionWorkflowToggle} onPMOverrideChange={handleDecisionWorkflowPMOverride} onNumericChange={handleDecisionWorkflowNumeric} />
             <LifecycleGlossary items={LIFECYCLE_STATUS_GLOSSARY} />
           </SectionCard>
+
+          <ApplicantContributionCard value={applicantContribution} onChange={setApplicantContribution} />
 
           <CriterionDrawer
             criterion={SECTION01_CRITERIA.find((c) => c.id === openCriterionId)}

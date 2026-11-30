@@ -311,3 +311,53 @@ export function apiRecordConsent(applicationId, applicantId, consentType, grante
 export function apiSubmitApplicantSection(applicationId, applicantId, typedLegalName) {
   return post(`${BASE}/${applicationId}/applicants/${applicantId}/submit/`, { typedLegalName });
 }
+
+// ─── PM Direct Application Link ─────────────────────────────────────────────
+// Backend: application_intake/pm_invitations.py. A PM / Org PM / Landlord
+// invites a prospective tenant by email for one unit; the recipient becomes
+// the PRIMARY applicant in this same four-stage intake.
+
+// PM side. `eligibility` tells the property/unit pages where the Invite
+// Application action goes: { canInvite, leasingEnabled, leasingMessage,
+// placement: 'PROPERTY'|'UNIT', propertyId, propertyName,
+// units: [{ unitId, unitNumber, eligible, listingId }] }.
+export function apiGetPMInviteEligibility(propertyId) {
+  return get(`${BASE}/pm-invitations/eligibility/?property_id=${encodeURIComponent(propertyId)}`);
+}
+
+export function apiListPMInvitations({ propertyId, unitId } = {}) {
+  const qs = new URLSearchParams();
+  if (propertyId) qs.set('property_id', propertyId);
+  if (unitId) qs.set('unit_id', unitId);
+  const s = qs.toString();
+  return get(`${BASE}/pm-invitations/${s ? `?${s}` : ''}`);
+}
+
+// 409 { code: 'already_invited', invitation } when an open invitation
+// exists for this email + unit (offer Resend instead).
+export function apiCreatePMInvitation({ unitId, email, name }) {
+  return post(`${BASE}/pm-invitations/`, { unit_id: unitId, email, name });
+}
+
+export function apiResendPMInvitation(invitationId) {
+  return post(`${BASE}/pm-invitations/${invitationId}/resend/`, {});
+}
+
+export function apiRevokePMInvitation(invitationId) {
+  return post(`${BASE}/pm-invitations/${invitationId}/revoke/`, {});
+}
+
+// Recipient side. Preview works signed out and never changes anything;
+// `continue` records that the recipient chose to continue (OPENED); accept
+// is idempotent and returns the same envelope as start/.
+export function apiGetPMInvitePreview(token) {
+  return get(`${BASE}/pm-invite/${encodeURIComponent(token)}/`);
+}
+
+export function apiContinuePMInvite(token) {
+  return post(`${BASE}/pm-invite/${encodeURIComponent(token)}/continue/`, {});
+}
+
+export function apiAcceptPMInvite(token) {
+  return post(`${BASE}/pm-invite/${encodeURIComponent(token)}/accept/`, {});
+}

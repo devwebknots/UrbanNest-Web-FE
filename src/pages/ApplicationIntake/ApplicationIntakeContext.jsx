@@ -28,6 +28,13 @@
 // and any later save that fails sets `saveError` so the renter knows the
 // server didn't get it. Submission is only reported once the server confirms.
 //
+// PM DIRECT LINK MODE (pmInvitationToken — the recipient of a PM's
+// application invitation) and RESUME MODE (resumeApplicationId — reopening
+// such a draft from the Applications list) are strict in the same way. The
+// person is always the PRIMARY applicant: the bootstrap accepts the PM
+// invitation (idempotent) or loads the application by id, instead of
+// /start/ — the invited listing need not be on the Marketplace.
+//
 // Draft persistence key: `un_application_draft:${kind}:${listingId}` (plus
 // `:unit-${unitListingId}` for a Multi-Unit listing), or
 // `un_application_draft:id:${applicationId}` once a real id exists.
@@ -126,7 +133,7 @@ function applicationFromServer(household, prev, listingSummary) {
   };
 }
 
-export function ApplicationIntakeProvider({ kind, listingId, unitListingId, siteSlug, listingSummary, invitationToken, basePath, children }) {
+export function ApplicationIntakeProvider({ kind, listingId, unitListingId, siteSlug, listingSummary, invitationToken, pmInvitationToken, resumeApplicationId, basePath, children }) {
   const { user } = useAuth();
   const [application, setApplicationState] = useState(null);
   const [applicant, setApplicantState] = useState(() => emptyApplicant(invitationToken ? 'CO_APPLICANT' : 'PRIMARY'));
@@ -134,7 +141,7 @@ export function ApplicationIntakeProvider({ kind, listingId, unitListingId, site
   const [backendConnected, setBackendConnected] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [error] = useState(null);
-  const strict = !!invitationToken;
+  const strict = !!invitationToken || !!pmInvitationToken || !!resumeApplicationId;
   // Invitation mode only: why the server refused to let this person in
   // ({message, code, status}), and whether a later save didn't reach it.
   const [fatalError, setFatalError] = useState(null);
@@ -216,9 +223,11 @@ export function ApplicationIntakeProvider({ kind, listingId, unitListingId, site
       setApplicantState(seededApplicant);
 
       try {
-        const result = invitationToken
-          ? await api.apiAcceptInvitation(invitationToken)
-          : await api.apiStartApplication(kind, listingId, unitListingId, siteSlug);
+        let result;
+        if (invitationToken) result = await api.apiAcceptInvitation(invitationToken);
+        else if (pmInvitationToken) result = await api.apiAcceptPMInvite(pmInvitationToken);
+        else if (resumeApplicationId) result = await api.apiGetApplication(resumeApplicationId);
+        else result = await api.apiStartApplication(kind, listingId, unitListingId, siteSlug);
         const household = result.household_application;
         const serverApplicant = result.applicant || result.primary_applicant;
         connectedRef.current = true;
@@ -250,7 +259,7 @@ export function ApplicationIntakeProvider({ kind, listingId, unitListingId, site
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, listingId, unitListingId, invitationToken, bootNonce]);
+  }, [kind, listingId, unitListingId, invitationToken, pmInvitationToken, resumeApplicationId, bootNonce]);
 
   // Invitation mode: retry joining after a network failure (re-runs the
   // accept call — the backend treats a repeat accept as a no-op).
