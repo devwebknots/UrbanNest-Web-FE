@@ -26,6 +26,8 @@ import { C2, TONES2, SH2, FS2, SP2, SZ2, T2, UI2 } from '../../../constants';
 import { WZ, ChipInput } from '../../Landlord/Listing/listingWizardV2';   // shared v2 form-layout styles + chip field
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as Approvals / Create Listing)
+import OrgPMProfileView from './OrgPMProfileView';
+import { useOrgPM } from './orgAccountSettings';
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
 
@@ -215,8 +217,16 @@ function Note({ tone, icon, children }) {
   );
 }
 
-// ─── Main PMProfileView Component ─────────────────────────────────────────────
+// ─── Route component: Org PM → OrgPMProfileView; otherwise the unchanged
+// Independent PM profile below (Phase 3 Stage 3.5 addition, Joe 2026-11-28).
 export default function PMProfileView() {
+  const { ready, isOrg, user } = useOrgPM();
+  if (!ready) return null;
+  return isOrg ? <OrgPMProfileView user={user} /> : <IndependentPMProfileView />;
+}
+
+// ─── Main PMProfileView Component (Independent PM) ────────────────────────────
+function IndependentPMProfileView() {
   const navigate = useNavigate();
   const location = useLocation();
 

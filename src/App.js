@@ -209,6 +209,8 @@ import PropertyListingDetailPage from './pages/Marketplace/Detail/PropertyListin
 import ApplicationIntakePage from './pages/ApplicationIntake/ApplicationIntakePage';
 import ApplicationSubmittedPage from './pages/ApplicationIntake/ApplicationSubmittedPage';
 import CoApplicantInvitePage from './pages/ApplicationIntake/CoApplicantInvitePage';
+// PM Direct Application Link — recipient landing + resume by application id.
+import PMInvitePage, { ApplicationContinuePage } from './pages/ApplicationIntake/PMInvitePage';
 // Session 59 — Renter-facing "Applications" list (follow application
 // status). Reached from a new "Applications" item in MarketplaceHomePage's
 // account-menu dropdown, right after Favorites. See that file's import
@@ -556,6 +558,8 @@ function AppRoutes() {
       <Route path="/marketplace/listing/:id/apply/*" element={<ApplicationIntakePage kind="listing" />} />
       <Route path="/marketplace/property-listing/:id/apply/*" element={<ApplicationIntakePage kind="property-listing" />} />
       <Route path="/marketplace/application/invite/:token/*" element={<CoApplicantInvitePage />} />
+      <Route path="/marketplace/application/pm-invite/:token/*" element={<PMInvitePage />} />
+      <Route path="/marketplace/application/:applicationId/continue/*" element={<ApplicationContinuePage />} />
       <Route path="/marketplace/application/:applicationId/status" element={<ApplicationSubmittedPage />} />
 
       {/* Session 59 — Renter "Applications" list (see ApplicationsListPage.jsx

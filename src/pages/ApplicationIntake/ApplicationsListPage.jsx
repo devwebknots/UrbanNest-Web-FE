@@ -198,6 +198,13 @@ export default function ApplicationsListPage() {
       return;
     }
 
+    // PM Direct Link drafts (sources listed by the backend's rules) resume by
+    // application id — their listing need not be on the Marketplace.
+    if (application?.id && (refs.rules.resumeByApplicationSources || []).includes(application?.sourceChannel)) {
+      navigate(`/marketplace/application/${application.id}/continue`);
+      return;
+    }
+
     // Not yet submitted — send them back into the apply flow, where
     // ApplicationIntakeContext's own bootstrap effect resumes this exact
     // local draft (approach doc §10, Scenario H).

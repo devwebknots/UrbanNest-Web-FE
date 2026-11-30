@@ -7,6 +7,8 @@ import NavB from '../../components/layout/NavB';
 // note for why this is a duplicate of LandlordUnitSelection.jsx rather than
 // a persona-prop extension of it).
 import PMUnitSelection from '../PMPortal/Listing/PMUnitSelection';
+// PM Direct Application Link — "Invite Application" (placement decided by the backend).
+import InviteApplicationButton, { useInviteEligibility } from '../ApplicationIntake/InviteApplication';
 
 const C = {
   primary:'#002D5B', primaryLight:'#EFF6FF', primaryBlue:'#0659b2',
@@ -392,7 +394,7 @@ function BankAccountsCard({ accounts }) {
 }
 
 // FIX P4: Units Summary — "View All" left, "+ Add Unit" right
-function UnitsSummaryCard({ propertyId, units }) {
+function UnitsSummaryCard({ propertyId, units, inviteElig }) {
   const navigate = useNavigate();
   // LST-12 — real "List Ready" gate (LST-8's readiness engine), same modal
   // convention as LandlordPropertyDetailPage.jsx: mounted/unmounted via a
@@ -420,7 +422,9 @@ function UnitsSummaryCard({ propertyId, units }) {
               onMouseEnter={e=>e.currentTarget.style.background='#F8FAFC'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
               <div style={{ display:'flex',alignItems:'center',gap:8 }}>
                 <div style={{ width:28,height:28,borderRadius:6,background:C.primaryLight,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}><i className="ti ti-door" style={{ fontSize:12,color:C.primary }} /></div>
-                <div><div style={{ fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textPrimary }}>Unit {unit.unit_number}</div>{unit.rent_amount&&<div style={{ fontFamily:F.body,fontSize:11,color:C.textSec }}>${Number(unit.rent_amount).toLocaleString()}/mo</div>}</div>
+                <div><div style={{ fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textPrimary }}>Unit {unit.unit_number}</div>{unit.rent_amount&&<div style={{ fontFamily:F.body,fontSize:11,color:C.textSec }}>${Number(unit.rent_amount).toLocaleString()}/mo</div>}
+                  {/* Multi-unit property: Invite Application per eligible unit */}
+                  <div style={{ marginTop:4 }}><InviteApplicationButton eligibility={inviteElig} level="UNIT" unitId={unit.id} /></div></div>
               </div>
               <span style={{ fontFamily:F.body,fontSize:10,fontWeight:700,background:scfg.bg,color:scfg.color,padding:'2px 7px',borderRadius:8,whiteSpace:'nowrap' }}>{unit.status?.replace(/_/g,' ')||'—'}</span>
             </div>
@@ -485,6 +489,7 @@ export default function PMPropertyDetailPage() {
   const [loading,setLoading]   = useState(true);
   const [error,setError]       = useState(null);
   const [units,setUnits]       = useState([]);
+  const inviteElig = useInviteEligibility(id);
 
   useEffect(()=>{
     setLoading(true);
@@ -536,7 +541,9 @@ export default function PMPropertyDetailPage() {
                   <h1 style={{ fontFamily:F.headline,fontSize:'clamp(22px,2.4vw,30px)',fontWeight:700,color:C.textPrimary,margin:0,lineHeight:1.2 }}>{prop.property_name}</h1>
                   {prop.status&&<StatusBadge status={prop.status} />}
                 </div>
-                <div style={{ display:'flex',gap:8,flexShrink:0,marginLeft:16 }}>
+                <div style={{ display:'flex',gap:8,flexShrink:0,marginLeft:16,alignItems:'center' }}>
+                  {/* Single-unit property: Invite Application at property level */}
+                  <InviteApplicationButton eligibility={inviteElig} level="PROPERTY" />
                   <button style={{ width:36,height:36,borderRadius:8,cursor:'pointer',background:'#FEF2F2',border:'1.5px solid #FECACA',display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-trash" style={{ fontSize:15,color:C.danger }} /></button>
                   <button onClick={()=>navigate(`/pm-portal/properties/${id}/edit`)} style={{ width:36,height:36,borderRadius:8,cursor:'pointer',background:C.textPrimary,border:`1.5px solid ${C.textPrimary}`,display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-pencil" style={{ fontSize:15,color:'#fff' }} /></button>
                 </div>
@@ -568,7 +575,7 @@ export default function PMPropertyDetailPage() {
             <div style={{ width:290,flexShrink:0,display:'flex',flexDirection:'column',gap:16 }}>
               {loading&&!prop?(<><Skel h={260} r={12} /><Skel h={380} r={12} /><Skel h={180} r={12} /></>):(
                 <>
-                  <UnitsSummaryCard propertyId={id} units={units} />
+                  <UnitsSummaryCard propertyId={id} units={units} inviteElig={inviteElig} />
                   <FinancialCard />
                   <BankAccountsCard accounts={prop?.bank_accounts} />
                   <PromotionsCard />

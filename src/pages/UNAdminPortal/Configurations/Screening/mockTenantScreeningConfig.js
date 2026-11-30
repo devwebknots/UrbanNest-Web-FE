@@ -89,14 +89,18 @@ export const POLICY_META_DEFAULTS = {
 // DEFAULT_OUTCOME_WEIGHTAGE below defaults it to Excluded (same treatment as
 // Pending/Unable to Verify/Failed, since it's also an "evaluation not yet
 // produced a scoreable result" state) — flagged there for confirmation.
+// Application Screening — labels for EVALUATION_OUTCOME_OPTIONS and the six
+// classification lists below now come from UN Reference (module
+// TENANT_SCREENING) via screeningReferences.js; these lists keep only the
+// codes (the grids' structure) and their pill colors (presentation).
 export const EVALUATION_OUTCOME_OPTIONS = [
-  { code: 'MEETS_CRITERIA', label: 'Meets Criteria', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'REQUIRES_REVIEW', label: 'Requires Review', pillBg: 'amberBg', pillColor: 'amberText' },
-  { code: 'DOES_NOT_MEET_CRITERIA', label: 'Does Not Meet Criteria', pillBg: 'dangerBg', pillColor: 'danger' },
-  { code: 'INFORMATION_REQUIRED', label: 'Information Required', pillBg: 'blueBg', pillColor: 'blue' },
-  { code: 'PENDING', label: 'Pending', pillBg: 'neutral', pillColor: 'textSecondary' },
-  { code: 'UNABLE_TO_VERIFY', label: 'Unable to Verify', pillBg: 'neutral', pillColor: 'textSecondary' },
-  { code: 'FAILED', label: 'Failed', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'MEETS_CRITERIA', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'REQUIRES_REVIEW', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'DOES_NOT_MEET_CRITERIA', pillBg: 'dangerBg', pillColor: 'danger' },
+  { code: 'INFORMATION_REQUIRED', pillBg: 'blueBg', pillColor: 'blue' },
+  { code: 'PENDING', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'UNABLE_TO_VERIFY', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'FAILED', pillBg: 'neutral', pillColor: 'textSecondary' },
 ];
 
 // Section 08 — "Evaluation Outcome & Weightage". One row per
@@ -131,36 +135,36 @@ export const DEFAULT_OUTCOME_WEIGHTAGE = [
 // scenarioOutcomes grid design as Credit Risk, Income & Financial, and
 // Rental History & Eviction, per explicit request.
 export const IDENTITY_CLASSIFICATION_OPTIONS = [
-  { code: 'VERIFIED', label: 'Verified', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'MISMATCH_INVALID', label: 'Mismatch / Invalid', pillBg: 'dangerBg', pillColor: 'danger' },
-  { code: 'NOT_AVAILABLE', label: 'Not Available', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'VERIFIED', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'MISMATCH_INVALID', pillBg: 'dangerBg', pillColor: 'danger' },
+  { code: 'NOT_AVAILABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
 ];
 export const CREDIT_CLASSIFICATION_OPTIONS = [
-  { code: 'GOOD_TIER_A', label: 'Good (Tier A)', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'MODERATE_TIER_B', label: 'Moderate (Tier B)', pillBg: 'amberBg', pillColor: 'amberText' },
-  { code: 'LOW_TIER_C', label: 'Low (Tier C)', pillBg: 'dangerBg', pillColor: 'danger' },
-  { code: 'NOT_AVAILABLE', label: 'Not Available', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'GOOD_TIER_A', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'MODERATE_TIER_B', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'LOW_TIER_C', pillBg: 'dangerBg', pillColor: 'danger' },
+  { code: 'NOT_AVAILABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
 ];
 export const INCOME_CLASSIFICATION_OPTIONS = [
-  { code: 'MEETS_INCOME_REQUIREMENT', label: 'Meets Income Requirement', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'BELOW_INCOME_REQUIREMENT', label: 'Below Income Requirement', pillBg: 'dangerBg', pillColor: 'danger' },
-  { code: 'NOT_AVAILABLE', label: 'Not Available', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'MEETS_INCOME_REQUIREMENT', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'BELOW_INCOME_REQUIREMENT', pillBg: 'dangerBg', pillColor: 'danger' },
+  { code: 'NOT_AVAILABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
 ];
 export const RENTAL_CLASSIFICATION_OPTIONS = [
-  { code: 'GOOD', label: 'Good', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'MODERATE', label: 'Moderate', pillBg: 'amberBg', pillColor: 'amberText' },
-  { code: 'POOR', label: 'Poor', pillBg: 'dangerBg', pillColor: 'danger' },
-  { code: 'NO_HISTORY', label: 'No History', pillBg: 'neutral', pillColor: 'textSecondary' },
-  { code: 'MIXED', label: 'Mixed', pillBg: 'amberBg', pillColor: 'amberText' },
-  { code: 'NOT_AVAILABLE', label: 'Not Available', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'GOOD', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'MODERATE', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'POOR', pillBg: 'dangerBg', pillColor: 'danger' },
+  { code: 'NO_HISTORY', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'MIXED', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'NOT_AVAILABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
 ];
 export const EMPLOYMENT_CLASSIFICATION_OPTIONS = [
-  { code: 'VERIFIED', label: 'Verified', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'REQUIRES_REVIEW', label: 'Requires Review', pillBg: 'amberBg', pillColor: 'amberText' },
-  { code: 'NOT_EMPLOYED', label: 'Not Employed', pillBg: 'neutral', pillColor: 'textSecondary' },
-  { code: 'NOT_APPLICABLE', label: 'Not Applicable', pillBg: 'neutral', pillColor: 'textSecondary' },
-  { code: 'NOT_AVAILABLE', label: 'Not Available', pillBg: 'neutral', pillColor: 'textSecondary' },
-  { code: 'MIXED', label: 'Mixed', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'VERIFIED', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'REQUIRES_REVIEW', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'NOT_EMPLOYED', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'NOT_APPLICABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'NOT_AVAILABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'MIXED', pillBg: 'amberBg', pillColor: 'amberText' },
 ];
 // 2026-11-18 — added for Criminal Background & Fair Housing Guidance
 // (section 07)'s own conversion to the scenarioOutcomes grid. RECORD_FOUND
@@ -172,10 +176,10 @@ export const EMPLOYMENT_CLASSIFICATION_OPTIONS = [
 // treatment (dangerBg/danger) — a data-integrity flag, not a policy
 // decision. NOT_AVAILABLE matches every other domain's own treatment.
 export const CRIMINAL_CLASSIFICATION_OPTIONS = [
-  { code: 'CLEAR', label: 'Clear', pillBg: 'greenBg', pillColor: 'green' },
-  { code: 'RECORD_FOUND', label: 'Record Found', pillBg: 'amberBg', pillColor: 'amberText' },
-  { code: 'NOT_VERIFIED', label: 'Not Verified', pillBg: 'dangerBg', pillColor: 'danger' },
-  { code: 'NOT_AVAILABLE', label: 'Not Available', pillBg: 'neutral', pillColor: 'textSecondary' },
+  { code: 'CLEAR', pillBg: 'greenBg', pillColor: 'green' },
+  { code: 'RECORD_FOUND', pillBg: 'amberBg', pillColor: 'amberText' },
+  { code: 'NOT_VERIFIED', pillBg: 'dangerBg', pillColor: 'danger' },
+  { code: 'NOT_AVAILABLE', pillBg: 'neutral', pillColor: 'textSecondary' },
 ];
 
 // Each category mirrors one of the Figma's 7 numbered sections — now 9: two
@@ -1145,6 +1149,12 @@ export const CRITERIA_WEIGHTAGE_DEFAULTS = {
   criminal_background: 0,
   identity_verification: 0,
 };
+
+// Application Screening — applicant contribution weights for criteria
+// evaluated per applicant (primary applicant vs the co-applicant group;
+// the group's share is split equally among screened co-applicants). Must
+// total 100%. Initial default: equal contribution.
+export const APPLICANT_CONTRIBUTION_DEFAULTS = { primary: 50, coApplicants: 50 };
 
 // Section 02 — Co-Applicant & Household Screening. Session 65 split this
 // into two separate sections per request (Co-Applicant / Household); see

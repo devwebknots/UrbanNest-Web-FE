@@ -11,6 +11,8 @@ import {
 import unitPlaceholder from '../../assets/landlord/unit-placeholder.jpg';
 import { C, F } from './landlordTokens';
 import { UNIT_DEMO, orDemo, isDemoId } from './propertyDemoData';
+// PM Direct Application Link — unit-level "Invite Application" (multi-unit properties only).
+import InviteApplicationButton, { useInviteEligibility } from '../ApplicationIntake/InviteApplication';
 
 // Session 57 fix — same colored icon-chip treatment as
 // LandlordPropertyDetailPage.jsx's amenityStyle() (itself ported from
@@ -1011,6 +1013,7 @@ export default function LandlordUnitDetailPage() {
   const pathParts = window.location.pathname.split('/');
   const propId = pathParts[pathParts.indexOf('property') + 1];
   const unitId = pathParts[pathParts.indexOf('unit') + 1];
+  const inviteElig = useInviteEligibility(isDemoId(propId) ? null : propId);
 
   // Session 56 — re-runnable so uploads can refresh gallery_images / floor plan fields.
   const fetchUnitDetail = React.useCallback(() => {
@@ -1703,9 +1706,12 @@ export default function LandlordUnitDetailPage() {
         <DetailHeader
           title={loading ? <span className="un2-skel" style={UI2.skeleton(SZ2.skeletonTitle, SZ2.control.lg)} /> : unitTitle}
           action={!loading && (
-            <span style={V.statusPill(occupied ? TONES2.primary : TONES2.success)}>
-              <i className={`ti ${occupied ? 'ti-user-check' : 'ti-home'}`} aria-hidden="true" />{occupied ? 'Occupied' : 'Vacant'}
-            </span>
+            <>
+              <span style={V.statusPill(occupied ? TONES2.primary : TONES2.success)}>
+                <i className={`ti ${occupied ? 'ti-user-check' : 'ti-home'}`} aria-hidden="true" />{occupied ? 'Occupied' : 'Vacant'}
+              </span>
+              <InviteApplicationButton eligibility={inviteElig} level="UNIT" unitId={unitId} />
+            </>
           )}
           meta={loading ? null : (headerMeta || null)}
           metaIcon="ti-map-pin"

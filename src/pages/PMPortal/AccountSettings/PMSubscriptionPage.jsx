@@ -120,6 +120,8 @@
 
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import OrgPMSubscriptionView from './OrgPMSubscriptionView';
+import { useOrgPM } from './orgAccountSettings';
 import { usePaymentCart } from '../../Payment/PaymentCartContext';
 import PaymentCartModal from '../../Payment/PaymentCartModal';
 // Subscription & Billing tab = Design System v2 (image 181): v2 frame + PMSubscriptionBilling body.
@@ -333,7 +335,19 @@ function PromotionCatalogModal({ plans, loading, error, purchasingId, onClose, o
   );
 }
 
+// ─── Route component (Phase 3 Stage 3.5 addition, Joe 2026-11-28) ───────────
+// Organizational PM → OrgPMSubscriptionView (Stage 3.5 account billing
+// endpoints); everyone else → the unchanged Independent PM page below.
 export default function PMSubscriptionPage() {
+  const { ready, isOrg, identity } = useOrgPM();
+  if (!ready) return null;
+  return isOrg ? <OrgPMSubscriptionView identity={identity} /> : <IndependentPMSubscriptionPage />;
+}
+
+// Shared look for OrgPMSubscriptionView (read at render time only).
+export { S as subscriptionStyles, C as subscriptionColors, F as subscriptionFonts, INCLUDED_VISUALS, ADDON_VISUALS, visualFor };
+
+function IndependentPMSubscriptionPage() {
   const { options: billingOptions } = useBillingOptions();
   const location = useLocation();
   const activeTab = location.pathname.endsWith('/services') ? 'services' : 'subscription';

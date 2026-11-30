@@ -34,14 +34,14 @@ import Stage2_RentalFinancial from './Stage2_RentalFinancial';
 import Stage3_PropertyDocuments from './Stage3_PropertyDocuments';
 import Stage4_ReviewConsentSubmit from './Stage4_ReviewConsentSubmit';
 
-const pageStyle = { minHeight: '100vh', background: C.pageBg, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: F.body };
-const cardStyle = { background: C.cardBg, border: `1px solid ${C.cardBorder}`, borderRadius: RADIUS.lg, boxShadow: SHADOW.raised, padding: 28, maxWidth: 460, width: '100%' };
-const titleStyle = { fontFamily: F.serif, fontSize: 20, fontWeight: 700, color: C.textPrimary, marginBottom: 10 };
-const bodyStyle = { fontFamily: F.body, fontSize: 13, color: C.textSecondary, lineHeight: 1.6 };
-const primaryBtn = { marginTop: 20, width: '100%', padding: '12px 0', borderRadius: 8, border: 'none', background: C.navy, color: C.white, fontFamily: F.body, fontSize: 13.5, fontWeight: 700, cursor: 'pointer' };
-const secondaryBtn = { marginTop: 10, width: '100%', padding: '11px 0', borderRadius: 8, border: `1px solid ${C.cardBorder}`, background: 'none', color: C.navy, fontFamily: F.body, fontSize: 13, fontWeight: 700, cursor: 'pointer' };
+export const pageStyle = { minHeight: '100vh', background: C.pageBg, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: F.body };
+export const cardStyle = { background: C.cardBg, border: `1px solid ${C.cardBorder}`, borderRadius: RADIUS.lg, boxShadow: SHADOW.raised, padding: 28, maxWidth: 460, width: '100%' };
+export const titleStyle = { fontFamily: F.serif, fontSize: 20, fontWeight: 700, color: C.textPrimary, marginBottom: 10 };
+export const bodyStyle = { fontFamily: F.body, fontSize: 13, color: C.textSecondary, lineHeight: 1.6 };
+export const primaryBtn = { marginTop: 20, width: '100%', padding: '12px 0', borderRadius: 8, border: 'none', background: C.navy, color: C.white, fontFamily: F.body, fontSize: 13.5, fontWeight: 700, cursor: 'pointer' };
+export const secondaryBtn = { marginTop: 10, width: '100%', padding: '11px 0', borderRadius: 8, border: `1px solid ${C.cardBorder}`, background: 'none', color: C.navy, fontFamily: F.body, fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 
-function Centered({ children }) {
+export function Centered({ children }) {
   return <div style={pageStyle}><div style={cardStyle}>{children}</div></div>;
 }
 
@@ -65,12 +65,13 @@ function InvitationSummary({ preview }) {
 }
 
 // Inside the provider: hold the stages until the server has accepted the
-// invitation; show the reason (and a way forward) if it didn't.
-function InviteFlowGate({ token, invitedEmail, children }) {
+// invitation; show the reason (and a way forward) if it didn't. Also used by
+// PMInvitePage (PM Direct Application Link), which passes its own invitePath.
+export function InviteFlowGate({ token, invitedEmail, invitePath: invitePathProp, children }) {
   const { loading, fatalError, retryJoin } = useApplicationIntake();
   const { user, clearAuth } = useAuth();
   const navigate = useNavigate();
-  const invitePath = `/marketplace/application/invite/${token}`;
+  const invitePath = invitePathProp || `/marketplace/application/invite/${token}`;
 
   if (loading && !fatalError) {
     return <Centered><div style={bodyStyle}>Joining the application…</div></Centered>;

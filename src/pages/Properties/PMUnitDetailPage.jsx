@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+// PM Direct Application Link — unit-level "Invite Application" (multi-unit properties only).
+import InviteApplicationButton, { useInviteEligibility } from '../ApplicationIntake/InviteApplication';
 import NavB from '../../components/layout/NavB';
 
 const API = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
@@ -556,6 +558,7 @@ function PromotionsCard() {
 
 export default function PMUnitDetailPage() {
   const { id, unitId } = useParams();
+  const inviteElig = useInviteEligibility(id);
   const navigate       = useNavigate();
   useShimmer();
 
@@ -612,7 +615,8 @@ export default function PMUnitDetailPage() {
                   <h1 style={{ fontFamily:F.headline,fontSize:'clamp(22px,2.4vw,30px)',fontWeight:700,color:C.textPrimary,margin:0,lineHeight:1.2 }}>{prop.property?.name||'—'}&nbsp;<span style={{ color:C.textSec,fontWeight:400 }}>›</span>&nbsp;Unit {prop.unit_number}</h1>
                   {prop.status&&<StatusBadge status={prop.status} />}
                 </div>
-                <div style={{ display:'flex',gap:8,flexShrink:0,marginLeft:16 }}>
+                <div style={{ display:'flex',gap:8,flexShrink:0,marginLeft:16,alignItems:'center' }}>
+                  <InviteApplicationButton eligibility={inviteElig} level="UNIT" unitId={unitId} style={{ minHeight:36 }} />
                   {/* Session 47 — Independent PM / Org PM Listing capability,
                       first build slice. Entry point into PMListingStep1_Property.jsx
                       (Individual Unit Listing wizard, PM Portal shell).

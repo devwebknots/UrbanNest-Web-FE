@@ -10,6 +10,8 @@ import { C, F } from './landlordTokens';
 import LandlordUnitSelection from './Listing/LandlordUnitSelection';
 import propertyPlaceholder from '../../assets/landlord/property-placeholder.jpg';
 import { PROPERTY_DEMO, withDemo, orDemo, isDemoId } from './propertyDemoData';
+// PM Direct Application Link — "Invite Application" (placement decided by the backend).
+import InviteApplicationButton, { useInviteEligibility } from '../ApplicationIntake/InviteApplication';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -939,6 +941,7 @@ export default function LandlordPropertyDetailPage() {
 
   const pathParts = window.location.pathname.split('/');
   const propId    = pathParts[pathParts.indexOf('property') + 1];
+  const inviteElig = useInviteEligibility(isDemoId(propId) ? null : propId);
 
   React.useEffect(() => {
     const token = localStorage.getItem('access_token');
@@ -1301,6 +1304,8 @@ export default function LandlordPropertyDetailPage() {
                 <span className="un2-label-full">View Unit</span><span className="un2-label-short">View</span>
               </button>
               <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={openMessenger}>Message</button>
+              {/* Multi-unit property: Invite Application per eligible unit */}
+              <InviteApplicationButton eligibility={inviteElig} level="UNIT" unitId={u.id} />
             </>}
           />
         );
@@ -1578,9 +1583,13 @@ export default function LandlordPropertyDetailPage() {
           title={loading ? <span className="un2-skel" style={UI2.skeleton(SZ2.skeletonTitle, SZ2.control.lg)} /> : prop.name}
           badge={prop.property_type ? (PROP_TYPE_LABEL[prop.property_type] || prop.property_type) : null}
           action={!loading && prop.id && (
-            <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={() => setShowEditProperty(true)}>
-              <i className="ti ti-pencil" style={UI2.btnIcon} aria-hidden="true" /> Edit
-            </button>
+            <>
+              <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={() => setShowEditProperty(true)}>
+                <i className="ti ti-pencil" style={UI2.btnIcon} aria-hidden="true" /> Edit
+              </button>
+              {/* Single-unit property: Invite Application at property level */}
+              <InviteApplicationButton eligibility={inviteElig} level="PROPERTY" />
+            </>
           )}
           meta={loading ? null : (prop.address || [prop.city, prop.country].filter(Boolean).join(', ') || null)}
           aside={
