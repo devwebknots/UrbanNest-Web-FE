@@ -2,12 +2,12 @@
 // Route: /pm-portal/account/transactions · Layout: Downloads/image 186.png
 //
 // Same page rhythm as PM Approvals (the reference):
-//   header block (UI2.pageHead) — title · subtitle → AccountSettingsTabs → intro │ Scope → HeroStats
+//   header block (UI2.pageHead) — title · subtitle → AccountSettingsTabs → intro │ Scope → StatsCard
 //   page section (UI2.pageSection) — "Billing Activity" heading → toolbar row, left-aligned (search · service · date range · Export CSV)
 //     <Grid mainSide>  table panel (DataTable · pager)  │  selected charge card (details · line items · total · actions)
 //   PageFooter
 //
-// Every look comes from v2 tokens / components (HeroStats · FilterMenu + filterTrigger · DataTable · UI2.pager ·
+// Every look comes from v2 tokens / components (StatsCard · FilterMenu + filterTrigger · DataTable · UI2.pager ·
 // icon · caps label · value detail rows / UI2.subhead / cardFoot) — only page layout lives here.
 //
 // Data: no payment-ledger model or PM-facing invoice endpoint exists yet (UNInvoice in core/models.py has no
@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PMPageShell, Breadcrumb, PageFooter, ImageBackdrop, Grid } from '../../../components/layout';
-import { HeroStats, DataTable, EmptyState, FilterMenu, filterTrigger, ActionTray, TextLink } from '../../../components/ui';
+import { StatsCard, DataTable, EmptyState, FilterMenu, filterTrigger, ActionTray, TextLink } from '../../../components/ui';
 import { TONES2, ACCENT2, accentTone, FS2, SP2, SZ2, T2, UI2, pad } from '../../../constants';
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
@@ -68,8 +68,8 @@ const S = {
   sub2:      { ...T2.lead, margin: `${SP2.xxs}px 0 0` },   // second description line — same style as the subtitle, one block
   stats:     UI2.pageHead.stats,   // stats row, SP2.xxl under the row above (= Approvals)
   // table section — heading │ toolbar, then the panels (= Approvals "All Pending Approvals")
-  // section rhythm = PM Services (user 2026-11-27): shell gap 16 + 24 above = 40 between sections · heading → content 20
-  section:   { ...UI2.pageSection, paddingTop: SP2.xxl, gap: SP2.xl },
+  // first section under the header stats = PM Services "Included with Your Plan" (S.overview): header block 8 + shell gap 16 = 24 · heading → content 20 (user 2026-11-30)
+  section:   { ...UI2.pageSection, paddingTop: 0, gap: SP2.xl },
   secTitle:  { ...T2.sectionTitle, fontSize: FS2.xl, margin: 0 },
   secSub:    { ...T2.label, margin: `${SP2.xs}px 0 0` },
   tools:     { ...UI2.toolbar.tools, marginLeft: 0, justifyContent: 'flex-start' },   // own row under the heading, left-aligned (design)
@@ -185,13 +185,17 @@ export default function PMTransactionsTab() {
         </div>
         {/* Account Settings tab strip commented out for now (user 2026-11-27) — the sidebar already lists every Account Settings page; uncomment to restore
         <div style={S.tabs}><AccountSettingsTabs active="transactions" /></div> */}
-        {/* natural widths (standard HeroStats row) — only 3 stats, the equal-width fill left wide gaps (user 2026-11-27) */}
-        <HeroStats style={S.stats} stats={[
-          { icon: 'ti-coins',              tone: TONES2.primary,             label: 'Total Paid This Month',     value: '$352.00', note: 'Includes PMS, screenings & promotions' },
-          { icon: 'ti-rosette-discount-check', tone: TONES2.success,         label: 'Last Payment',              value: '$302.00', note: 'Oct 04, 2026 · Processed automatically' },
-          { icon: 'ti-credit-card',        tone: accentTone(ACCENT2.blue),   label: 'Active Auto-Debit Account', value: <span style={{ fontSize: FS2.lg }}>Visa •••• 7731</span>,   /* this value only: 16px (FS2.lg) instead of the 20px stat figure */
-            note: <span style={UI2.row(SP2.md)}>Expires 11/28 <TextLink onClick={() => navigate('/pm-portal/account/subscription')}>Manage</TextLink></span> },
-        ]} />
+        {/* stats in one white card = the PM Services header stats (shared ui/StatsCard); 3 stats → `fit` (not full width). Grey sub lines
+            commented out (user 2026-11-30) — to restore, add back per stat:
+              note: 'Includes PMS, screenings & promotions'  ·  note: 'Oct 04, 2026 · Processed automatically'  ·  note: 'Expires 11/28' */}
+        <div style={S.stats}>
+          <StatsCard fit ariaLabel="Billing summary" stats={[
+            { icon: 'ti-coins',                  tone: TONES2.primary,           label: 'Total Paid This Month',     value: '$352.00' },
+            { icon: 'ti-rosette-discount-check', tone: TONES2.success,           label: 'Last Payment',              value: '$302.00' },
+            { icon: 'ti-credit-card',            tone: accentTone(ACCENT2.blue), label: 'Active Auto-Debit Account', value: 'Visa •••• 7731',
+              action: <TextLink onClick={() => navigate('/pm-portal/account/subscription')}>Manage</TextLink> },
+          ]} />
+        </div>
       </section>
 
       {/* ── Billing Activity: heading → toolbar (left) → table panel │ selected charge ── */}

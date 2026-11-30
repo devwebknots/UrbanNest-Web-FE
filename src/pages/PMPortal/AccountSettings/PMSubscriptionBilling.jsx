@@ -44,7 +44,7 @@ const planPhotoFor = (plan, custom) => {
 };
 const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 // "ACTIVE" → "Active" (status word reads like the other status words, not shouted)
-// const titleCase = w => String(w).charAt(0).toUpperCase() + String(w).slice(1).toLowerCase();
+const titleCase = w => String(w).charAt(0).toUpperCase() + String(w).slice(1).toLowerCase();
 // "26th" — billing day label (v1: "Monthly (billed on the 26th)")
 const ordinalDay = n => { const v = n % 100; return n + (['th', 'st', 'nd', 'rd'][(v - 20) % 10] || ['th', 'st', 'nd', 'rd'][v] || 'th'); };
 
@@ -98,7 +98,7 @@ const S = {
   // quiet grey text action (= v1) — red drew the eye away from Upgrade / Change Plan (user 2026-11-27); not wired: cursor + tooltip
   planCancel: { ...UI2.btn.link, marginLeft: 'auto', fontSize: FS2.xs, color: C2.textSecondary, fontWeight: FW2.regular, cursor: 'not-allowed' },   // same 11px as the btnXs labels
   // ── Available Plans — vertical photo cards (ui/PhotoCard = the Services Add-On card) in the
-  //    standard Carousel, three per view, scrolls sideways (user 2026-11-27 — replaced the tall navy-header cards)
+  //    standard Carousel, compact cards (PhotoCard.width), scrolls sideways (user 2026-11-27 — replaced the tall navy-header cards)
   // footer (= Services add-on price footer): "$199 / mo" on one line · units + yearly price as the caption line
   // footer = the More From UrbanNest footer (PhotoCard footAlign="center"): round icon + text on the left (takes the
   // free space, truncates with …) │ button right — one line, centred, never wraps or clips (user 2026-11-27)
@@ -107,6 +107,10 @@ const S = {
   planText:   { ...UI2.stack(SP2.xxs), minWidth: 0 },
   planCap:    { ...UI2.context, display: 'block', minWidth: 0, ...UI2.truncate },   // block so the … ellipsis works
   planPrice:  { ...UI2.row(SP2.xs), alignItems: 'baseline', whiteSpace: 'nowrap' },
+  // CURRENT plan card (user 2026-11-30: looked the same as the others): plain white card like the others (no tint / gradient) · solid green "Current Plan" tag ·
+  // ● Active beside the name (no ring / border — flat containers)
+  planCurTag: { ...UI2.photoTagGlass, gap: SP2.xs, background: G2.successButton, border: 'none', fontWeight: FW2.semibold },
+  planCurName:{ ...UI2.rowBetween(SP2.sm), minWidth: 0 },
   planOff:    { cursor: 'not-allowed' },   // current plan / contact sales: full look, cursor + tooltip (no fade)
   // ── row 1: action cards ──
   actions:    UI2.stack(SP2.md),
@@ -298,7 +302,7 @@ export default function PMSubscriptionBilling({
               <span style={UI2.photoShade.layer} aria-hidden="true" />
               <div style={S.planTags}>
                 <span style={UI2.photoTagGlass}>Active Tier</span>
-                {/* Status tag commented out (user 2026-11-30) — uncomment to restore (and titleCase above):
+                {/* Status tag commented out (user 2026-11-30) — uncomment to restore:
                 <span style={UI2.photoTagGlass}>{titleCase(sub.status || 'Active')}</span> */}
                 <span style={{ ...UI2.photoTagGlass, marginLeft: 'auto' }}>Independent PM</span>
               </div>
@@ -511,9 +515,9 @@ export default function PMSubscriptionBilling({
           </div>
           <span style={T2.label}>{plans.length} plan(s) available for Independent PM</span>
         </div>
-        {/* min width = the Services carousels' — 3 always fit the view (a 1.5× minimum clipped the 3rd card).
+        {/* compact card width = the Services carousels' (PhotoCard.width, user 2026-11-30).
             Keep comments OUTSIDE <Carousel>: anything inside becomes a child slot (an empty first card). */}
-        <Carousel label="plans" itemWidth={Carousel.cols(3)} minItemWidth={SZ2.thumbFeature.w}>
+        <Carousel label="plans" itemWidth={PhotoCard.width} minItemWidth={PhotoCard.width}>
             {plans.map((p, idx) => {
               const isCurrent = sub && sub.plan === p.id;
               const inCart = cartItems.some(i => i.id === `plan-${p.id}`);
@@ -527,16 +531,21 @@ export default function PMSubscriptionBilling({
                   key={p.id}
                   image={p.image_url || photo.src}
                   imageStyle={p.image_url ? undefined : { objectPosition: photo.pos }}
-                  tags={custom
+                  tags={custom && !isCurrent
                     ? <span style={UI2.photoTagGlass}><i className="ti ti-crown" aria-hidden="true" />&nbsp;Custom</span>
-                    : <span style={UI2.photoTagGlass}>{isCurrent ? '✓ Current' : 'Active'}</span>}
-                  title={p.name}
+                    : isCurrent
+                      ? <span style={S.planCurTag}><i className="ti ti-circle-check-filled" aria-hidden="true" />Current Plan</span>
+                      : <span style={UI2.photoTagGlass}>Available</span>}
+                  title={isCurrent
+                    ? <span style={S.planCurName}><span style={UI2.truncate}>{p.name}</span><span style={UI2.statusPill(TONES2.success)}><span style={UI2.statusDot(TONES2.success)} />{titleCase(sub.status || 'Active')}</span></span>
+                    : p.name}
                   description={p.short_description}
                   descLines={2}
                   footAlign="center"
                   foot={(
                     <div style={S.planInfo}>
-                      <span style={S.planIcon} aria-hidden="true"><i className="ti ti-building" /></span>
+                      {/* icon commented out on the compact card so price + units fit (user 2026-11-30: shrink) — uncomment to restore
+                      <span style={S.planIcon} aria-hidden="true"><i className="ti ti-building" /></span> */}
                       <div style={S.planText}>
                         {custom ? (
                           <span style={T2.cardFigure}>Custom Pricing</span>
@@ -557,7 +566,7 @@ export default function PMSubscriptionBilling({
                       Contact Sales
                     </button>
                   ) : (
-                    <button type="button" className="un2-btn" style={{ ...(inCart ? UI2.btn.brand : UI2.btn.soft), ...UI2.btnXs, flexShrink: 0, ...(isCurrent ? S.planOff : {}) }}
+                    <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...UI2.btnXs, flexShrink: 0, ...(isCurrent ? S.planOff : {}) }}
                       disabled={isCurrent} onClick={() => onSubscribe(p)}
                       title={isCurrent ? 'This is your current plan' : inCart ? 'In your cart — open the cart to review and confirm' : undefined}>
                       {isCurrent ? 'Current Plan' : inCart ? '✓ In Cart — Review' : 'Subscribe'}

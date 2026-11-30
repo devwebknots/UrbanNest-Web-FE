@@ -7,6 +7,9 @@ import { C2, R2, SP2, SZ2, UI2, pad } from '../../constants';
 // bottom so footers line up across a row. Single source for: PM Services (Add-Ons, More From UrbanNest) and
 // PM Subscription (Available Plans).
 //
+// COMPACT size (user 2026-11-30): photo 100 high, 12 padding; in a carousel the card is SZ2.photoCard.w (264) wide —
+//   <Carousel itemWidth={PhotoCard.width} minItemWidth={PhotoCard.width}>
+//
 //   <PhotoCard
 //     image={src}
 //     tags={<span style={UI2.photoTagGlass}>Instant Decision</span>}
@@ -23,17 +26,20 @@ import { C2, R2, SP2, SZ2, UI2, pad } from '../../constants';
 const hairline = `${SZ2.hairline}px solid ${C2.border}`;
 const S = {
   card:  { ...UI2.card, padding: SP2.xs, width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' },
-  photo: { ...UI2.photoTile, height: SZ2.propertyCardPhoto, boxShadow: 'none', borderRadius: pad(R2.lg, R2.lg, 0, 0) },
+  photo: { ...UI2.photoTile, height: SZ2.photoCard.photo, boxShadow: 'none', borderRadius: pad(R2.lg, R2.lg, 0, 0) },
   tags:  { position: 'absolute', top: SP2.sm, left: SP2.sm, right: SP2.sm, display: 'flex', flexWrap: 'wrap', gap: SP2.xs },
-  body:  { ...UI2.stack(SP2.lg), flex: 1, padding: pad(SP2.md, SP2.lg, SP2.lg) },
+  body:  { ...UI2.stack(SP2.md), flex: 1, padding: pad(SP2.sm, SP2.md, SP2.md) },
   head:  UI2.stack(SP2.xs),
   title: { ...UI2.text.rowTitle, margin: 0, ...UI2.truncate },
   desc:  (lines) => ({ ...UI2.text.meta, margin: 0, ...UI2.clamp(lines) }),
   foot:  {
-    end:    { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', rowGap: SP2.sm, alignItems: 'flex-end', marginTop: 'auto', paddingTop: SP2.lg, borderTop: hairline },
-    center: { ...UI2.rowBetween(SP2.md), marginTop: 'auto', paddingTop: SP2.lg, borderTop: hairline },
+    end:    { ...UI2.rowBetween(SP2.sm), flexWrap: 'wrap', rowGap: SP2.sm, alignItems: 'flex-end', marginTop: 'auto', paddingTop: SP2.md, borderTop: hairline },
+    center: { ...UI2.rowBetween(SP2.sm), marginTop: 'auto', paddingTop: SP2.md, borderTop: hairline },
   },
 };
+
+// carousel item width (never wider than the row on a small screen)
+PhotoCard.width = `min(${SZ2.photoCard.w}px, 100%)`;
 
 export default function PhotoCard({ image, imageStyle, tags, title, description, descLines = 3, foot, action, footAlign = 'end', as: Tag = 'article', style }) {
   return (

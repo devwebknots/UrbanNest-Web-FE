@@ -35,6 +35,9 @@
 .un2-row-divided + .un2-row-divided::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--un2-divider); pointer-events: none; }
 
 /* Inputs (wrapper with focus-within) */
+/* keyboard focus on a soft list item: light blue ring instead of the browser's black outline (StepList picker) */
+.un2-focus-soft:focus { outline: none; }
+.un2-focus-soft:focus-visible { box-shadow: var(--un2-shadow-focus); }
 .un2-focus-ring { transition: border-color var(--un2-motion-fast), box-shadow var(--un2-motion-fast); }
 .un2-focus-ring:focus-within { border-color: var(--un2-primary) !important; box-shadow: var(--un2-shadow-focus); }
 

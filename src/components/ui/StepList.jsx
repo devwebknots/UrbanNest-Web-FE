@@ -15,6 +15,8 @@ import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, SP2, SZ2, T2, UI2, pad } from '../.
 //
 //   <StepList current={1} steps={[{ n: 1, label: 'Professional Profile', sub: '…' }, …]} onSelect={n => …} />
 // Props: steps [{ n, label, sub? }] · current · onSelect (optional → steps become buttons)
+//        picker (opt-in, default false) — a SELECTION list instead of a progress list: no step is ever "done", only the
+//        selected one is current (PM Services → Included with Your Plan) · label (screen-reader name, default "Progress")
 // Place it in <Grid layout="steps"> (fixed step column on the left, form on the right).
 
 const DOT = SZ2.icon.sm;   // 28
@@ -41,11 +43,11 @@ const S = {
   sub:   { ...T2.label, marginTop: SP2.xs },
 };
 
-export default function StepList({ steps = [], current = 1, onSelect }) {
+export default function StepList({ steps = [], current = 1, onSelect, picker = false, label = 'Progress' }) {
   return (
-    <ol aria-label="Progress" style={S.list}>
+    <ol aria-label={label} style={S.list}>
       {steps.map((st, i) => {
-        const state = st.n < current ? 'done' : st.n === current ? 'current' : 'todo';
+        const state = !picker && st.n < current ? 'done' : st.n === current ? 'current' : 'todo';
         const last = i === steps.length - 1;
         const text = (
           <>
@@ -54,15 +56,15 @@ export default function StepList({ steps = [], current = 1, onSelect }) {
           </>
         );
         return (
-          <li key={st.n} style={S.item} aria-current={state === 'current' ? 'step' : undefined}>
+          <li key={st.n} style={S.item} aria-current={state === 'current' ? (picker ? 'true' : 'step') : undefined}>
             <div style={S.rail}>
-              <span style={S.dot(state)} aria-hidden="true">
+              <span style={picker && onSelect ? { ...S.dot(state), cursor: 'pointer' } : S.dot(state)} aria-hidden="true" onClick={picker && onSelect ? () => onSelect(st.n) : undefined}>
                 {state === 'done' ? <i className="ti ti-check" /> : st.n}
               </span>
               {!last && <span style={S.line(state === 'done')} aria-hidden="true" />}
             </div>
             {onSelect
-              ? <button type="button" style={{ ...S.btn, ...S.body(last, state === 'current') }} onClick={() => onSelect(st.n)}>{text}</button>
+              ? <button type="button" className={picker ? 'un2-focus-soft' : undefined} style={{ ...S.btn, ...S.body(last, state === 'current') }} onClick={() => onSelect(st.n)}>{text}</button>
               : <div style={S.body(last, state === 'current')}>{text}</div>}
           </li>
         );

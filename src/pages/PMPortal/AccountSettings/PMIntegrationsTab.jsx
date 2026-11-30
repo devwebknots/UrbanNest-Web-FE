@@ -2,7 +2,7 @@
 // Route: /pm-portal/account/integrations · Layout: Downloads/image 187.png
 //
 // Same page rhythm as PM Transactions / Approvals:
-//   header block (UI2.pageHead) — title · subtitle → AccountSettingsTabs → 2 compact stats at the left end (icon · caps label · value)
+//   header block (UI2.pageHead) — title · subtitle → AccountSettingsTabs → StatsCard at the left end
 //   page section — integration rows (un2-row-divided, one column grid shared by every row so the columns line up):
 //     icon tile │ caps eyebrow · title · description │ detail rows (UI2.kvRow) │ status pill │ actions │ ⋯ menu
 //   page section — Developer banner, commented out for now (navy UI2.darkCard + NavyGlow, same recipe as the Services promotion banner)
@@ -16,7 +16,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PMPageShell, Breadcrumb, PageFooter, ImageBackdrop } from '../../../components/layout';
-import { OptionsMenu } from '../../../components/ui';   // + NavyGlow when the developer banner is restored
+import { OptionsMenu, StatsCard } from '../../../components/ui';   // + NavyGlow when the developer banner is restored
 import { C2, TONES2, ACCENT2, accentTone, FS2, SP2, SZ2, T2, UI2, pad } from '../../../constants';
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
@@ -94,8 +94,6 @@ const S = {
   tabs:      UI2.pageHead.next,
   intro:     { ...UI2.pageHead.stats, ...UI2.rowBetween(SP2.md), flexWrap: 'wrap' },   // stats only for now → left end, standard title → stats gap (UI2.pageHead.stats, 24)
   introText: { ...T2.body, color: C2.textSecondary, margin: 0 },
-  introStats:UI2.row(SP2.xl),
-  introStat: (first) => ({ ...UI2.row(SP2.md), ...(first ? {} : { paddingLeft: SP2.xl, borderLeft: `${SZ2.hairline}px solid ${C2.border}` }) }),   // hairline split (= row divider)
   section:   UI2.pageSection,
   // integration rows — ONE grid for the list, every row a subgrid of it (columns line up across rows, = DataTable)
   list:      { display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1.3fr) minmax(0, 1fr) max-content max-content max-content', columnGap: SP2.xl },
@@ -114,8 +112,6 @@ const S = {
   acctLine:  { gridColumn: '3 / -1', height: SZ2.hairline, background: C2.divider, margin: pad(SP2.sm, 0, SP2.sm, SP2.xl) },   // 8 + 8 row gap = 16 above / below
   info:      { ...UI2.row(SP2.md), minWidth: 0 },
   infoIcon:  UI2.iconBox(SZ2.icon.md, TONES2.primary, { round: true }),
-  infoBody:  { ...UI2.stack(SP2.xs), flex: 1, minWidth: 0 },
-  infoCaps:  { ...UI2.capsLabel, ...UI2.truncate },
   infoValue: { ...UI2.text.rowTitleLg, ...UI2.truncate },           // = Subscription & Billing detail value (14 · 400)
   rowBody:   { ...UI2.stack(SP2.xs), flex: 1, minWidth: 0 },
   rowCaps:   { ...UI2.capsLabel, ...UI2.truncate, lineHeight: `${LINE}px` },   // same line box as the title → same line
@@ -182,21 +178,11 @@ export default function PMIntegrationsTab() {
         <div style={S.intro}>
           {/* Preview sentence commented out (user 2026-11-30) — uncomment to restore (the stats then go back to the right end)
           <p style={S.introText}>Preview — these connections are illustrative; nothing below is wired to a real provider yet.</p> */}
-          {/* compact stats — the same icon · caps label · value block as the row details (not the big HeroStats figures) */}
-          <div style={S.introStats}>
-            {[
-              ['ti-square-check', TONES2.success, 'Live Pipelines', `${LIVE} of ${INTEGRATIONS.length}`],
-              ['ti-shield-check', TONES2.primary, 'Relay Health', '99.9%'],
-            ].map(([icon, tone, label, value], i) => (
-              <div key={label} style={S.introStat(i === 0)}>
-                <span style={UI2.iconBox(SZ2.icon.md, tone, { round: true })} aria-hidden="true"><i className={`ti ${icon}`} /></span>
-                <div style={S.infoBody}>
-                  <span style={S.infoCaps}>{label}</span>
-                  <span style={S.infoValue}>{value}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+          {/* stats in the shared white card (ui/StatsCard, = Services / Transactions); 2 stats → `fit` (user 2026-11-30) */}
+          <StatsCard fit ariaLabel="Integrations summary" stats={[
+            { icon: 'ti-square-check', tone: TONES2.success, label: 'Live Pipelines', value: `${LIVE} of ${INTEGRATIONS.length}` },
+            { icon: 'ti-shield-check', tone: TONES2.primary, label: 'Relay Health',   value: '99.9%' },
+          ]} />
         </div>
       </section>
 

@@ -54,6 +54,8 @@ export const SZ2 = {
   thumbXl: { w: 144, h: 104 },                  // photo tiles (MediaListItem)
   thumbFeature: { w: 216, h: 120 },             // featured photo tile (MediaListItem size="lg", unit carousel)
   planPhoto: 146,                               // photo across the top of the current-plan card (PM Subscription) — + 16 under it = the old plain head, so the card never grows
+  incPhoto: 200,                                // selected service's photo card (PM Services → Included with Your Plan)
+  photoCard: { w: 264, photo: 100 },            // PhotoCard (PM Services · PM Subscription carousels): card width · photo height
   propertyCardPhoto: 132,                       // PropertyCard photo height (portfolio property grid)
   searchSm: 240,                                // compact search field in a section header (filters row)
   unitCard: 248,                                // unit card width in the Overview's sideways-scrolling unit row (stacked MediaListItem)
