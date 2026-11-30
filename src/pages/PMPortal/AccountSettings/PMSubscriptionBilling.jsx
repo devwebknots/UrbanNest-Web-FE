@@ -151,9 +151,9 @@ const S = {
   // Commercial Entity Info / Linked Bank Accounts = boxless details list (user 2026-11-27: grey boxes looked heavy):
   // round icon · caps label · value (14 · 400) · optional grey sub line, thin line BETWEEN rows (un2-row-divided)
   detList:    UI2.stack(0),
-  detRow:     (first) => ({ ...UI2.row(SP2.md), alignItems: 'flex-start', padding: pad(first ? 0 : SP2.md, 0, SP2.md) }),   /* 12 above / below each divider (16 felt loose — user 2026-11-27) */   // first row: no space above (lines up with the payment card)
-  detBody:    { ...UI2.stack(SP2.xs), minWidth: 0, flex: 1 },   // caps → value 4 (2 looked tight — user 2026-11-27)
-  detValue:   { ...UI2.text.rowTitleLg, ...UI2.truncate },
+  detRow:     UI2.detail.row,     // shared details list (UI2.detail): 12 above / below each divider (16 felt loose — user 2026-11-27), first row flush (lines up with the payment card)
+  detBody:    UI2.detail.body,    // caps → value 4 (2 looked tight — user 2026-11-27)
+  detValue:   UI2.detail.value,
   detSub:     { ...T2.label, lineHeight: LH2.body, marginTop: SP2.xs },   // + 4 → 8 above the grey sub lines
   editOff:    { ...UI2.btn.link, cursor: 'not-allowed' },   // not wired: full look (no fade) + cursor + tooltip
   infoIcon:   UI2.iconBox(SZ2.icon.md, TONES2.primary, { round: true }),

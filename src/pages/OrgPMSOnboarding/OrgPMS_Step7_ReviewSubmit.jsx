@@ -16,10 +16,7 @@ const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/a
 // ── Page-specific layout only (every look comes from v2 tokens / components) ──
 const S = {
   sections: { minWidth: 0 },
-  // rows split by the standard hairline (un2-row-divided): caps label over value │ Edit link
-  row:      { ...UI2.rowBetween(SP2.md), alignItems: 'flex-start', padding: pad(LAYOUT2.rowY, 0) },
-  rowBody:  { ...UI2.stack(SP2.xs), flex: 1, minWidth: 0 },
-  value:    UI2.text.rowTitleLg,                       // 14 · 400 (= Subscription & Billing detail value)
+  // label-over-value rows = UI2.detail (shared with Subscription & Billing): caps label over value │ Edit link
   check:    { ...UI2.rowBetween(SP2.md), padding: pad(LAYOUT2.rowY, 0) },
   checkKey: { ...UI2.row(SP2.sm), minWidth: 0 },
   checkIcon:(tone) => ({ fontSize: FS2.lg, color: tone.strong, flexShrink: 0 }),
@@ -28,7 +25,8 @@ const S = {
   addonHead:{ ...UI2.capsLabel, display: 'block', marginBottom: SP2.xs },
   addonKey: { ...UI2.row(SP2.sm), minWidth: 0, ...UI2.text.rowTitle },
   addonIcon:{ color: C2.primary },
-  total:    { ...UI2.rowBetween(SP2.md), justifyContent: 'flex-end', paddingTop: SP2.sm, ...UI2.text.title },
+  // add-ons total = the Billing Breakdown total (Subscription & Billing): hairline · label 14 · 400 │ figure 16 · 400
+  total:    { ...UI2.rowBetween(SP2.md), paddingTop: SP2.sm, borderTop: `${SZ2.hairline}px solid ${C2.border}` },
   planSide: { ...UI2.row(SP2.md), flexShrink: 0 },
   loading:  { ...UI2.row(SP2.sm), ...T2.label },
   empty:    { ...T2.body, margin: 0 },
@@ -62,13 +60,13 @@ function CheckRow({ label, passed, loading }) {
   );
 }
 
-function SummaryRow({ label, value, step }) {
+function SummaryRow({ label, value, step, first = false }) {
   const navigate = useNavigate();
   return (
-    <div className="un2-row-divided" style={S.row}>
-      <div style={S.rowBody}>
+    <div className="un2-row-divided" style={UI2.detail.row(first)}>
+      <div style={UI2.detail.body}>
         <span style={UI2.capsLabel}>{label}</span>
-        <span style={S.value}>{value || '—'}</span>
+        <span style={UI2.detail.value}>{value || '—'}</span>
       </div>
       {step && <button type="button" style={UI2.btn.link} onClick={() => navigate('/org-onboarding/step-'+step)}>Edit</button>}
     </div>
@@ -238,7 +236,7 @@ export default function OrgPMS_Step7_ReviewSubmit() {
           <ModalSection icon="ti-building" title="Company Details">
             {summary ? (
               <div>
-                <SummaryRow label="Company Name"     value={summary.company_name}                    step={1} />
+                <SummaryRow first label="Company Name" value={summary.company_name}                    step={1} />
                 <SummaryRow label="Registration No." value={summary.company_reg_number}              step={1} />
                 <SummaryRow label="Company Type"     value={summary.company_type}                    step={1} />
                 <SummaryRow label="Country"          value={summary.account_info?.country}           step={1} />
@@ -252,7 +250,7 @@ export default function OrgPMS_Step7_ReviewSubmit() {
 
           <ModalSection icon="ti-settings" title="Setup Configuration">
             <div>
-              <SummaryRow label="Scenario"           value={SCENARIO_LABELS_MAP[scenario] || scenario}     step={1} />
+              <SummaryRow first label="Scenario"     value={SCENARIO_LABELS_MAP[scenario] || scenario}     step={1} />
               <SummaryRow label="Integration Method" value={INTEGRATION_LABELS[integration] || integration} step={3} />
             </div>
           </ModalSection>
@@ -276,7 +274,10 @@ export default function OrgPMS_Step7_ReviewSubmit() {
                         <span style={UI2.text.rowTitle}>+${svc.effective_price || svc.addon_price || svc.service_price}/mo</span>
                       </div>
                     ))}
-                    <div style={S.total}>Add-ons total: +${addonTotal.toFixed(2)}/mo</div>
+                    <div style={S.total}>
+                      <span style={UI2.text.rowTitleLg}>Add-ons total:</span>
+                      <span style={T2.cardFigure}>+${addonTotal.toFixed(2)}/mo</span>
+                    </div>
                   </div>
                 )}
               </div>
