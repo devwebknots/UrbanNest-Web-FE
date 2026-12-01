@@ -5,8 +5,9 @@
 //                 │ wave backdrop · Breadcrumb · "Bank Accounts" header (T2.heroHeading + T2.lead)
 //                 │ Account Settings tabs (AccountSettingsTabs — shared v2 strip)
 //                 │ sub-tabs PM Account · Property Owner · Unit Owner (TabBar underline — the app-wide tabs)
-//                 │ PM Account:     divided columns (un2-cols-2-wide-first) — your accounts (ListRow list or the
-//                 │                 big empty state) │ Account Details (icon header · kv rows)
+//                 │ PM Account:     with accounts (Downloads/image 190.png) — two white cards: Your Bank Accounts (rows · dashed
+//                 │                 "Add another account" row commented out) │ Account Details (tinted icon header · kv rows)
+//                 │                 no accounts — open divided columns (un2-cols-2-wide-first): big empty state │ Account Details
 //                 │ Property / Unit Owner (images 179 / 180) — one shared master–detail (renderMasterDetail):
 //                 │   properties list card (ListRow, search) │ selected property card + Assign to Multiple ·
 //                 │   Property: one row per module (icon · account · Assign / Owner-filled · ⋯)
@@ -25,9 +26,10 @@ import { PMPageShell, Grid, Breadcrumb, PageFooter, ImageBackdrop } from '../../
 import {
   TabBar, BankArt, CardsArt, ListRow, OptionsMenu, EmptyState, DataTable, Modal, FormField, ReadField, SelectField, FIELD2, Checkbox,
 } from '../../../components/ui';
-import { C2, TONES2, SH2, FS2, R2, SP2, SZ2, T2, UI2 } from '../../../constants';
+import { C2, TONES2, SH2, FS2, R2, SP2, SZ2, LAYOUT2, T2, UI2, pad } from '../../../constants';
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import { orgProfileApi, useOrgPM } from './orgAccountSettings';
+import headerArt from '../../../assets/pm/bank-accounts-art.png';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as Approvals / Profile)
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
@@ -103,13 +105,29 @@ const SUB_TABS = [
 // ── Page-specific layout only (every look comes from v2 tokens / components) ──
 const S = {
   headBlock: UI2.pageHead.block,                       // shared header-block spacing (Approvals / Profile)
-  head:      UI2.stack(SP2.xs),
+  head:      { ...UI2.stack(SP2.xs), position: 'relative' },
+  // bank cards picture in the top-right corner (Downloads/image 195.png) — out of the flow, so the header keeps its height
+  headArt:   { position: 'absolute', right: 0, bottom: -SP2.xxl, height: SZ2.thumbXl.h, width: 'auto', pointerEvents: 'none' },   // sits midway between the top bar and the tab line (user 2026-12-01)
   title:     { ...T2.heroHeading, margin: 0 },
   sub:       { ...T2.lead, margin: 0 },
   tabs:      UI2.pageHead.next,
-  // PM Account — two divided columns, open on the page
+  // PM Account with accounts — two white cards (image 190)
+  cards:     { gap: SP2.lg, alignItems: 'start', '--un2-col-wide': '1.65fr' },   // this grid only: ≈ 62 / 38, as in the design
+  card:      { ...UI2.card, ...UI2.stack(LAYOUT2.cardY), minWidth: 0 },   // standard card padding
+  headText:  { ...UI2.stack(SP2.xs), flex: '1 1 0', minWidth: SZ2.thumbFeature.w },   // title + short text stay clear of the button (user 2026-12-01)
+  accounts:  UI2.stack(0),   // rows touch — ListRow draws the hairline between them
+  acctRow:   (on) => ({ padding: pad(SP2.md, SP2.lg), borderRadius: R2.lg, gap: SP2.lg, ...(on ? { background: C2.primaryTint } : {}) }),
+  act:       (tone) => ({ ...UI2.btn.rowIcon(tone), width: SZ2.icon.sm, height: SZ2.icon.sm, fontSize: FS2.md }),   // standard row icon button, one size up
+  addRow:    { ...UI2.addTile(), ...UI2.row(SP2.lg), flexDirection: 'row', justifyContent: 'flex-start', height: 'auto', padding: pad(SP2.md, SP2.lg), borderRadius: R2.lg, textAlign: 'left' },
+  addText:   { ...UI2.stack(SP2.xxs), minWidth: 0 },
+  detCard:   { ...UI2.card, padding: 0, overflow: 'hidden', minWidth: 0 },
+  detBand:   { ...UI2.row(SP2.md), padding: pad(LAYOUT2.cardY, LAYOUT2.cardX), background: C2.primaryTint },
+  detBody:   { padding: pad(SP2.sm, LAYOUT2.cardX, LAYOUT2.cardY) },
+  kv:        UI2.kvRow,   // standard label ……… value row, no overrides
+  status:    { ...UI2.statusPill(TONES2.success), fontSize: 'inherit' },   // same text size as the other values in the list
+  // no accounts yet — two divided columns, open on the page
   col:       { ...UI2.stack(SP2.lg), minWidth: 0 },
-  colTop:    { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap' },
+  colTop:    { ...UI2.rowBetween(SP2.huge), rowGap: SP2.md, alignItems: 'flex-start', flexWrap: 'wrap' },
   colTitle:  { ...UI2.cardTitle, margin: 0 },
   colSub:    { ...UI2.cardSubtitle, margin: 0 },
   detHead:   { ...UI2.row(SP2.md), alignItems: 'flex-start' },
@@ -117,13 +135,13 @@ const S = {
   emptyBox:  { paddingTop: SP2.xxl, paddingBottom: SP2.xxl },
   // account rows
   rowSel:    { background: C2.primaryWash, borderRadius: R2.lg },
-  logoBox:   { ...UI2.iconBox(SZ2.icon.md, { soft: C2.white, fg: C2.primary }), padding: SP2.xs, boxShadow: SH2.control, overflow: 'hidden' },
+  logoBox:   { ...UI2.iconBox(SZ2.icon.lg, { soft: C2.white, fg: C2.primary }), padding: SP2.xs, boxShadow: SH2.control, overflow: 'hidden' },
   logoImg:   { width: '100%', height: '100%', objectFit: 'contain' },
   bankIcon:  UI2.iconBox(SZ2.icon.md, TONES2.primary),
+  bankIconLg:UI2.iconBox(SZ2.icon.lg, TONES2.primary),   // account rows (same size as the logos)
   titleRow:  { ...UI2.row(SP2.sm), minWidth: 0 },
   defPill:   UI2.pill(TONES2.success),
-  rowActs:   UI2.row(SP2.xs),
-  addBtn:    { ...UI2.btn.brand, ...UI2.btnSm },
+  rowActs:   UI2.row(SP2.sm),
   btnIcon:   UI2.btnIcon,
   // Account Details — label / value rows
   kvVal:     UI2.kvVal,
@@ -162,7 +180,7 @@ const accountLabel = a => `${a.nickname || a.bank_name} (••••${a.account
 function BankMark({ name }) {
   const url = getBankLogoUrl(name);
   const [failed, setFailed] = useState(false);
-  if (!url || failed) return <span style={S.bankIcon} aria-hidden="true"><i className="ti ti-building-bank" /></span>;
+  if (!url || failed) return <span style={S.bankIconLg} aria-hidden="true"><i className="ti ti-building-bank" /></span>;
   return <span style={S.logoBox}><img src={url} alt={`${name} logo`} style={S.logoImg} onError={() => setFailed(true)} /></span>;
 }
 
@@ -593,64 +611,105 @@ function BankAccountsTab({ orgMode }) {
     { key: 'more', label: '', render: u => moreMenu(u.reserve || u.settlement, 'unit') },
   ];
 
-  // ── PM Account: your accounts │ Account Details ──────────────────────────
+  // ── PM Account with accounts (image 190): Your Bank Accounts card │ Account Details card ──
+  const renderAccounts = () => (
+    <Grid layout="wideLeft" as="div" style={S.cards}>
+      <section style={S.card}>
+        <div style={S.colTop}>
+          <div style={S.headText}>
+            <h2 style={S.secTitle}>Your Bank Accounts</h2>
+            <p style={S.colSub}>Reused across your properties for PM Operating, PM Trust, Rent Collection and Security Deposit.</p>
+          </div>
+          {canWrite && (
+            <button type="button" className="un2-btn" style={UI2.btn.brand} onClick={() => setBankModal('add')}>
+              <i className="ti ti-plus" style={S.btnIcon} aria-hidden="true" /> Add Bank Account
+            </button>
+          )}
+        </div>
+        <div style={S.accounts}>
+          {pmAccounts.map(a => (
+            <ListRow
+              key={a.id}
+              variant="hover"
+              onClick={() => setSelectedId(a.id)}
+              style={S.acctRow(a.id === selectedAccount?.id)}
+              leading={<BankMark name={a.bank_name} />}
+              title={<span style={S.titleRow}><span style={UI2.truncate}>{a.bank_name}</span>{a.is_default && <span style={S.defPill}>Default</span>}</span>}
+              meta={`•••• ${a.account_last4 || '····'} · ${a.account_type_display || '—'}`}
+              trailing={canWrite && (
+                <span style={S.rowActs}>
+                  <button type="button" style={S.act(TONES2.primary)} title="Edit" aria-label={`Edit ${a.bank_name}`}
+                    onClick={e => { e.stopPropagation(); setBankModal(a); }}><i className="ti ti-pencil" aria-hidden="true" /></button>
+                  <button type="button" style={S.act(TONES2.error)} title="Remove" aria-label={`Remove ${a.bank_name}`}
+                    onClick={e => { e.stopPropagation(); setDeleteConfirm(a); }}><i className="ti ti-trash" aria-hidden="true" /></button>
+                </span>
+              )}
+            />
+          ))}
+        </div>
+        {/* "Add another account" row commented out (user 2026-12-01) — the Add Bank Account button above already does this; uncomment to restore
+        {canWrite && (
+          <button type="button" className="un2-raise" style={S.addRow} onClick={() => setBankModal('add')}>
+            <span style={S.bankIconLg} aria-hidden="true"><i className="ti ti-plus" /></span>
+            <span style={S.addText}>
+              <span style={UI2.text.rowTitle}>Add another account</span>
+              <span style={UI2.text.meta}>Keep a second account on hand for a different property mix.</span>
+            </span>
+          </button>
+        )} */}
+      </section>
+
+      <section style={S.detCard}>
+        <div style={S.detBand}>
+          <span style={S.detIcon} aria-hidden="true"><i className="ti ti-building-bank" /></span>
+          <div style={UI2.minWidth0}>
+            <h2 style={S.colTitle}>Account Details</h2>
+            <p style={S.colSub}>Details of the selected bank account.</p>
+          </div>
+        </div>
+        <div style={S.detBody}>
+          {[
+            ['Bank Name', selectedAccount.bank_name],
+            ['Account Type', selectedAccount.account_type_display || '—'],
+            ['Account #', `•••• ${selectedAccount.account_last4 || '····'}`],
+            ['Routing #', selectedAccount.routing_masked || '—'],
+          ].map(([k, v], i) => (
+            <div key={k} style={S.kv(i === 0)}><span>{k}</span><span style={S.kvVal}>{v}</span></div>
+          ))}
+          <div style={S.kv(false)}>
+            <span>Status</span>
+            <span style={S.kvVal}>
+              {selectedAccount.is_default
+                ? <span style={S.status}><span style={UI2.statusDot(TONES2.success)} />Default</span>
+                : canWrite && <button type="button" style={S.setDef} onClick={() => setDefaultAccount(selectedAccount.id)}><i className="ti ti-check" aria-hidden="true" /> Set as default</button>}
+            </span>
+          </div>
+        </div>
+      </section>
+    </Grid>
+  );
+
+  // ── PM Account: the two cards above, or (no accounts yet) the open empty state │ Account Details ──
   const renderPmTab = () => {
     if (pmLoading) return skeleton;
     if (pmError) return errorBox(pmError, fetchPmAccounts);
-    const empty = pmAccounts.length === 0;
+    if (pmAccounts.length > 0) return renderAccounts();
     return (
       <div className="un2-cols un2-cols-2-wide-first">
         <div style={S.col}>
-          {empty ? (
-            <div style={S.emptyBox}>
-              <EmptyState
-                illustration={<BankArt />}
-                title="No bank accounts added yet"
-                text="Add your own payout account so it can be assigned to properties and units you manage."
-              >
-                {canWrite && (
-                  <button type="button" className="un2-btn" style={UI2.btn.brand} onClick={() => setBankModal('add')}>
-                    <i className="ti ti-plus" style={S.btnIcon} aria-hidden="true" /> Add Bank Account
-                  </button>
-                )}
-              </EmptyState>
-            </div>
-          ) : (
-            <>
-              <div style={S.colTop}>
-                <div style={UI2.minWidth0}>
-                  <h2 style={S.colTitle}>Your Bank Accounts</h2>
-                  <p style={S.colSub}>Reused across the properties you manage — PM Operating, PM Trust, Rent Collection and Security Deposit pick from this list.</p>
-                </div>
-                {canWrite && (
-                  <button type="button" className="un2-btn" style={S.addBtn} onClick={() => setBankModal('add')}>
-                    <i className="ti ti-plus" style={S.btnIcon} aria-hidden="true" /> Add Bank Account
-                  </button>
-                )}
-              </div>
-              <div>
-                {pmAccounts.map(a => (
-                  <ListRow
-                    key={a.id}
-                    variant="hover"
-                    onClick={() => setSelectedId(a.id)}
-                    style={a.id === selectedAccount?.id ? S.rowSel : undefined}
-                    leading={<BankMark name={a.bank_name} />}
-                    title={<span style={S.titleRow}>{a.bank_name}{a.is_default && <span style={S.defPill}>Default</span>}</span>}
-                    meta={`•••• ${a.account_last4 || '····'} · ${a.account_type_display || '—'}`}
-                    trailing={canWrite && (
-                      <span style={S.rowActs}>
-                        <button type="button" style={UI2.btn.rowIcon(TONES2.primary)} title="Edit" aria-label={`Edit ${a.bank_name}`}
-                          onClick={e => { e.stopPropagation(); setBankModal(a); }}><i className="ti ti-pencil" aria-hidden="true" /></button>
-                        <button type="button" style={UI2.btn.rowIcon(TONES2.error)} title="Remove" aria-label={`Remove ${a.bank_name}`}
-                          onClick={e => { e.stopPropagation(); setDeleteConfirm(a); }}><i className="ti ti-trash" aria-hidden="true" /></button>
-                      </span>
-                    )}
-                  />
-                ))}
-              </div>
-            </>
-          )}
+          <div style={S.emptyBox}>
+            <EmptyState
+              illustration={<BankArt />}
+              title="No bank accounts added yet"
+              text="Add your own payout account so it can be assigned to properties and units you manage."
+            >
+              {canWrite && (
+                <button type="button" className="un2-btn" style={UI2.btn.brand} onClick={() => setBankModal('add')}>
+                  <i className="ti ti-plus" style={S.btnIcon} aria-hidden="true" /> Add Bank Account
+                </button>
+              )}
+            </EmptyState>
+          </div>
         </div>
 
         <div style={S.col}>
@@ -658,33 +717,12 @@ function BankAccountsTab({ orgMode }) {
             <span style={S.detIcon} aria-hidden="true"><i className="ti ti-building-bank" /></span>
             <div style={UI2.minWidth0}>
               <h2 style={S.colTitle}>Account Details</h2>
-              <p style={S.colSub}>{selectedAccount ? selectedAccount.bank_name : 'Select an account to see its details.'}</p>
+              <p style={S.colSub}>Select an account to see its details.</p>
             </div>
           </div>
-          {selectedAccount ? (
-            <div>
-              {[
-                ['Bank Name', selectedAccount.bank_name],
-                ['Account Type', selectedAccount.account_type_display || '—'],
-                ['Account #', `•••• ${selectedAccount.account_last4 || '····'}`],
-                ['Routing #', selectedAccount.routing_masked || '—'],
-              ].map(([k, v], i) => (
-                <div key={k} style={UI2.kvRow(i === 0)}><span>{k}</span><span style={S.kvVal}>{v}</span></div>
-              ))}
-              <div style={UI2.kvRow(false)}>
-                <span>Status</span>
-                <span style={S.kvVal}>
-                  {selectedAccount.is_default
-                    ? <span style={S.defPill}>Default</span>
-                    : canWrite && <button type="button" style={S.setDef} onClick={() => setDefaultAccount(selectedAccount.id)}><i className="ti ti-check" aria-hidden="true" /> Set as default</button>}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div style={S.emptyBox}>
-              <EmptyState illustration={<CardsArt />} />
-            </div>
-          )}
+          <div style={S.emptyBox}>
+            <EmptyState illustration={<CardsArt />} />
+          </div>
         </div>
       </div>
     );
@@ -699,6 +737,7 @@ function BankAccountsTab({ orgMode }) {
         <div style={S.head}>
           <h1 style={S.title}>Bank Accounts</h1>
           <p style={S.sub}>Your own payout accounts, and the accounts linked to the properties and units you manage.</p>
+          {(subTab !== 'pm' || pmAccounts.length > 0) && <img className="un2-hide-md" src={headerArt} alt="" style={S.headArt} aria-hidden="true" />}
         </div>
         {/* Account Settings tab strip commented out for now (user 2026-11-27) — the sidebar already lists every Account Settings page; uncomment to restore
         <div style={S.tabs}><AccountSettingsTabs active="bank" /></div> */}

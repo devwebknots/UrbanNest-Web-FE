@@ -121,6 +121,7 @@ export { BarChart, DonutChart, Sparkline, LineChart, Gauge, ProgressRing, MiniBa
 export { default as Stepper } from './Stepper';
 export { default as StepList } from './StepList';   // VERTICAL step list beside a form (PM My Profile) — <Grid layout="steps">
 export { default as BankArt } from './BankArt';     // bank empty-state illustration (blob · bank · "+" badge) — PM Bank Accounts
+export { default as BankHeroArt } from './BankHeroArt';   // flat 2D bank building for a page header (PM Bank Accounts)
 export { default as CardsArt } from './CardsArt';
 export { default as StatsCard } from './StatsCard';   // page-header stats in one white card (icon · label · value · note) — taller version of StatsLine, no page uses it right now
 export { default as StatsLine } from './StatsLine';   // slim one-line stats strip — PM Transactions · PM Services · PM Integrations

@@ -14,6 +14,7 @@ export const SZ2 = {
   icon:    { xs: 20, sm: 28, md: 32, lg: 40 },   // square icon boxes / avatars (compact)
   profilePhoto: 64,                              // round profile-photo preview beside its upload button (PM My Profile)
   bankArt:      240,                             // BankArt illustration width (bank empty state)
+  bankArtSm:    136,                             // BankHeroArt in a page header (PM Bank Accounts)
   cardsArt:     200,                             // CardsArt illustration width (account details empty state)
   layersArt:    64,                              // LayersArt mark on a navy plan-card head (PM Subscription)
   cardsArtSm:   160,                             // CardsArt in the top row of the navy plan banner (PM Subscription)
