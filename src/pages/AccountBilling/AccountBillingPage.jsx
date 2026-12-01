@@ -37,13 +37,13 @@ const TABS = [
 
 // Result of a pay / purchase call → message for the screen. The backend's
 // outcome codes and texts are shown as they come.
-function outcomeNotice(res) {
+export function outcomeNotice(res) {
   const d = (res && res.data) || {};
   if (res && res.status === 202) return { kind: 'warning', text: d.detail || 'Payment in progress. Refresh the status in a moment.' };
   return { kind: 'success', text: d.detail || 'Done.' };
 }
 
-function failureNotice(e) {
+export function failureNotice(e) {
   // 402 PAYMENT_DECLINED and 409 PAYMENT_IN_PROGRESS are expected states, not crashes.
   const kind = e && (e.status === 402 || e.status === 409) ? 'warning' : 'error';
   return { kind, text: errorText(e) };
@@ -238,7 +238,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
 // ── Add-ons ─────────────────────────────────────────────────────────────────
 // A line can be (re)paid when an invoice of its scope is unpaid and at least
 // one attempt exists; the backend decides whether that is allowed now.
-function canRetry(line) {
+export function canRetry(line) {
   const unpaid = (line.invoices || []).some(i => Number(i.amount_paid) < Number(i.amount));
   return unpaid && (line.attempts || []).length > 0;
 }

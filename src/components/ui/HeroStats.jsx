@@ -17,7 +17,7 @@ import { C2, TONES2, FS2, FW2, LH2, LS2, T2, SP2, SZ2, UI2 } from '../../constan
 //        className (responsive row class — default un2-phero-stats; WaveHero passes un2-whero-stats;
 //                   'un2-phero-stats un2-phero-stats-fill' = all stats in ONE row, equal widths, labels wrap — PM Services)
 //        size  'md' (default — the big row: 40 icon · 20 figure) | 'sm' = MINI version for tight spaces (e.g. beside /
-//              under a page title): 32 icon · 16 figure · 10 note · tighter gaps. Same look otherwise (user 2026-11-27).
+//              under a page title): 32 icon · 14 figure · 10 note · tighter gaps. Same look otherwise (user 2026-11-27).
 // Responsive (utilities.css .un2-phero-stats): wraps; ≤ 600px 2 per row without dividers.
 
 // MINI = the same row scaled down: every size steps down one notch; colours, weights, dividers, layout unchanged
@@ -29,7 +29,7 @@ const S = {
   stat:   (first, sm) => ({ ...UI2.row(sm ? MINI.gap : SP2.md), paddingTop: 0, paddingBottom: 0, paddingRight: sm ? MINI.side : SP2.xl, paddingLeft: first ? 0 : (sm ? MINI.side : SP2.xl) }),
   sLabel: { ...T2.eyebrow, color: C2.textSecondary, letterSpacing: LS2.wide },
   sValue: { ...T2.kpiValue, lineHeight: LH2.tight, marginTop: SP2.xxs },
-  sValueSm: { ...T2.cardFigure, lineHeight: LH2.tight, marginTop: SP2.xxs },   // mini row: the standard small figure (16 · 400)
+  sValueSm: { ...UI2.text.rowTitleLg, color: C2.navyDeep, marginTop: SP2.xxs },   // mini row: 14 · 400 = the StatsLine value (user 2026-12-01)
   sNote:  { fontSize: FS2.xs, lineHeight: LH2.heading, color: C2.textMuted, marginTop: SP2.xxs },
 };
 

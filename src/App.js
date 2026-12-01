@@ -35,6 +35,7 @@ import PMWelcomePage        from './pages/PMPortal/Dashboard/PMWelcomePage';
 import PMProfileView        from './pages/PMPortal/AccountSettings/PMProfileView';
 import PMSubscriptionPage   from './pages/PMPortal/AccountSettings/PMSubscriptionPage';
 import PMBankAccountsTab    from './pages/PMPortal/AccountSettings/PMBankAccountsTab';
+import PMBillingPage        from './pages/PMPortal/AccountSettings/PMBillingPage';
 import PMTransactionsTab    from './pages/PMPortal/AccountSettings/PMTransactionsTab';
 import PMIntegrationsTab    from './pages/PMPortal/AccountSettings/PMIntegrationsTab';
 import PMVerificationSettings from './pages/PMPortal/Config/PMVerificationSettings';
@@ -330,7 +331,7 @@ function AppRoutes() {
       <Route path="/pm-portal/account/transactions"    element={<PMTransactionsTab />} />
       <Route path="/pm-portal/account/integrations"    element={<PMIntegrationsTab />} />
       {/* Phase 3 Stage 3.5 — billing & payments (account owners) and the Website service */}
-      <Route path="/pm-portal/account/billing"         element={<AccountBillingPage portal="pm" />} />
+      <Route path="/pm-portal/account/billing"         element={<PMBillingPage />} />
       <Route path="/pm-portal/marketing/websites" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsitesPage portal="pm" /></PermissionGuard>} />
       <Route path="/pm-portal/marketing/websites/:siteId/edit" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsiteEditorPage portal="pm" /></PermissionGuard>} />
       <Route path="/pm-portal/config/verification-settings" element={<PMVerificationSettings />} />
