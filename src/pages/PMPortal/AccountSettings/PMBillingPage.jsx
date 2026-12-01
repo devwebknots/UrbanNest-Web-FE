@@ -6,7 +6,7 @@
 //                    sections: Change plan · Payment for these actions (split by a hairline)
 //   Add-on Services  (Downloads/image 196) open heading (│ picture) → white table panel (TableSection)
 //   Payment Methods  (Downloads/image 199) two cards: saved cards (HeroStats sm) / add-card form │ picture panel (MediaSection)
-//   Invoices         section heading → white table panel (DataTable)
+//   Invoices         (Downloads/image 202) open heading → white table panel (TableSection)
 //   PageFooter
 //
 // Presentation only: data, calls, conditions and texts are the shared billing screen's (AccountBilling/AccountBillingPage,
@@ -88,6 +88,9 @@ const S = {
   mediaBody: { ...UI2.stack(SP2.xl), flex: 1, minWidth: 0, padding: pad(SP2.xl, SP2.xxl) },
   // one saved card = one mini stats row (HeroStats sm), no box of its own; a hairline between cards
   cardRow:   (first) => (first ? {} : { paddingTop: SP2.lg, borderTop: `${SZ2.hairline}px solid ${C2.border}` }),
+  invoiceCell: UI2.row(SP2.md),   // icon tile + name = Bank Accounts → Property Owner table
+  invoiceIcon: UI2.iconBox(SZ2.icon.sm, TONES2.neutral),
+  sampleText:  { ...UI2.text.caption, color: C2.textMuted },   // plain text — no tag boxes inside tables (Approvals table rule)
   sampleRow: UI2.row(SP2.sm),
   included:  { ...UI2.row(SP2.lg), flexDirection: 'row', flexWrap: 'wrap' },
   caps:      UI2.capsLabel,
@@ -98,7 +101,7 @@ const S = {
   hint:      UI2.text.meta,
   panel:     { ...UI2.card, minWidth: 0 },
   form:      { display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${SZ2.thumbXl.w}px, 1fr))`, columnGap: SP2.lg, rowGap: SP2.lg },
-  status:    { ...UI2.statusPill(TONES2.neutral), display: 'flex' },   // block-level: the word sits on the row's text line (inline-flex hangs on the dot's edge, ~2px low)
+  status:    (tone) => ({ ...UI2.statusPill(tone), display: 'flex' }),   // block-level: the word sits on the row's text line (inline-flex hangs on the dot's edge, ~2px low)
   kvVal:     UI2.kvVal,
   // button that is waiting / not ready: full look, only the cursor says so
   btn:       (look, off) => ({ ...look, ...(off ? { cursor: 'not-allowed' } : {}) }),
@@ -181,7 +184,7 @@ const BRAND_ICONS = [[/visa/i, 'ti-brand-visa'], [/master/i, 'ti-brand-mastercar
 const brandIcon = name => (BRAND_ICONS.find(([re]) => re.test(name || '')) || [null, 'ti-credit-card'])[1];
 
 // table status = dot + word (codes are not interpreted here, so the tone stays neutral — same as the shared screen)
-const Status = ({ children }) => <span style={S.status}><span style={UI2.statusDot(TONES2.neutral)} />{children}</span>;
+const Status = ({ tone = TONES2.neutral, children }) => <span style={S.status(tone)}><span style={UI2.statusDot(tone)} />{children}</span>;
 
 // label ……… value rows (pop-ups · Add-on billing card)
 const Facts = ({ rows }) => (
@@ -449,9 +452,9 @@ function BuyAddonModal({ id, option, methods, options, onClose, onDone }) {
   );
 }
 
-// Sample rows (user 2026-12-01) — Available add-ons: added when there is exactly ONE real row · Purchases: when there are
-// none or one, so the row structure can be checked (words, not backend codes, in status / attempts). Display only: each
-// carries a Sample tag and its buttons are disabled, so nothing sample can be bought or paid (same rule as PM Services).
+// Sample rows (user 2026-12-01) — Available add-ons: added when there is exactly ONE real row · Purchases and Invoices: when
+// there are none or one, so the row structure can be checked (words, not backend codes, in status / attempts). Display only: each
+// carries a grey "Sample" word and its buttons are disabled, so nothing sample can be bought or paid (same rule as PM Services).
 const SAMPLE_TIP = 'Sample row — not part of your account';
 const SAMPLE_ADDONS = [
   { service_name: 'Tenant Screening', unit_price: 35, allows_quantity: false },
@@ -463,10 +466,15 @@ const SAMPLE_LINES = [
   { service_name: 'AI Maintenance Triage', quantity: 2, status: 'Pending', price_paid: 0, added_at: '2026-11-12T12:00:00', attempts: [{ status: 'Declined' }], invoices: [{ amount: 38, amount_paid: 0 }] },   // unpaid → shows Pay / retry
   { service_name: 'Digital Rent Collection', quantity: 1, status: 'Active', price_paid: 20, added_at: '2026-11-05T12:00:00', attempts: [{ status: 'Paid' }], invoices: [] },
 ];
+const SAMPLE_INVOICES = [
+  { no: 'S-103', invoice_date: '2026-10-28T12:00:00', period_start: '2026-10-28T12:00:00', period_end: '2026-11-28T12:00:00', amount: 302, amount_paid: 302, status: 'Paid' },
+  { no: 'S-102', invoice_date: '2026-09-28T12:00:00', period_start: '2026-09-28T12:00:00', period_end: '2026-10-28T12:00:00', amount: 302, amount_paid: 302, status: 'Paid' },
+  { no: 'S-101', invoice_date: '2026-08-28T12:00:00', period_start: '2026-08-28T12:00:00', period_end: '2026-09-28T12:00:00', amount: 50, amount_paid: 0, status: 'Pending' },
+];
 // at most `max` real rows (and at least `min`) → real rows + samples; otherwise the real rows untouched
 const withSamples = (rows, samples, shape, { min = 1, max = 1 } = {}) => (rows.length < min || rows.length > max ? rows
-  : [...rows, ...samples.filter(x => !rows.some(y => y.service_name === x.service_name)).map((x, i) => ({ ...shape(rows[0], `sample-${i}`), ...x, isSample: true }))]);
-const serviceCell = r => (r.isSample ? <span style={S.sampleRow}>{r.service_name}<span style={UI2.tag(TONES2.neutral)}>Sample</span></span> : r.service_name);
+  : [...rows, ...samples.filter(x => !x.service_name || !rows.some(y => y.service_name === x.service_name)).map((x, i) => ({ ...shape(rows[0], `sample-${i}`), ...x, isSample: true }))]);
+const serviceCell = r => (r.isSample ? <span style={S.sampleRow}>{r.service_name}<span style={S.sampleText}>Sample</span></span> : r.service_name);
 
 function AddonsTab({ id, data, options, reload, methods }) {
   const [buying, setBuying] = useState(null);
@@ -619,24 +627,31 @@ function InvoicesTab({ id, options }) {
     billingApi.invoices(id).then(r => { if (live) setRows(r); }).catch(e => { if (live) setError(errorText(e)); });
     return () => { live = false; };
   }, [id]);
+  // never while loading or after an error (rows is null then)
+  const shown = rows === null ? [] : withSamples(rows, SAMPLE_INVOICES, (real, key) => ({ id: key, currency: real ? real.currency : null }), { min: 0 });
   return (
-    <Section first title="Invoice history"
-      sub="Downloadable invoice documents are not generated by the billing system yet; the details below are the invoice record.">
+    <div style={S.stack}>
       {error && <Notice kind="error">{error}</Notice>}
-      <div style={S.panel}>
+      <TableSection title="Invoice history"
+        sub="Downloadable invoice documents are not generated by the billing system yet; the details below are the invoice record.">
         <DataTable rowKey={r => r.id}
           columns={[
-            { key: 'id', label: 'Invoice', type: 'secondary', fit: true, render: r => `#${r.id}` },
-            { key: 'invoice_date', label: 'Date', type: 'secondary', fit: true, render: r => formatDate(r.invoice_date) },
-            { key: 'period', label: 'Period', type: 'secondary', render: r => (r.period_start ? `${formatDate(r.period_start)} – ${formatDate(r.period_end)}` : '—') },
-            { key: 'amount', label: 'Amount', type: 'amount', align: 'left', fit: true, render: r => money(r.amount, r.currency) },
-            { key: 'amount_paid', label: 'Paid', type: 'amount', align: 'left', fit: true, render: r => money(r.amount_paid, r.currency) },
-            { key: 'status', label: 'Status', type: 'status', fit: true, render: r => <Status>{statusLabel(options, 'invoice', r.status)}</Status> },
+            { key: 'id', label: 'Invoice', type: 'primary', width: 1.75, fit: true, render: r => (
+              <span style={S.invoiceCell}><span style={S.invoiceIcon} aria-hidden="true"><i className="ti ti-file-invoice" /></span>#{r.isSample ? r.no : r.id}{r.isSample && <span style={S.sampleText}>Sample</span>}</span>
+            ) },
+            { key: 'invoice_date', label: 'Date', type: 'secondary', width: 1.25, fit: true, render: r => formatDate(r.invoice_date) },
+            { key: 'period', label: 'Period', type: 'secondary', width: 2.25, fit: true, render: r => (r.period_start ? `${formatDate(r.period_start)} – ${formatDate(r.period_end)}` : '—') },
+            { key: 'amount', label: 'Amount', type: 'amount', align: 'left', width: 0.95, fit: true, render: r => money(r.amount, r.currency) },
+            { key: 'amount_paid', label: 'Paid', type: 'amount', align: 'left', width: 0.95, fit: true, render: r => money(r.amount_paid, r.currency) },
+            // green once the invoice is fully paid (from its amounts, not its status code); otherwise the neutral dot
+            { key: 'status', label: 'Status', type: 'status', width: 1, fit: true, render: r => (
+              <Status tone={Number(r.amount) > 0 && Number(r.amount_paid) >= Number(r.amount) ? TONES2.success : TONES2.neutral}>{statusLabel(options, 'invoice', r.status)}</Status>
+            ) },
           ]}
-          rows={rows || []}
+          rows={shown}
           empty={<EmptyState icon="ti-file-invoice" text={rows === null ? 'Loading…' : 'No invoices yet.'} />} />
-      </div>
-    </Section>
+      </TableSection>
+    </div>
   );
 }
 
