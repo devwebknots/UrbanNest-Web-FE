@@ -30,29 +30,11 @@
 
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import NavF from '../../../components/layout/NavF';
 import { C, F } from '../landlordTokens';
 import { CustomDropdown } from '../../../components/ui';
 import { usePaymentCart } from '../../Payment/PaymentCartContext';
 import PaymentCartTrigger from '../../Payment/PaymentCartTrigger';
 
-// Session 51 — Services tab redesign, cropped directly from the reviewer's
-// own Figma screenshot per their instruction ("Use the images in the figma
-// itself"), not stock photography from anywhere else. Pixel regions were
-// located programmatically (color-variance edge detection against the
-// screenshot) and the promo banner's photo was heavily blurred — it had the
-// Figma's own headline/buttons/stats baked into its pixels as a flat
-// screenshot, so blurring is what turns that into a clean, text-free
-// backdrop for this page's own live text to sit on top of.
-import imgLeaseManagement from '../../../assets/landlord/services/lease-management.jpg';
-import imgTenantOnboarding from '../../../assets/landlord/services/tenant-onboarding.jpg';
-import imgTenantScreening from '../../../assets/landlord/services/tenant-screening.jpg';
-import imgRentCollection from '../../../assets/landlord/services/rent-collection.jpg';
-import imgAiMaintenance from '../../../assets/landlord/services/ai-maintenance.jpg';
-import imgRentersInsurance from '../../../assets/landlord/services/renters-insurance.jpg';
-import imgGroceryDelivery from '../../../assets/landlord/services/grocery-delivery.jpg';
-import imgTransportMoving from '../../../assets/landlord/services/transportation-moving.jpg';
-import imgPromoBannerBg from '../../../assets/landlord/services/promo-banner-bg.jpg';
 import PaymentCartModal from '../../Payment/PaymentCartModal';
 import UNPopup from '../../../components/common/UNPopup';
 // Phase 3/4 (Session 49) — Subscription & Billing + Listing Promotion
@@ -66,6 +48,14 @@ import {
   purchasePromotionSubscription,
 } from '../Listing/listingApi';
 import { useBillingOptions, priceUnitLabel } from '../../AccountBilling/billingShared';
+// Services · Transactions · Integrations = Design System v2, exact twins of the PM Account Settings pages (one file each)
+import AccountCartButton from '../../PMPortal/AccountSettings/AccountCartButton';
+import PMCartModal from '../../PMPortal/AccountSettings/PMCartModal';
+import { UI2, SP2, SZ2 } from '../../../constants';
+import LandlordSettingsFrame, { LandlordSettingsNav } from './LandlordSettingsFrame';
+import LandlordSettingsServices, { LandlordServicesStats, ServiceDetailModal } from './LandlordSettingsServices';
+import LandlordSettingsTransactions from './LandlordSettingsTransactions';
+import LandlordSettingsIntegrations from './LandlordSettingsIntegrations';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -180,84 +170,6 @@ const SERVICE_FALLBACK_ICON = 'ti-adjustments';
 // unaffected — since this is a one-screen visual match, not a system change.
 const F_SERIF = "Georgia, 'Times New Roman', Times, serif";
 
-// Figma-cropped photo pools for the "Included with Your Plan" / "Add-Ons for
-// Your Plan" card grids, cycled by card position (modulo) so this holds up
-// for however many real services a plan actually has — the Figma itself
-// named five fixed services; the real catalog (GET /landlord/plans/'s
-// included_services/addon_services) is whatever UN Admin actually built.
-const INCLUDED_VISUALS = [imgLeaseManagement, imgTenantOnboarding];
-const ADDON_VISUALS = [imgTenantScreening, imgRentCollection, imgAiMaintenance];
-const visualFor = (pool, index) => pool[Math.max(0, index) % pool.length];
-
-// Add-on cards' top-right ribbon has no backing UNService field (confirmed —
-// see the comment on SERVICE_FALLBACK_ICON above) — purely decorative,
-// cycling by card position. The first three reuse the Figma's own exact
-// labels; a fourth generic one covers a plan with more than three real
-// add-ons. `caption` (the small line next to the real price) is the Figma's
-// own exact sample text too, per the reviewer's Oct 3 request to use the
-// Figma's sample data as-is for representation. The category row (icon +
-// label under the photo — "Verification Module"/"Financial Engine"/
-// "Operations Support"/"Platform Service") was removed from the cards this
-// round per the reviewer's explicit ask, so `category`/`categoryIcon` were
-// dropped from this array too rather than left as dead fields.
-const ADDON_FLAVORS = [
-  { ribbon: 'Instant Decision', caption: 'Bill to applicant or firm' },
-  { ribbon: 'Next-Day Payout', caption: 'Zero Monthly Base' },
-  { ribbon: 'AI Automated', caption: 'Unlimited Tickets' },
-  { ribbon: 'Fast Setup', caption: 'Flexible Billing' },
-];
-const flavorFor = (index) => ADDON_FLAVORS[Math.max(0, index) % ADDON_FLAVORS.length];
-
-// Included cards' 3-chip spec box (Portfolio Cap/Signatures/SLA, Onboarding
-// Cap/Intake Portal/Verification, Coverage/Access/Support — INCLUDED_FLAVORS,
-// removed) was dropped entirely this round per the reviewer's explicit ask
-// to remove those inner containers from the cards, not just restyle them.
-
-// Sample fallback cards — reviewer's Oct 3 instruction: "The logic should be
-// if data is there show it, else show sample data." A real account's current
-// plan can genuinely have zero included/add-on services configured (seen
-// live in the reviewer's own "Starter - Test" plan screenshot — the stat
-// tiles and section pills correctly read 0, but the card grid underneath
-// was just an empty dashed box). These two arrays are what renders instead,
-// ONLY when the real list for that section is empty — never alongside real
-// cards, never counted in the real stat tiles/pills (those stay honest).
-// Every card is explicitly "Sample" watermarked (S.pmSamplePill, the same
-// ARCH_028 convention already used for the Listing Promotion catalog —
-// Linked Bank Accounts used to be an example of this too, until Bank
-// Accounts was wired to the real OwnerBankAccount model) and every action
-// button is disabled with a
-// tooltip — these are not real UNService rows, so nothing here should look
-// purchasable or configurable. Content/images are the Figma's own.
-const SAMPLE_INCLUDED_SERVICES = [
-  {
-    id: 'sample-inc-1', isSample: true, name: 'Lease Management',
-    shortDesc: 'Automated digital lease creation, document templates, e-signatures, and verified tenant repository.',
-    image: imgLeaseManagement,
-  },
-  {
-    id: 'sample-inc-2', isSample: true, name: 'Tenant Onboarding',
-    shortDesc: 'Digital tenant intake workflow, document collection, identity checks, and automated welcome orientation.',
-    image: imgTenantOnboarding,
-  },
-];
-const SAMPLE_ADDON_SERVICES = [
-  {
-    id: 'sample-addon-1', isSample: true, name: 'Tenant Screening & Underwriting',
-    shortDesc: 'Full TransUnion ResidentScore, comprehensive criminal records, and nationwide eviction database cross-referencing.',
-    image: imgTenantScreening, price: '$35.00', priceUnit: '/ applicant', owned: false,
-  },
-  {
-    id: 'sample-addon-2', isSample: true, name: 'Digital Rent Collection & ACH Direct',
-    shortDesc: 'Automated rent reconciliation, multi-entity split payouts, recurring auto-debit, and late-fee automation protocols.',
-    image: imgRentCollection, price: '0.8%', priceUnit: 'ACH / 2.9% Card', owned: false,
-  },
-  {
-    id: 'sample-addon-3', isSample: true, name: 'AI Maintenance Triage & Dispatch',
-    shortDesc: '24/7 intelligent ticket assessment, photo analysis of plumbing/HVAC emergencies, and direct vendor dispatching rules.',
-    image: imgAiMaintenance, price: '$19.00', priceUnit: '/ month', owned: false,
-  },
-];
-
 // Generated sample visuals for Listing Promotion catalog/detail cards
 // (Session 50, point 4) — ListingPromotionPlan has no image field in the
 // real backend (confirmed), so each card gets one of these gradient+icon
@@ -272,82 +184,6 @@ const PROMO_CARD_VISUALS = [
   { bg: `linear-gradient(135deg, #a15c07 0%, ${C.amber} 100%)`, icon: 'ti-star' },
 ];
 const promoVisualFor = (index) => PROMO_CARD_VISUALS[Math.max(0, index) % PROMO_CARD_VISUALS.length];
-
-// External marketing teaser (Session 50, point 5) — confirmed via grep
-// across the whole backend (insurance|grocery|transportation) that none of
-// these exist as real UN products anywhere in this codebase; every card is
-// explicitly "Coming Soon" and not purchasable. Illustrative set the
-// reviewer confirmed ("Yes, sample teaser cards").
-const EXTERNAL_PROGRAMS = [
-  { key: 'insurance', icon: 'ti-shield-check', image: imgRentersInsurance, title: 'Renters Insurance', tag: 'Revenue Sharing Program', desc: 'Offer tenants a bundled renters insurance option at move-in — a potential new revenue line for your portfolio.' },
-  { key: 'grocery', icon: 'ti-shopping-cart', image: imgGroceryDelivery, title: 'Grocery Delivery Partnerships', tag: 'Resident Welcome Perk', desc: 'A move-in welcome perk for new tenants — discounted first-order grocery delivery, co-branded with UrbanNest.' },
-  { key: 'transportation', icon: 'ti-car', image: imgTransportMoving, title: 'Transportation & Moving', tag: 'Logistics Concierge', desc: 'Discounted moving-day transportation for tenants relocating into one of your units.' },
-];
-
-// ─── TRANSACTIONS TAB (Session 52) ──────────────────────────────────────────
-// No payment-ledger model exists anywhere in this codebase (re-confirmed this
-// round — grepped the whole backend for a Screening/Applicant fee model:
-// none exists either), and the one model that COULD back real rows here
-// (UNInvoice, core/models.py) has no Landlord-facing endpoint — its generic
-// routes in core/billing/urls.py are never wrapped by landlord/urls.py, the
-// same gap already on record for the Billing History & Invoices card above.
-// Per this doc's standing "sample data only where there's truly no real
-// data" rule, the Billing Activity list below is sample. The two
-// backend-dependent actions (PDF receipt generation, invoice printing) stay
-// disabled with a tooltip, the same ARCH_017 convention used everywhere else
-// on this page; search, the service/date filters, row selection, and CSV
-// export are all genuinely wired against this array, since none of those
-// need a backend to be real.
-//
-// Reviewer-redesigned column/value set (Oct 4, 2026 round): `label` is the
-// short "Transaction" column text; `desc` is kept as the fuller title used
-// only inside the Transaction Detail panel (`desc.split(' - ')[0]`). The
-// reference-ID scheme now varies by transaction type, per the reviewer's own
-// sample table — `INV-` for a subscription invoice, `TXN-` for a one-time
-// service charge, `RF-` for a refund — replacing the earlier uniform
-// `TXN-UN-XXXXXX` format. A `Refunded` status/row is new this round too
-// (negative `amount`), alongside `Paid`.
-const TRANSACTIONS = [
-  { id: 'INV-1024', date: '2026-10-04', dateLabel: 'Oct 04', label: 'Subscription Payment', desc: 'Monthly Subscription - Professional Tier', service: 'PMS', amount: 49.00, status: 'Paid',
-    paymentMethod: 'Mastercard ending 4242', timestamp: 'Oct 04, 2026, 09:05 AM EST', billingType: 'Direct UrbanNest Debit',
-    lineItems: [{ label: 'Base Monthly PMS Tier', value: 49.00 }, { label: 'Tax', value: 0 }], total: 49.00 },
-  { id: 'TXN-8821', date: '2026-10-02', dateLabel: 'Oct 02', label: 'Featured Listing', desc: 'Featured Listing - Sunrise Apts Unit 302', service: 'Marketplace', amount: 15.00, status: 'Paid',
-    paymentMethod: 'Mastercard ending 4242', timestamp: 'Oct 02, 2026, 11:20 AM EST', billingType: 'Card Charge — One-Time',
-    lineItems: [{ label: '7-Day Featured Placement', value: 15.00 }, { label: 'Tax', value: 0 }], total: 15.00 },
-  { id: 'TXN-8810', date: '2026-09-28', dateLabel: 'Sep 28', label: 'Tenant Screening', desc: 'Tenant Screening - Applicant #7921 (John Doe)', service: 'Screening', amount: 35.00, status: 'Paid',
-    paymentMethod: 'Mastercard ending 4242', timestamp: 'Sep 28, 2026, 02:45 PM EST', billingType: 'Card Charge — One-Time',
-    lineItems: [{ label: 'Background & Credit Check', value: 35.00 }, { label: 'Tax', value: 0 }], total: 35.00 },
-  { id: 'RF-102', date: '2026-09-25', dateLabel: 'Sep 25', label: 'Refund', desc: 'Refund - Promotion Cancellation (Maple Court Unit 118)', service: 'Marketplace', amount: -15.00, status: 'Refunded',
-    paymentMethod: 'Mastercard ending 4242', timestamp: 'Sep 25, 2026, 04:10 PM EST', billingType: 'Refund to Original Payment Method',
-    lineItems: [{ label: '7-Day Featured Placement (Refunded)', value: -15.00 }, { label: 'Tax', value: 0 }], total: -15.00 },
-];
-
-// "Last N Days" is anchored to the most recent sample row (Oct 4, 2026 —
-// this session's real "today"), not the live system clock — a fixed static
-// sample set representing one point in time, the same way every other
-// sample array on this page is. All 4 rows fall within 10 days of the
-// anchor, so the default "Last 30 Days" view shows all 4 ("Displaying 4 of
-// 4"); the filter is still genuinely live (pick "Last 7 Days" and it
-// correctly narrows to 2 rows).
-const TX_ANCHOR_DATE = new Date(TRANSACTIONS[0].date);
-const TX_RANGE_DAYS = { '7': 7, '30': 30, '90': 90, all: Infinity };
-
-// Option lists for the toolbar's two CustomDropdowns (Session 54 — converted
-// from native <select>s to this page's standard shared dropdown component,
-// UrbanNest Design System §9, same one already used by the Bank Accounts
-// form above and by the Add Property wizard).
-const TX_SERVICE_FILTER_OPTIONS = [
-  { value: 'ALL', label: 'All Services' },
-  { value: 'PMS', label: 'PMS' },
-  { value: 'Marketplace', label: 'Marketplace' },
-  { value: 'Screening', label: 'Screening' },
-];
-const TX_RANGE_OPTIONS = [
-  { value: '7', label: 'Last 7 Days' },
-  { value: '30', label: 'Last 30 Days' },
-  { value: '90', label: 'Last 90 Days' },
-  { value: 'all', label: 'All Time' },
-];
 
 // My Profile tab's Preferences card — none of these four have a real
 // per-user preference model in this codebase (LandlordProfile has no
@@ -366,13 +202,6 @@ const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
 const formatPrice = price => {
   const n = Number(price) || 0;
   return `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-};
-
-const formatOwnedSince = isoString => {
-  if (!isoString) return null;
-  const d = new Date(isoString);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 // e.g. 30 -> "30th", 1 -> "1st" — used for "billed on the Nth" against a real
@@ -398,7 +227,12 @@ function normalizeService(s) {
     requiresPayment: !!s.requires_payment_collection,
     requiresBankAccount: !!s.requires_payment_collection,
     owned: !!s.owned,
-    ownedSince: formatOwnedSince(s.owned_since),
+    // v2 Services tab — same fields as the PM catalog rows
+    short_description: s.short_description,
+    long_description: s.long_description,
+    rawPrice: s.price,
+    price_unit: s.price_unit,
+    owned_since: s.owned_since,
   };
 }
 
@@ -417,26 +251,15 @@ const S = {
   pageTitle:{ fontSize: 20, fontWeight: 700, color: C.txtPrimary, margin: '0 0 4px' },
   pageSub:  { fontSize: 13, color: C.txtMuted, margin: '0 0 20px' },
 
-  tabstrip: { display: 'flex', gap: 4, borderBottom: `1px solid ${C.cardBdr}`, marginBottom: 22 },
-  tab:      (active) => ({ padding: '10px 18px', fontSize: 13.5, fontWeight: 600, color: active ? C.txtPrimary : C.txtMuted, borderBottom: active ? `2px solid ${C.blue}` : '2px solid transparent', cursor: 'pointer' }),
 
   sectionHdr:  { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 0 14px' },
   sectionHdr2: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '26px 0 14px' },
   sectionH2: { fontSize: 15, fontWeight: 700, color: C.txtPrimary, margin: 0 },
   sectionCount: { fontSize: 12.5, color: C.txtMuted },
 
-  // Session 51 — Services tab section headers, redesigned to match the
-  // Figma exactly (serif title + inline pill + subtitle line + right-aligned
-  // link/caption). Scoped to this tab with its own "svc" prefix rather than
-  // changing the shared sectionHdr/sectionH2 above, which every other tab on
-  // this page still uses unchanged.
-  svcSectionHdr: { marginBottom: 16 },
   svcSectionTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' },
   svcSectionTitleRow: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   svcSectionH2: { fontFamily: F_SERIF, fontSize: 20, fontWeight: 600, color: C.txtPrimary, margin: 0 },
-  svcSectionPill: { background: C.greenLight, color: C.greenDark, fontSize: 11.5, fontWeight: 600, padding: '4px 13px', borderRadius: 20, whiteSpace: 'nowrap' },
-  svcSectionLink: { fontSize: 12.5, fontWeight: 700, color: C.navBg, cursor: 'pointer', whiteSpace: 'nowrap', background: 'none', border: 'none', fontFamily: F.sans, display: 'flex', alignItems: 'center', gap: 5 },
-  svcSectionCaption: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', color: C.txtMuted, whiteSpace: 'nowrap' },
   svcSectionSub: { fontSize: 13, color: C.txtSec, margin: '5px 0 0' },
 
   btnPrimary: { background: C.navBg, color: '#fff', border: 'none', padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: F.sans },
@@ -570,57 +393,6 @@ const S = {
   emptyH3:    { fontSize: 14.5, fontWeight: 700, color: C.txtPrimary, margin: '0 0 6px' },
   emptyP:     { fontSize: 12.5, color: C.txtMuted, maxWidth: 360, margin: '0 auto 18px', lineHeight: 1.6 },
 
-  // Session 51 — shown above the Included/Add-On card grid only when the
-  // real list is empty and the grid below has fallen back to sample cards
-  // (reviewer's Oct 3 "if data is there show it, else show sample data").
-  svcSampleNote: { fontSize: 11.5, color: C.txtMuted, margin: '-4px 0 12px', fontStyle: 'italic' },
-
-  // SERVICES — 3 per row. Reactivated this round (Session 50): these were
-  // built early, then superseded by a master-list+inspector-panel redesign
-  // that never referenced them, left as dead style code. Session 50's
-  // "Included with Your Plan" / "Add-Ons for Your Plan" sections (replacing
-  // that master list) now use them for real.
-  svcCard:  { background: C.cardBg, border: `1px solid ${C.cardBdr}`, borderRadius: 12, overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' },
-  svcMedia: { position: 'relative', height: 130, backgroundSize: 'cover', backgroundPosition: 'center' },
-  svcBody:  { padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 },
-  svcDesc:  { fontSize: 12.5, color: C.txtSec, lineHeight: 1.5, flex: 1 },
-
-  // Session 51 — horizontal scroll row + arrow nav, replacing the plain
-  // wrapping grid for "Included with Your Plan" / "Add-Ons for Your Plan" /
-  // "More From UrbanNest" (reviewer's Oct 3 ask). svcScrollRow is a flex row
-  // instead of a CSS grid so cards can overflow sideways; each card's own
-  // width (how many are visible "per page") is set per section via
-  // svcCardW3 below, spread onto svcCard at the map call site. ("Included
-  // with Your Plan" briefly moved to a plain 3-column wrapping grid — a
-  // since-removed svcGrid3 — then back to this same scroll-row approach,
-  // now sized with svcCardW3 like Add-On cards instead of its own
-  // since-removed svcCardW2, per the reviewer's explicit size-parity ask.)
-  // Session 51 — reviewer's Oct 3 fix: the arrows were overlapping the
-  // card edges (they floated at -14px, only barely outside the row, and
-  // the row itself ran the section's full width with nothing held back
-  // for them). svcScrollOuter now carves out a dedicated 42px gutter on
-  // each side — which is what actually "reduces the card lengths" per the
-  // request, since svcCardW3's percentage below is a share of svcScrollRow's
-  // own (now narrower) width — and the arrows sit fully inside that gutter
-  // (left:0/right:0) instead of overlapping the cards.
-  svcScrollOuter: { position: 'relative', padding: '0 42px' },
-  svcScrollRow: { display: 'flex', gap: 16, overflowX: 'auto', scrollBehavior: 'smooth', scrollSnapType: 'x proximity', paddingBottom: 2 },
-  svcCardW3: { flex: '0 0 calc((100% - 32px) / 3)', scrollSnapAlign: 'start' },
-  svcArrowBtn: { position: 'absolute', top: '50%', transform: 'translateY(-50%)', width: 34, height: 34, borderRadius: '50%', background: '#fff', border: `1px solid ${C.cardBdr}`, boxShadow: '0 2px 10px rgba(13,27,46,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 2, color: C.txtPrimary, fontSize: 15 },
-  svcArrowLeft:  { left: 0 },
-  svcArrowRight: { right: 0 },
-  svcArrowDisabled: { opacity: 0.3, cursor: 'default', boxShadow: 'none' },
-
-  // "Included with Your Plan" card compaction (svcMediaCompact/
-  // svcBodyCompact/svcSpecBoxCompact/svcDescClamp) — removed this round:
-  // the reviewer asked Included cards to match Add-On cards' size exactly
-  // and drop the spec box entirely, so Included now reuses the plain
-  // svcMedia/svcBody/svcDesc styles below unmodified, same as Add-On cards.
-  // Session 51 — reviewer's Oct 3 ask, point 2a: Add-On cards' title
-  // restricted to a single line (a plain one-line truncation, not the
-  // flex-box line-clamp pattern above, since a single line needs no
-  // vertical box trick — whiteSpace:'nowrap' alone does it).
-  svcTitleClamp: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   // Session 51 — reviewer's Oct 3 question: "is the button size/design the
   // same as Property's?" Checked `LandlordPortfolioPage.jsx`'s real
   // `propBtnDark`/`propBtnOut` (the "View Property"/"View Units" buttons)
@@ -634,86 +406,6 @@ const S = {
   svcBtnBuy:  { background: C.navBg, color: '#fff', border: 'none' },
   svcBtnView: { background: '#fff', border: `1px solid ${C.cardBdr}`, color: C.txtPrimary },
   svcBtnInCart: { background: C.greenLight, color: C.greenDark },
-  // Session 51 — reviewer's Oct 3 button-redesign ask, with a real
-  // Property-card screenshot as the reference. Two separate blue variants,
-  // not one, because the reviewer's own two points asked for different
-  // border treatment per section: Included's "View Details" (point 1b)
-  // only asked for the fill color, matching the screenshot's borderless
-  // primary button, so it keeps svcBtnBuy's `border: 'none'`; Add-On's buy
-  // button (point 2b) explicitly asked for "the button border line same as
-  // other buttons" on top of the color change, so it borrows the exact
-  // `1px solid cardBdr` every other (non-buy) button on this page already
-  // uses, rather than a new border color being invented for it.
-  svcBtnBlue: { background: C.blue, color: '#fff', border: 'none' },
-  svcBtnBlueBordered: { background: C.blue, color: '#fff', border: `1px solid ${C.cardBdr}` },
-  // Reviewer's Oct 3 follow-up: your real "Starter - Test" plan has 0
-  // included/add-on services, so every card you were looking at was a
-  // Sample fallback card — and those were forced to flat grey (svcBtnDisabled)
-  // on top of the blue above, which is why no blue showed. You chose "tint
-  // sample buttons blue too" over leaving them grey. First pass dimmed them
-  // via opacity — corrected per your "why dim, keep the buttons protected
-  // for sample" note: full-strength blue, same as the real button, no
-  // opacity fade. "Protected" (disabled attribute, not-allowed cursor, the
-  // "Sample service" tooltip, no click handler firing) is the only thing
-  // that still marks these as non-interactive.
-  svcBtnBlueDisabled: { background: C.blue, color: '#fff', border: 'none', cursor: 'not-allowed' },
-  svcBtnBlueBorderedDisabled: { background: C.blue, color: '#fff', border: `1px solid ${C.cardBdr}`, cursor: 'not-allowed' },
-  // Reviewer's Oct 3 follow-up, same principle extended to "Configure"/
-  // "Configure Service": those were also losing their real white background
-  // to the flat-grey svcBtnDisabled override. Same fix — stays visually
-  // identical to svcBtnView, only `cursor: not-allowed` added; `disabled`
-  // and the tooltip still make it fully non-interactive.
-  svcBtnViewDisabled: { background: '#fff', border: `1px solid ${C.cardBdr}`, color: C.txtPrimary, cursor: 'not-allowed' },
-
-  // Session 51 — richer card body to match the Figma exactly: a status
-  // pill overlaid bottom-left on the photo, a ribbon tag top-right, a
-  // serif title with an inline pill, a 3-chip spec/meta box, a divider,
-  // and (for add-ons) a price row before the footer button(s).
-  svcMediaStatusPill: { position: 'absolute', bottom: 10, left: 10, fontSize: 10.5, fontWeight: 700, padding: '5px 11px', borderRadius: 20, background: 'rgba(13,27,46,0.72)', color: '#fff', display: 'flex', alignItems: 'center', gap: 4 },
-  svcMediaRibbon: { position: 'absolute', top: 10, right: 10, fontSize: 10, fontWeight: 700, padding: '5px 12px', borderRadius: 20, background: 'rgba(255,255,255,0.92)', color: C.txtPrimary, letterSpacing: 0.2 },
-  svcMediaRibbonAccent: { background: C.greenLight, color: C.greenDark },
-  // svcTitleRow/svcInclPill (the "Included in Subscription" badge sitting
-  // beside the title) removed this round, per the reviewer's explicit ask —
-  // the title now renders alone, single-line (svcTitleClamp), same pattern
-  // Add-On cards already use.
-  svcTitleSerif: { fontFamily: F_SERIF, fontSize: 15, fontWeight: 600, color: C.txtPrimary, lineHeight: 1.25 },
-  // svcSpecBox/svcSpecLabel/svcSpecValue (Included cards' 3-chip meta box —
-  // Portfolio Cap/Signatures/SLA etc.) removed this round, per the
-  // reviewer's explicit ask to drop those inner containers entirely.
-  svcDivider: { borderTop: `1px solid ${C.cardBdr}`, margin: '2px 0' },
-  svcPriceRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  svcPriceBig: { fontFamily: F_SERIF, fontSize: 21, fontWeight: 600, color: C.txtPrimary },
-  svcPriceUnit: { fontSize: 11.5, fontWeight: 600, color: C.txtMuted, marginLeft: 4 },
-  svcPriceCaption: { fontSize: 10.5, fontWeight: 600, color: C.greenDark, whiteSpace: 'nowrap' },
-  svcBtnRow: { display: 'flex', gap: 8, marginTop: 2 },
-  svcBtnDisabled: { background: C.stdBg, color: C.txtMuted, cursor: 'not-allowed' },
-
-  // ── LISTING PROMOTION — vertical "advertisement" section (Session 50,
-  // point 4; redesigned Session 51 to match the Figma's own horizontal
-  // layout exactly: a left text block — badge/serif headline/subtext/
-  // divider/stats — beside a right column of two stacked buttons, over the
-  // Figma's own (blurred) marketplace photo. "Browse Active Inventory" is a
-  // real navigation to this app's actual Listings Overview route
-  // (/landlord-portal/listings, confirmed live in App.js), not a dead button.
-  promoAdSection: {
-    position: 'relative', borderRadius: 18, padding: '34px 40px', color: '#fff', overflow: 'hidden',
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 36, flexWrap: 'wrap',
-    backgroundImage: `linear-gradient(120deg, rgba(10,22,40,0.90) 0%, rgba(16,30,50,0.88) 55%, rgba(22,40,64,0.86) 100%), url(${imgPromoBannerBg})`,
-    backgroundSize: 'cover', backgroundPosition: 'center',
-  },
-  promoAdLeft: { flex: '1 1 420px', minWidth: 0 },
-  promoAdBadge: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: C.heroBadgeTx, background: C.heroBadgeBg, padding: '5px 14px', borderRadius: 20, display: 'inline-block' },
-  promoAdHeadline: { fontFamily: F_SERIF, fontSize: 30, fontWeight: 700, lineHeight: 1.25, maxWidth: 560, margin: '14px 0 10px' },
-  promoAdSub: { fontSize: 13, color: 'rgba(255,255,255,0.74)', lineHeight: 1.6, maxWidth: 540, marginBottom: 16 },
-  promoAdDivider: { borderTop: '1px solid rgba(255,255,255,0.18)', marginBottom: 16, maxWidth: 560 },
-  promoAdStatsRow: { display: 'flex', gap: 34 },
-  promoAdStat: { textAlign: 'left' },
-  promoAdStatValue: { fontFamily: F_SERIF, fontSize: 25, fontWeight: 700 },
-  promoAdStatLabel: { fontSize: 9.5, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: 'rgba(255,255,255,0.52)', marginTop: 3 },
-  promoAdRight: { display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0, width: 250 },
-  promoAdCta: { background: '#fff', color: C.navBg, border: 'none', padding: '13px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: F.sans, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  promoAdCtaSecondary: { background: 'rgba(255,255,255,0.10)', color: '#fff', border: '1px solid rgba(255,255,255,0.24)', padding: '13px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: F.sans, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  promoAdActiveNote: { fontSize: 11.5, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
 
   // Explore Plans catalog modal, redesigned — half-page-size, grid of
   // attractive "campaign" cards instead of the old plain row list.
@@ -758,31 +450,6 @@ const S = {
   planDetailPrice: { fontSize: 22, fontWeight: 700, color: C.txtPrimary },
   planDetailPriceSub: { fontSize: 10.5, color: C.txtMuted },
 
-  // ── External marketing teaser (Session 50, point 5) — Renters Insurance /
-  // Grocery / Transportation-style upcoming programs. Nothing backing these
-  // exists anywhere in this codebase (checked before building — no model,
-  // no endpoint) so every card here is explicitly sample/"Coming Soon",
-  // never a real purchasable item.
-  // Session 51 — redesigned with a photo banner (Figma's own cropped
-  // photos, same as the service cards above) and a top-right "Coming Soon"
-  // pill on the photo instead of inline next to the title, matching the
-  // Figma's card anatomy for this section exactly.
-  // Session 51 — same horizontal scroll-row treatment as the Included/Add-On
-  // sections (reviewer's Oct 3 arrow-nav ask), reusing svcScrollRow/
-  // svcArrowBtn so all three sections' arrows look and behave identically.
-  // extCardW3 mirrors svcCardW3's 3-per-view math.
-  extCardW3: { flex: '0 0 calc((100% - 32px) / 3)', scrollSnapAlign: 'start' },
-  extCard: { background: C.cardBg, border: `1px solid ${C.cardBdr}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
-  extMedia: { position: 'relative', height: 122, backgroundSize: 'cover', backgroundPosition: 'center' },
-  extComingSoonPill: { position: 'absolute', top: 10, right: 10, fontSize: 9, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', padding: '5px 11px', borderRadius: 20, background: 'rgba(255,255,255,0.92)', color: C.txtPrimary, whiteSpace: 'nowrap' },
-  extBody: { padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 },
-  extIconWrap: { width: 38, height: 38, borderRadius: 9, background: C.blueLight, color: C.blueDark, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 },
-  extTitleRow: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 2 },
-  extTitle: { fontFamily: F_SERIF, fontSize: 15.5, fontWeight: 700, color: C.txtPrimary, lineHeight: 1.25 },
-  extTag: { fontSize: 10.5, fontWeight: 600, color: C.txtMuted, margin: '1px 0 0 48px' },
-  extDesc: { fontSize: 12, color: C.txtSec, lineHeight: 1.5, flex: 1, marginTop: 2 },
-  extBtn: { marginTop: 8, background: 'none', border: `1px solid ${C.cardBdr}`, color: C.txtMuted, padding: '9px 0', borderRadius: 8, fontSize: 11, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', cursor: 'not-allowed', fontFamily: F.sans, width: '100%' },
-
   // MODALS
   overlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(13,27,46,0.55)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '48px 20px', overflowY: 'auto', zIndex: 1000 },
 
@@ -796,33 +463,10 @@ const S = {
   checkboxRow: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: C.txtPrimary, margin: '4px 0 20px' },
   modalActions: { display: 'flex', justifyContent: 'flex-end', gap: 10 },
 
-  svcModal:      { background: '#fff', borderRadius: 12, width: 760, maxWidth: '100%', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.25)' },
-  svcModalHero:  { position: 'relative', height: 200, backgroundSize: 'cover', backgroundPosition: 'center', display: 'flex', alignItems: 'flex-end' },
-  svcModalHeroPlaceholder: { background: C.navBg },
-  svcModalHeroTitle: { color: '#fff', fontSize: 24, fontWeight: 700, padding: '18px 24px', textShadow: '0 2px 8px rgba(0,0,0,0.4)' },
-  svcModalClose: { position: 'absolute', top: 14, right: 14, width: 30, height: 30, borderRadius: '50%', background: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, cursor: 'pointer', border: 'none' },
-  svcModalBody:  { display: 'flex' },
-  svcModalLeft:  { flex: 1.5, padding: '22px 24px', borderRight: `1px solid ${C.cardBdr}` },
-  svcModalRight: { flex: 1, padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 16 },
-  metaLabel: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: C.txtMuted, marginBottom: 4 },
-  bodyLabel: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: C.txtMuted, margin: '0 0 6px' },
-  bodyText:  { fontSize: 13, lineHeight: 1.6, color: C.txtPrimary, margin: '0 0 18px' },
-  statusPillOwned: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, padding: '5px 12px', borderRadius: 20, background: C.greenLight, color: C.greenDark },
-  statusPillNotOwned: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, padding: '5px 12px', borderRadius: 20, background: C.stdBg, color: C.txtMuted },
-  flagChip: { fontSize: 11.5, fontWeight: 600, padding: '4px 9px', borderRadius: 6, display: 'inline-block' },
-  flagChipYes: { background: C.amberLight, color: C.amber },
-  flagChipNo:  { background: C.stdBg, color: C.txtMuted },
   flagChipPending: { background: C.blueLight, color: C.blueDark, border: `1px dashed ${C.cardBdr}` },
-  priceBig: { fontSize: 22, fontWeight: 700, color: C.txtPrimary },
-  priceUnit:{ fontSize: 12, fontWeight: 600, color: C.txtMuted },
-  svcModalFooter: { padding: '16px 24px', borderTop: `1px solid ${C.cardBdr}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  svcModalFooterNote: { fontSize: 11.5, color: C.txtMuted, maxWidth: 380, lineHeight: 1.5 },
 
   footer: { textAlign: 'center', fontSize: 11, color: C.txtMuted, padding: '16px 0', borderTop: `1px solid ${C.cardBdr}`, margin: '20px 0 0' },
 
-  // SUBSCRIPTION & BILLING (Phase 3, Session 49)
-  subBanner: { background: C.blueLight, border: `1px solid ${C.blueDark}22`, borderRadius: 10, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20 },
-  subBannerText: { fontSize: 12.5, color: C.txtPrimary, lineHeight: 1.5 },
   planGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14 },
   planCard: (current) => ({ background: C.cardBg, border: `1.5px solid ${current ? C.green : C.cardBdr}`, borderRadius: 12, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8 }),
   planCardName: { fontSize: 15, fontWeight: 700, color: C.txtPrimary },
@@ -873,54 +517,7 @@ const S = {
   promoModal: { background: '#fff', borderRadius: 12, width: 640, maxWidth: '100%', padding: 24, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.25)' },
   promoPlanRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '14px 4px', borderBottom: `1px solid ${C.cardBdr}` },
 
-  // ── Full visual rebuild (Session 49) — stat tiles, richer plan hero, ─────
-  // master-list + inspector panel for Services, and clearly-marked sample
-  // cards for the two sections with no real backend yet (Payment Methods,
-  // Billing History — this codebase has no payment gateway/invoice-read
-  // endpoint wired for Landlord). Reconciles the Figma's "Provisioned Suite /
-  // Service Inspection" structure and stat-tile row against the REAL
-  // landlordTokens.js palette + Inter font — not the Figma's own navy/serif
-  // tokens, per §3c of the Figma review doc ("use the real UrbanNest design
-  // system as much as possible").
-  statRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 22 },
-  // Session 51 — reviewer's Oct 3 "reduce the stats cards height by 20%".
-  // Kept the icon size and the big number's font size untouched (that
-  // number is the whole point of the tile) and took the ~20% out of
-  // whitespace instead: padding 16/18 → 12/16, the internal gap 6 → 5, and
-  // the caption line clamped to 1 line (it was wrapping to 2 lines on
-  // several tiles — "1 included, 0 add-ons purchased" — which was the
-  // single biggest remaining height variable once the padding/gap settled).
-  // Reviewer's Oct 3 ask: match the colored-left-border accent pattern
-  // from `LandlordListingsOverview.jsx`'s real `statCard(accent)` —
-  // confirmed, scoped to just that one visual detail (icon badge, uppercase
-  // label, serif value, and the subtext caption all stay exactly as they
-  // were; Listings' own tiles have none of those). `statTile` becomes a
-  // function the same way Listings' `statCard` is, taking the accent color;
-  // each of the 5 tiles passes its own existing icon-tint foreground color
-  // (confirmed) so the border and the icon badge stay visually paired.
-  // Reviewer's Oct 3 ask: a second ~20% height cut on top of the one done a
-  // few rounds back — same approach, more whitespace out rather than
-  // touching statValue's font size (still the one thing this page has kept
-  // untouched across every height-reduction round so far). Tile padding
-  // 12px/16px → 8px/14px, inter-element gap 5→3, and the icon badge shrunk
-  // 30px → 24px (also the single biggest remaining contributor to the top
-  // row's height) — no live render in this session to measure the exact
-  // pixel result, so this is a close estimate from the CSS box model, same
-  // as every prior height-reduction round.
-  // Gradient Option A (reviewer pick, Session 51 follow-up): a subtle
-  // background wash from white into a light tint of the tile's own accent,
-  // using the same light color each tile's statIconTint already carries —
-  // no new color introduced. Border-left accent and icon stay as before.
-  statTile: (accent, light) => ({ background: light ? `linear-gradient(135deg, ${C.cardBg} 55%, ${light} 160%)` : C.cardBg, border: `1px solid ${C.cardBdr}`, borderLeft: `3px solid ${accent}`, borderRadius: 12, padding: '8px 14px', display: 'flex', flexDirection: 'column', gap: 3 }),
-  statTileTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  statLabel: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: C.txtMuted },
   statIcon: { width: 24, height: 24, borderRadius: 7, background: C.blueLight, color: C.blueDark, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0 },
-  // Session 51 — soft colored icon badge per tile, matching the Figma's own
-  // (subtle) per-tile tint instead of one repeated blue. Same shape/size as
-  // the original statIcon, just a swappable background/color pair.
-  statIconTint: (bg, fg) => ({ width: 24, height: 24, borderRadius: 7, background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0 }),
-  statValue: { fontFamily: F_SERIF, fontSize: 25, fontWeight: 700, color: C.txtPrimary },
-  statSub: { fontSize: 11.5, color: C.txtMuted, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden', textOverflow: 'ellipsis' },
 
   chipIncluded: { fontSize: 11, fontWeight: 600, padding: '4px 10px', borderRadius: 20, background: C.blueLight, color: C.blueDark },
   chipAddon: { fontSize: 11, fontWeight: 600, padding: '4px 10px', borderRadius: 20, background: C.amberLight, color: C.amber },
@@ -1128,11 +725,6 @@ const S = {
   pmCol: { minWidth: 0 },
   pmColLabelRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 },
   pmColLabel: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', color: C.txtMuted, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  // "Sample" watermark (ARCH_028 convention) — still used by the Listing
-  // Promotion catalog's sample cards; no longer used by Linked Bank
-  // Accounts, since Bank Accounts is now wired to the real OwnerBankAccount
-  // model (bankAccounts is shared, real, fetched state, not mock data).
-  pmSamplePill: { fontSize: 9, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', padding: '2px 8px', borderRadius: 20, background: C.stdBg, color: C.txtMuted, whiteSpace: 'nowrap', flexShrink: 0 },
 
   pmCreditCard: { position: 'relative', background: `linear-gradient(135deg, ${C.navBg} 0%, #142238 100%)`, borderRadius: 14, padding: '20px 22px', color: '#fff', minHeight: 150, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(10,22,40,0.25)' },
   pmCardType: { fontSize: 10, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: 'rgba(255,255,255,0.55)' },
@@ -1186,106 +778,12 @@ const S = {
   bhPageBtn: { width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.cardBdr}`, background: '#fff', fontSize: 12, color: C.txtSec, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'not-allowed', fontFamily: F.sans },
   bhPageBtnActive: { background: C.navBg, color: '#fff', borderColor: C.navBg, cursor: 'default' },
 
-  // ─── TRANSACTIONS TAB (Session 52) ───────────────────────────────────────
-  // New 4th tab, matching the reviewer's attached Figma structurally (scope
-  // badge, 3 stat cards, filter toolbar, Billing Activity table + Transaction
-  // Detail side panel) but in the real landlordTokens.js palette/Inter font
-  // — not the Figma's own navy/serif tokens — per the same "colors per our
-  // existing design system, structure per Figma" split already settled for
-  // every other tab on this page (§3c of the review doc), and per this
-  // round's own instruction ("only change with respect to colour
-  // combination... as per existing landlord design philosophy"). Deliberately
-  // does NOT repeat the Figma's own page-level breadcrumb/H1 ("Account
-  // Settings > Transactions" / a big serif "Transactions" heading) — that's
-  // page chrome from the Figma's standalone mockup frame, already decided
-  // out of scope for every tab on this page (the shared "Settings" H1 + tab
-  // strip above already serves that role) — flagged in the review doc as the
-  // one deliberate structural deviation, same as every prior round's.
-  txIntroRow: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 18 },
-  txIntroSub: { fontSize: 12.5, color: C.txtMuted, maxWidth: 520, margin: 0, lineHeight: 1.5 },
-  txScopeBadge: { display: 'flex', alignItems: 'center', gap: 8, background: C.cardBg, border: `1px solid ${C.cardBdr}`, borderRadius: 10, padding: '8px 14px', whiteSpace: 'nowrap' },
-  txScopeIcon: { width: 26, height: 26, borderRadius: 7, background: C.blueLight, color: C.blueDark, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 },
-  txScopeLabel: { fontSize: 9.5, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', color: C.txtMuted },
-  txScopeValue: { fontSize: 12, fontWeight: 700, color: C.txtPrimary, marginTop: 1 },
-
-  txStatRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 20 },
   // Oct 4 ask: these 3 stat cards now reuse the Services tab's own
   // statTile/statTileTop/statLabel/statIconTint/statValue/statSub pattern
   // (defined further up near the stat-row styles) instead of a tx-specific
   // copy, so the old txStatCard/txStatCardHdr/txStatLabel/txStatIconWrap/
   // txStatValueRow/txStatValue/txStatDelta/txStatSub/txStatSubOk styles
   // they used are removed here as dead code.
-
-  txCardMini: { display: 'flex', alignItems: 'center', gap: 9, marginTop: 1 },
-  txCardMiniIcon: { width: 30, height: 30, borderRadius: 7, background: C.navBg, color: '#fff', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  txCardMiniBrand: { fontSize: 13, fontWeight: 700, color: C.txtPrimary },
-  txCardMiniMeta: { fontSize: 11, color: C.txtMuted, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 },
-
-  txToolbarRow: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 },
-  txSearchWrap: { position: 'relative', flex: 1, minWidth: 220 },
-  txSearchIcon: { position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: C.txtMuted },
-  txSearchInput: { width: '100%', boxSizing: 'border-box', padding: '9px 12px 9px 34px', border: `1px solid ${C.cardBdr}`, borderRadius: 8, fontSize: 12.5, fontFamily: F.sans, color: C.txtPrimary, background: C.cardBg },
-  txServiceDropdownWrap: { width: 160, flexShrink: 0 },
-  txRangeDropdownWrap: { width: 150, flexShrink: 0 },
-
-  txLayout: { display: 'grid', gridTemplateColumns: '1fr 360px', gap: 18, alignItems: 'flex-start' },
-
-  txTableCard: { background: C.cardBg, border: `1px solid ${C.cardBdr}`, borderRadius: 12, padding: '22px 24px', minWidth: 0 },
-
-  txTable: { width: '100%', borderCollapse: 'collapse', marginTop: 4 },
-  txTh: { textAlign: 'left', fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: C.txtMuted, padding: '10px 10px', borderBottom: `1px solid ${C.cardBdr}` },
-  // Selected-row tint reduced to a low-alpha wash of the same blueLight
-  // (20% opacity) rather than the solid pill color, per the reviewer's own
-  // "very very light and subtle" — same hex+alpha convention already used
-  // for this tab's gradient washes (e.g. txDetailCard), just a lower value.
-  // Hover reuses the same blue family at half that alpha (10%), so an
-  // unselected row previews lighter than a selected one on mouseover.
-  txRow: (active, hovered) => ({ cursor: 'default', background: active ? `${C.blueLight}33` : hovered ? `${C.blueLight}1A` : 'transparent' }),
-  txTd: { fontSize: 12.5, color: C.txtPrimary, padding: '13px 10px', borderBottom: `1px solid ${C.cardBdr}`, verticalAlign: 'top' },
-  txRef: { fontSize: 11, color: C.txtMuted, fontFamily: 'monospace', letterSpacing: 0.2 },
-  txAmountTd: (negative) => ({ fontSize: 12.5, color: negative ? C.red : C.txtPrimary, padding: '13px 10px', borderBottom: `1px solid ${C.cardBdr}`, verticalAlign: 'top', textAlign: 'right' }),
-  txViewIconBtn: (active) => ({ width: 28, height: 28, borderRadius: 6, border: `1px solid ${active ? C.navBg : C.cardBdr}`, background: active ? C.blueLight : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: active ? C.navBg : C.blue, cursor: 'pointer', flexShrink: 0 }),
-  txEmptyRow: { padding: '28px 10px', textAlign: 'center', color: C.txtMuted, fontSize: 12.5 },
-
-  txFooterRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${C.cardBdr}`, fontSize: 12, color: C.txtMuted, flexWrap: 'wrap' },
-  txPagination: { display: 'flex', alignItems: 'center', gap: 6 },
-  txPageBtn: { width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.cardBdr}`, background: '#fff', fontSize: 12, color: C.txtSec, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'not-allowed', fontFamily: F.sans },
-  txPageBtnActive: { background: C.navBg, color: '#fff', borderColor: C.navBg, cursor: 'default' },
-
-  // Same gradient wash recipe already used by Subscription & Billing's
-  // Allocated Capacity/Current Plan/Billing Breakdown/Listing Promotion
-  // cards (`acCard` etc.) — reused here verbatim for the first color stop
-  // so this panel matches that established look; the second stop swaps to
-  // red for a Refunded transaction instead of green, consistent with this
-  // panel's own existing status-aware badge/icon treatment (not part of
-  // the Allocated Capacity reference, a deliberate extension flagged here).
-  txDetailCard: (refunded) => ({ background: `linear-gradient(160deg, #ffffff 0%, ${C.blueLight}45 55%, ${refunded ? C.redLight : C.greenLight}45 100%)`, border: `1px solid ${C.cardBdr}`, borderRadius: 12, padding: '20px 22px', position: 'sticky', top: 16 }),
-  txDetailTopRow: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
-  // gap bumped 8 -> 24 this round: reviewer asked to bring "View Details"
-  // down by one line from the icon above it, so the extra ~16px (one
-  // text-line's worth at this panel's scale) is added as flex gap rather
-  // than a margin on the button itself, keeping the icon's own position fixed.
-  txDetailHdrRight: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 24, flexShrink: 0 },
-  txDetailBadge: (refunded) => ({ fontSize: 10, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', color: refunded ? C.red : C.greenDark, display: 'flex', alignItems: 'center', gap: 5 }),
-  txDetailIconWrap: (refunded) => ({ width: 34, height: 34, borderRadius: 8, background: refunded ? C.redLight : C.greenLight, color: refunded ? C.red : C.greenDark, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }),
-  txDetailTitle: { fontFamily: F_SERIF, fontSize: 16, fontWeight: 600, color: C.txtPrimary, margin: '2px 0 3px', lineHeight: 1.25 },
-  txDetailRef: { fontSize: 11, color: C.txtMuted, fontFamily: 'monospace' },
-
-  txDetailInfoBox: { background: '#f8f9fb', border: `1px solid ${C.cardBdr}`, borderRadius: 10, padding: '12px 14px', margin: '16px 0', display: 'flex', flexDirection: 'column', gap: 9 },
-  txDetailInfoRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  txDetailInfoLabel: { fontSize: 11.5, color: C.txtMuted, display: 'flex', alignItems: 'center', gap: 6 },
-  txDetailInfoValue: { fontSize: 12, fontWeight: 600, color: C.txtPrimary, textAlign: 'right' },
-
-  txBreakdownLabel: { fontSize: 10, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', color: C.txtMuted, marginBottom: 8, marginTop: 4 },
-  txBreakdownRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12.5, color: C.txtSec, padding: '6px 0' },
-  txTotalRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8f9fb', borderRadius: 8, padding: '10px 12px', marginTop: 8 },
-  txTotalLabel: { fontSize: 12.5, fontWeight: 700, color: C.txtPrimary },
-  txTotalValue: (negative) => ({ fontFamily: F_SERIF, fontSize: 17, fontWeight: 700, color: negative ? C.red : C.txtPrimary }),
-
-  txBtnPrimary: { width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: C.navBg, color: '#fff', border: 'none', padding: '11px 16px', borderRadius: 8, fontSize: 12.5, fontWeight: 700, letterSpacing: 0.3, cursor: 'not-allowed', fontFamily: F.sans, marginTop: 16 },
-  txBtnOutline: { width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#fff', color: C.navBg, border: `1px solid ${C.cardBdr}`, padding: '10px 16px', borderRadius: 8, fontSize: 12.5, fontWeight: 700, letterSpacing: 0.3, cursor: 'not-allowed', fontFamily: F.sans, marginTop: 8 },
-
-  txSecurityNote: { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 10.5, color: C.txtMuted, lineHeight: 1.5, background: '#f8f9fb', borderRadius: 8, padding: '10px 12px', marginTop: 16 },
 
   // (The old "master list + inspector panel" Services-tab styles —
   // svcTwoCol/svcListCol/svcListCard/svcListRow/svcListIcon/svcListName/
@@ -1351,54 +849,7 @@ const S = {
 
   profSampleTag: { fontSize: 8.5, fontWeight: 700, letterSpacing: 0.3, color: C.txtMuted, background: C.stdBg, padding: '2px 7px', borderRadius: 20, textTransform: 'uppercase' },
 
-  // ── Integrations tab (Figma, Oct 2026) ──────────────────────────────────
-  // None of these connections (Stripe, QuickBooks/Xero, SendGrid, Twilio) or
-  // the webhooks/API-key banner are wired to any real backend integration —
-  // settings.py only holds placeholder Stripe env keys, nothing is
-  // implemented for the others. So every account id, sync time, and
-  // delivery figure below is static sample content straight from the Figma
-  // mock, and every action button is disabled with an ARCH_017 tooltip,
-  // same convention as the Security & Credentials card on My Profile.
-  intgIntroRow: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 20 },
-  intgIntroSub: { fontSize: 12.5, color: C.txtMuted, maxWidth: 560, margin: 0, lineHeight: 1.5 },
-  intgStatBadgeRow: { display: 'flex', gap: 10, flexWrap: 'wrap' },
-  intgStatBadge: { display: 'flex', alignItems: 'center', gap: 10, background: C.cardBg, border: `1px solid ${C.cardBdr}`, borderRadius: 10, padding: '10px 16px', whiteSpace: 'nowrap' },
-  intgStatIcon: (bg, fg) => ({ width: 36, height: 36, borderRadius: 10, background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }),
-  intgStatValue: { fontFamily: F_SERIF, fontSize: 17, fontWeight: 700, color: C.txtPrimary, lineHeight: 1.2 },
-  intgStatCaption: { fontSize: 10.5, color: C.txtMuted, lineHeight: 1.3, marginTop: 1, maxWidth: 72 },
 
-  intgGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 },
-  intgCard: { background: C.cardBg, border: `1px solid ${C.cardBdr}`, borderRadius: 12, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 },
-  intgCardHeadRow: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  intgCardIconTitleRow: { display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 },
-  intgIconBox: { width: 44, height: 44, borderRadius: 10, background: C.stdBg, color: C.txtPrimary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, flexShrink: 0 },
-  intgEyebrow: { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: C.txtMuted, marginBottom: 3 },
-  intgTitle: { fontFamily: F_SERIF, fontSize: 19, fontWeight: 700, color: C.txtPrimary, lineHeight: 1.25, margin: 0 },
-  intgStatusPill: (connected) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 700, padding: '4px 10px', borderRadius: 20, background: connected ? C.greenLight : C.stdBg, color: connected ? C.greenDark : C.txtSec, whiteSpace: 'nowrap', flexShrink: 0 }),
-
-  intgInfoBox: { background: '#f8f9fb', borderRadius: 8, padding: '11px 14px', display: 'flex', flexDirection: 'column', gap: 9 },
-  intgInfoRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 12 },
-  intgInfoLabel: { color: C.txtSec },
-  intgInfoValueMono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: C.txtPrimary, fontWeight: 600 },
-  intgInfoValueText: { fontSize: 12, fontWeight: 700, color: C.txtPrimary },
-  intgInfoValueOk: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: C.greenDark },
-  intgInfoNotice: { display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 12, color: C.txtSec, lineHeight: 1.5 },
-  intgInfoNoticeIcon: { color: C.txtMuted, fontSize: 14, marginTop: 1, flexShrink: 0 },
-  intgBarTrack: { width: 70, height: 6, background: '#fff', borderRadius: 20, overflow: 'hidden', flexShrink: 0 },
-  intgBarFill: (pct) => ({ width: `${pct}%`, height: '100%', background: C.greenDark, borderRadius: 20 }),
-
-  intgBtnRow: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 2, flexWrap: 'wrap' },
-  intgDangerLink: { background: 'none', border: 'none', padding: 0, color: C.red, fontSize: 12.5, fontWeight: 600, cursor: 'not-allowed', fontFamily: F.sans, display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto' },
-
-  intgDevBanner: { background: C.navBg, borderRadius: 14, padding: '26px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' },
-  intgDevEyebrowRow: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 },
-  intgDevTag: { background: 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 10, fontWeight: 700, letterSpacing: 0.5, padding: '3px 10px', borderRadius: 6, textTransform: 'uppercase' },
-  intgDevVersion: { color: C.heroSubTx, fontSize: 11, fontWeight: 600, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },
-  intgDevTitle: { fontFamily: F_SERIF, fontSize: 22, fontWeight: 700, color: '#fff', margin: '0 0 6px' },
-  intgDevDesc: { fontSize: 12.5, color: C.heroSubTx, lineHeight: 1.55, maxWidth: 580, margin: 0 },
-  intgDevBtnRow: { display: 'flex', gap: 10, flexShrink: 0 },
-  intgDevBtnGhost: { background: 'transparent', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'not-allowed', fontFamily: F.sans, display: 'inline-flex', alignItems: 'center', gap: 7 },
-  intgDevBtnSolid: { background: 'rgba(255,255,255,0.14)', border: 'none', color: '#fff', padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'not-allowed', fontFamily: F.sans, display: 'inline-flex', alignItems: 'center', gap: 7 },
 };
 
 // ─── Bank Account modal (Add / Edit) ──────────────────────────────────────────
@@ -1503,74 +954,6 @@ function BankAccountModal({ account, hasOtherAccounts, holderName, saving, error
           <button style={{ ...S.btnPrimary, opacity: saving ? 0.6 : 1 }} onClick={() => onSave(form)} disabled={saving || !form.bank_name || (!isEdit && !form.account_number)}>
             {saving ? 'Saving…' : 'Save Bank Account'}
           </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Service detail modal ─────────────────────────────────────────────────────
-function ServiceDetailModal({ service, inCart, onClose, onAddToCart }) {
-  const heroStyle = service.image
-    ? { ...S.svcModalHero, backgroundImage: `url(${service.image})` }
-    : { ...S.svcModalHero, ...S.svcModalHeroPlaceholder };
-
-  return (
-    <div style={S.overlay} onClick={onClose}>
-      <div style={S.svcModal} onClick={e => e.stopPropagation()}>
-        <div style={heroStyle}>
-          <button style={S.svcModalClose} onClick={onClose} aria-label="Close">✕</button>
-          <div style={S.svcModalHeroTitle}>{service.name}</div>
-        </div>
-        <div style={S.svcModalBody}>
-          <div style={S.svcModalLeft}>
-            <div style={S.bodyLabel}>Short Description</div>
-            <p style={S.bodyText}>{service.shortDesc}</p>
-            <div style={S.bodyLabel}>Detailed Description</div>
-            <p style={S.bodyText}>{service.longDesc}</p>
-          </div>
-          <div style={S.svcModalRight}>
-            <div>
-              <div style={S.metaLabel}>Your Status</div>
-              {service.owned
-                ? <span style={S.statusPillOwned}>✓ Owned{service.ownedSince ? ` since ${service.ownedSince}` : ''}</span>
-                : <span style={S.statusPillNotOwned}>○ Not Purchased</span>}
-            </div>
-            <div>
-              <div style={S.metaLabel}>Requires Payment to Activate</div>
-              <span style={{ ...S.flagChip, ...(service.requiresPayment ? S.flagChipYes : S.flagChipNo) }}>
-                {service.requiresPayment ? 'Yes' : 'No'}
-              </span>
-            </div>
-            <div>
-              <div style={S.metaLabel}>Requires Bank Account</div>
-              <span style={{ ...S.flagChip, ...(service.requiresBankAccount ? S.flagChipYes : S.flagChipNo) }}>
-                {service.requiresBankAccount ? 'Yes' : 'No'}
-              </span>
-            </div>
-            <div>
-              <div style={S.metaLabel}>Pricing Model</div>
-              <div style={S.priceBig}>{service.price} <span style={S.priceUnit}>{service.priceUnit}</span></div>
-            </div>
-          </div>
-        </div>
-        <div style={S.svcModalFooter}>
-          <div style={S.svcModalFooterNote}>
-            {service.owned
-              ? 'Already on your account. To use it on a specific unit, add it from that unit’s page.'
-              : inCart
-              ? 'This is in your cart — open the Cart to review and confirm the purchase.'
-              : 'Adds this to your cart. Nothing is purchased until you confirm from the Cart — you’ll choose which units it applies to separately, from each unit’s page.'}
-          </div>
-          {!service.owned && (
-            <button
-              style={inCart ? { ...S.btnPrimary, ...S.svcBtnInCart } : S.btnPrimary}
-              disabled={inCart}
-              onClick={() => onAddToCart(service)}
-            >
-              {inCart ? '✓ In Cart' : 'Add to Cart'}
-            </button>
-          )}
         </div>
       </div>
     </div>
@@ -1689,28 +1072,6 @@ function PlanDetailModal({ plan, visual, purchasing, onClose, onPurchase }) {
   );
 }
 
-// Session 51 — horizontal card-row navigation (reviewer's Oct 3 ask: "left
-// and right arrows for horizontal navigation across the sections Included
-// with Your Plan, Add-On's and More From UrbanNest"). One small hook,
-// reused for all three sections, tracks whether a card row is scrolled to
-// its start/end so the matching arrow can dim out — reading the real DOM
-// scroll position rather than a separate page-counter that could drift
-// out of sync with what's actually on screen.
-function useHScrollEdges(ref, deps) {
-  const [edges, setEdges] = useState({ atStart: true, atEnd: true });
-  const update = () => {
-    const el = ref.current;
-    if (!el) return;
-    setEdges({
-      atStart: el.scrollLeft <= 2,
-      atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
-    });
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  React.useEffect(update, deps);
-  return [edges, update];
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function LandlordSettingsPage() {
   const navigate = useNavigate();
@@ -1744,28 +1105,6 @@ export default function LandlordSettingsPage() {
     }
   }, [bankAccounts, selectedBankId]);
 
-  // Round 9 — the Bank Accounts content block's left edge is measured to
-  // line up with the "Bank Accounts" tab label itself (not the page's
-  // standard left padding, which is where the tab strip and "Settings"
-  // title sit). Measured live off the DOM rather than a hardcoded pixel
-  // value, so it won't drift if the tab label, font, or earlier tabs ever
-  // change.
-  const bankTabRef = React.useRef(null);
-  const tabstripRef = React.useRef(null);
-  const [bankRowOffset, setBankRowOffset] = useState(0);
-  React.useLayoutEffect(() => {
-    if (activeTab !== 'bank') return;
-    function measure() {
-      if (!bankTabRef.current || !tabstripRef.current) return;
-      const tabRect = bankTabRef.current.getBoundingClientRect();
-      const stripRect = tabstripRef.current.getBoundingClientRect();
-      setBankRowOffset(Math.max(0, tabRect.left - stripRect.left));
-    }
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [activeTab, bankAccountsLoading, bankAccountsError, bankAccounts.length]);
-
   const [rawServices, setServices] = useState([]);
   const { options: billingOptions } = useBillingOptions();
   const services = useMemo(() => rawServices.map(s => (s.priceUnitCode
@@ -1776,40 +1115,6 @@ export default function LandlordSettingsPage() {
   // Second pop-up from the Listing Promotion catalog modal's "Details"
   // button (Session 50, point 4) — a ListingPromotionPlan object, or null.
   const [openPlanDetail, setOpenPlanDetail] = useState(null);
-
-  // ─── TRANSACTIONS (Session 52) ──────────────────────────────────────────
-  const [txQuery, setTxQuery] = useState('');
-  const [txService, setTxService] = useState('ALL');
-  const [txRange, setTxRange] = useState('30');
-  const [txSelected, setTxSelected] = useState(TRANSACTIONS[0].id);
-  const [txHoverId, setTxHoverId] = useState(null);
-  // Computed every render rather than memoized — 4 rows, the cost is
-  // negligible, and useMemo isn't already imported anywhere on this page.
-  const txFilteredRows = TRANSACTIONS.filter(t => {
-    const q = txQuery.trim().toLowerCase();
-    if (q && !(t.desc.toLowerCase().includes(q) || t.id.toLowerCase().includes(q))) return false;
-    if (txService !== 'ALL' && t.service !== txService) return false;
-    const days = (TX_ANCHOR_DATE - new Date(t.date)) / 86400000;
-    if (days > TX_RANGE_DAYS[txRange]) return false;
-    return true;
-  });
-  const txDetail = TRANSACTIONS.find(t => t.id === txSelected) || null;
-  // Real, client-side CSV export of whatever's currently filtered/visible —
-  // no backend needed for this one, unlike the PDF receipt below.
-  const handleTxExportCsv = () => {
-    const header = ['Date', 'Transaction', 'Service', 'Reference', 'Amount', 'Status'];
-    const rows = txFilteredRows.map(t => [t.dateLabel, t.label, t.service, t.id, t.amount.toFixed(2), t.status]);
-    const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `urbannest-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
 
   // ─── SUBSCRIPTION & BILLING (Phase 3, Session 49) ──────────────────────────
   // `country` isn't collected anywhere on this page today (Landlord has one
@@ -1989,9 +1294,16 @@ export default function LandlordSettingsPage() {
     };
   };
 
-  const addToCart = service => {
-    addItem(serviceToCartItem(service));
+  // v2 Services tab: adding a service opens the cart, and its line reads like the PM one ($0.00 / unit)
+  const addServiceToCart = card => {
+    const service = services.find(s => s.id === card.id);
+    if (!service) return;
+    addItem({
+      ...serviceToCartItem(service), icon: 'ti-apps',
+      priceLabel: `$${(Number(service.rawPrice) || 0).toFixed(2)} ${service.priceUnit}`,
+    });
     setOpenService(null);
+    setCartOpen(true);
   };
 
   // Plan cart line item (Session 49, A1.3 fix). Prefixed id ('plan-<id>') so
@@ -2212,32 +1524,6 @@ export default function LandlordSettingsPage() {
   // instead of just disappearing — kept visible rather than silently
   // dropped, since the old master list used to show purchased add-ons too.
   const planAddonServices = services.filter(s => addonPlanServiceIds.has(s.id));
-  // Sample fallback, reviewer's Oct 3 instruction: "if data is there show it,
-  // else show sample data." Real stat tiles/section pills above keep using
-  // the real (possibly zero) counts — only the card grid itself swaps to the
-  // watermarked sample set when the real list is empty, so the page never
-  // renders a blank dashed box for a plan with no included/add-on services.
-  const displayIncludedServices = includedPlanServices.length > 0 ? includedPlanServices : SAMPLE_INCLUDED_SERVICES;
-  const displayAddonServices = planAddonServices.length > 0 ? planAddonServices : SAMPLE_ADDON_SERVICES;
-  // Horizontal scroll + arrow nav (Oct 3 ask) — one ref + edge-state pair
-  // per section, re-checked whenever that section's card count changes
-  // (real data loading in, or falling back to/out of the sample set).
-  // "Included with Your Plan" briefly moved to a plain wrapping 3-column
-  // grid (reviewer's "3 X 3 approach" ask), then back to this same
-  // scroll-row + arrow-nav pattern this round, per the reviewer's explicit
-  // "implement it as you have implemented the Add-On section" ask — so its
-  // ref/edge-state pair is back too.
-  const inclScrollRef = React.useRef(null);
-  const addonScrollRef = React.useRef(null);
-  const extScrollRef = React.useRef(null);
-  const [inclScrollEdges, updateInclScroll] = useHScrollEdges(inclScrollRef, [displayIncludedServices.length]);
-  const [addonScrollEdges, updateAddonScroll] = useHScrollEdges(addonScrollRef, [displayAddonServices.length]);
-  const [extScrollEdges, updateExtScroll] = useHScrollEdges(extScrollRef, [EXTERNAL_PROGRAMS.length]);
-  const scrollCardsBy = (ref, direction) => {
-    const el = ref.current;
-    if (!el) return;
-    el.scrollBy({ left: el.clientWidth * 0.9 * direction, behavior: 'smooth' });
-  };
   // "Active Campaigns" stat tile (point 1, confirmed with the reviewer) —
   // count of this account's active ListingPromotionSubscription rows.
   const activeCampaignsCount = promoSubs.filter(s => s.is_active).length;
@@ -2319,9 +1605,92 @@ export default function LandlordSettingsPage() {
     }
   };
 
+  const promoModals = (
+    <>
+      {promoCatalogOpen && (
+        <PromotionCatalogModal
+          plans={promoCatalog}
+          loading={promoCatalogLoading}
+          error={promoCatalogError}
+          purchasingId={promoPurchasingId}
+          onClose={() => setPromoCatalogOpen(false)}
+          onPurchase={handlePurchasePromoPlan}
+          onViewDetails={plan => setOpenPlanDetail(plan)}
+        />
+      )}
+
+      {openPlanDetail && (
+        <PlanDetailModal
+          plan={openPlanDetail}
+          visual={promoVisualFor(promoCatalog.findIndex(p => p.id === openPlanDetail.id))}
+          purchasing={promoPurchasingId === openPlanDetail.id}
+          onClose={() => setOpenPlanDetail(null)}
+          onPurchase={(planId) => { handlePurchasePromoPlan(planId); setOpenPlanDetail(null); }}
+        />
+      )}
+    </>
+  );
+
+  // ─── VERSION 2 tabs (= PM Account Settings pages). The other three tabs keep the frame below. ───
+  const v2Frame = { tab: activeTab, onTab: setActiveTab, userName: userLabel || undefined };
+  if (activeTab === 'transactions') {
+    return <LandlordSettingsTransactions frame={v2Frame} onManage={() => setActiveTab('subscription')} />;
+  }
+  if (activeTab === 'integrations') {
+    return <LandlordSettingsIntegrations frame={v2Frame} onGo={setActiveTab} />;
+  }
+  if (activeTab === 'services') {
+    const priceUnitFor = code => (code ? `/ ${priceUnitLabel(billingOptions, code)}` : '');
+    const toCard = s => ({ ...s, price: s.rawPrice });
+    const addonCards = planAddonServices.map(toCard);
+    const ready = !servicesLoading && !servicesError;
+    return (
+      <LandlordSettingsFrame
+        {...v2Frame}
+        title="Services"
+        subtitle="Manage your Landlord plan, buy add-on services, and promote your listings."
+        action={<AccountCartButton onClick={() => setCartOpen(true)} />}
+        stats={ready && (
+          <div style={UI2.pageHead.stats}>
+            <LandlordServicesStats ownedCount={ownedServices.length} subIncludedCount={includedCount} subAddonCount={addonCount}
+              availableAddons={addonCards.filter(s => !s.owned).length} activeCampaignsCount={activeCampaignsCount} />
+          </div>
+        )}
+        overlays={<>
+          {openService && (
+            <ServiceDetailModal service={openService} inCart={isInCart(openService.id)} priceUnitFor={priceUnitFor}
+              onClose={() => setOpenService(null)} onAddToCart={addServiceToCart} />
+          )}
+          {cartOpen && <PMCartModal onClose={() => setCartOpen(false)} onConfirm={handleConfirmPurchase} />}
+          {promoModals}
+        </>}
+      >
+        {servicesLoading && (
+          <div style={UI2.stack(SP2.md)}>{[0, 1, 2].map(i => <div key={i} className="un2-skel" style={UI2.skeleton('100%', SZ2.field * 3)} />)}</div>
+        )}
+        {!servicesLoading && servicesError && (
+          <div style={UI2.errorBanner} role="alert">
+            <i className="ti ti-alert-circle" aria-hidden="true" /> {servicesError} —{' '}
+            <button type="button" style={UI2.btn.link} onClick={fetchCatalog}>Retry</button>
+          </div>
+        )}
+        {ready && (
+          <LandlordSettingsServices
+            buyGateClosed={buyGateClosed} subscription={subscription} sub={subscription?.subscription || null}
+            includedServices={includedPlanServices.map(toCard)} addonServices={addonCards}
+            activeCampaignsCount={activeCampaignsCount} priceUnitFor={priceUnitFor}
+            isInCart={isInCart} onOpenService={setOpenService} onAddToCart={addServiceToCart}
+            onOpenPromo={openPromoCatalog} activePromoSub={activePromoSub} minPromoPrice={minPromoPrice} promoTierCount={promoCatalog.length}
+            onManagePlan={() => setActiveTab('subscription')} onBrowseListings={() => navigate('/landlord-portal/listings')}
+          />
+        )}
+      </LandlordSettingsFrame>
+    );
+  }
+
   return (
     <div style={S.shell}>
-      <NavF activePage="settings" />
+      <LandlordSettingsNav tab={activeTab} onTab={setActiveTab} />
 
       <div style={S.main}>
         <header style={S.topbar}>
@@ -2343,15 +1712,6 @@ export default function LandlordSettingsPage() {
               onClick={() => setCartOpen(true)}
               theme={{ txtPrimary: C.txtPrimary, cardBdr: C.cardBdr, font: F.sans }}
             />
-          </div>
-
-          <div style={S.tabstrip} ref={tabstripRef}>
-            <div style={S.tab(activeTab === 'profile')} onClick={() => setActiveTab('profile')}>My Profile</div>
-            <div style={S.tab(activeTab === 'bank')} onClick={() => setActiveTab('bank')} ref={bankTabRef}>Bank Accounts</div>
-            <div style={S.tab(activeTab === 'subscription')} onClick={() => setActiveTab('subscription')}>Subscription & Billing</div>
-            <div style={S.tab(activeTab === 'services')} onClick={() => setActiveTab('services')}>Services</div>
-            <div style={S.tab(activeTab === 'transactions')} onClick={() => setActiveTab('transactions')}>Transactions</div>
-            <div style={S.tab(activeTab === 'integrations')} onClick={() => setActiveTab('integrations')}>Integrations</div>
           </div>
 
           {/* ─── MY PROFILE TAB (new this round) ───────────────────────────── */}
@@ -3270,7 +2630,7 @@ export default function LandlordSettingsPage() {
             const selectedAccount = bankAccounts.find(a => a.id === selectedBankId) || defaultAcct;
             const cardDetails = getFakeCardDetails(selectedAccount);
             return (
-            <div style={{ ...S.bankPageRow, marginLeft: bankRowOffset }}>
+            <div style={S.bankPageRow}>
               <div style={S.bankPageLeft}>
               <div style={S.bankLeftCard}>
                 <div style={S.svcSectionTop}>
@@ -3469,706 +2829,6 @@ export default function LandlordSettingsPage() {
             );
           })()}
 
-          {/* ─── SERVICES TAB ─── */}
-          {activeTab === 'services' && servicesLoading && (
-            <div style={{ fontSize: 12.5, color: C.txtMuted, padding: '24px 0' }}>Loading services…</div>
-          )}
-          {activeTab === 'services' && !servicesLoading && servicesError && (
-            <div style={{ ...S.emptyState, marginBottom: 20 }}>
-              <p style={S.emptyP}>{servicesError}</p>
-              <button style={S.btnPrimary} onClick={fetchCatalog}>Retry</button>
-            </div>
-          )}
-          {activeTab === 'services' && !servicesLoading && !servicesError && (
-            <>
-              {buyGateClosed && (
-                <div style={S.subBanner}>
-                  <div style={S.subBannerText}>
-                    <strong>Subscribe to a Plan first</strong> — Buy Service for an add-on is disabled until you have an active subscription (<code>UNSubscriptionAddon</code> requires one, Phase 3).
-                  </div>
-                  <button style={S.btnPrimary} onClick={() => setActiveTab('subscription')}>Go to Subscription & Billing</button>
-                </div>
-              )}
-
-              {/* Stat tiles (Session 50, point 1; restyled Session 51 with
-                  soft per-tile icon tints to match the Figma) — 5 tiles,
-                  real counts only. Total/Included/Active Add-On's come from
-                  the already-fetched subscription response; Available
-                  Add-On's and Active Campaigns are plan-/promo-scoped — see
-                  the derived vars above (planAddonServices,
-                  activeCampaignsCount). */}
-              <div style={S.statRow}>
-                <div style={S.statTile(C.navBg, C.blueLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Total Active Services</span>
-                    <span style={S.statIconTint(C.blueLight, C.navBg)}><i className="ti ti-apps" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>{ownedServices.length}</div>
-                  <div style={S.statSub}>
-                    {subscription ? `${includedCount} included, ${addonCount} add-on${addonCount === 1 ? '' : 's'} purchased` : 'No active services yet'}
-                  </div>
-                </div>
-                <div style={S.statTile(C.navBg, C.blueLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Included With Plan</span>
-                    <span style={S.statIconTint(C.blueLight, C.navBg)}><i className="ti ti-package" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>{includedCount}</div>
-                  <div style={S.statSub}>{subscription ? `Covered by ${subscription.subscription.plan_name}` : 'Subscribe to a plan to unlock included services'}</div>
-                </div>
-                <div style={S.statTile(C.blue, C.blueLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Active Add-On's</span>
-                    <span style={S.statIconTint(C.blueLight, C.blue)}><i className="ti ti-circle-check" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>{addonCount}</div>
-                  <div style={S.statSub}>Purchased beyond your plan</div>
-                </div>
-                <div style={S.statTile(C.greenDark, C.greenLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Available Add-On's</span>
-                    <span style={S.statIconTint(C.greenLight, C.greenDark)}><i className="ti ti-plus" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>{planAddonServices.filter(s => !s.owned).length}</div>
-                  <div style={S.statSub}>{buyGateClosed ? 'Subscribe to a plan first' : 'Ready to purchase for your plan'}</div>
-                </div>
-                <div style={S.statTile(C.amber, C.amberLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Active Campaigns</span>
-                    <span style={S.statIconTint(C.amberLight, C.amber)}><i className="ti ti-rocket" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>{activeCampaignsCount}</div>
-                  <div style={S.statSub}>Listing Promotion subscriptions</div>
-                </div>
-              </div>
-
-              {/* "Included with Your Plan" (point 2) — real UNPlanService
-                  (INCLUDED) rows for the current plan, already entitled, no
-                  Buy Service button since there's nothing to buy. Card
-                  anatomy, as of this round: a photo (the Figma's own, cycled
-                  from INCLUDED_VISUALS — or the service's own real
-                  UNService.image when one exists), an "Active" status pill,
-                  and a single-line serif title — the earlier inline
-                  "Included in Subscription" pill and 3-chip meta box were
-                  both removed per the reviewer's explicit asks (separate
-                  rounds). "Configure" has no real screen
-                  behind it anywhere in this app, so it's disabled with a
-                  tooltip rather than faked; "View Details" opens the real,
-                  existing ServiceDetailModal. */}
-              <div style={S.svcSectionHdr}>
-                <div style={S.svcSectionTop}>
-                  <div style={S.svcSectionTitleRow}>
-                    <div style={S.svcSectionH2}>Included with Your Plan</div>
-                    <span style={S.svcSectionPill}>{includedPlanServices.length} Active Service{includedPlanServices.length === 1 ? '' : 's'}{subscription ? ` • ${subscription.subscription.plan_name}` : ''}</span>
-                  </div>
-                  <button style={S.svcSectionLink} onClick={() => setActiveTab('subscription')}>Manage Plan Limits <i className="ti ti-arrow-right" aria-hidden="true" /></button>
-                </div>
-              </div>
-              {includedPlanServices.length === 0 && (
-                <p style={S.svcSampleNote}>
-                  {subscription ? 'Your current plan has no services included by default.' : 'Subscribe to a plan to see what’s included.'} Showing sample cards below for preview.
-                </p>
-              )}
-              <div style={{ ...S.svcScrollOuter, marginBottom: 28 }}>
-                <div style={S.svcScrollRow} ref={inclScrollRef} onScroll={updateInclScroll}>
-                  {displayIncludedServices.map((s, i) => {
-                    const isSample = !!s.isSample;
-                    return (
-                      <div key={`inc-${s.id}`} style={{ ...S.svcCard, ...S.svcCardW3 }} onClick={() => { if (!isSample) setOpenService(s); }}>
-                        <div style={{ ...S.svcMedia, backgroundImage: `url(${s.image || visualFor(INCLUDED_VISUALS, i)})` }}>
-                          {isSample ? (
-                            <span style={S.pmSamplePill}>Sample</span>
-                          ) : (
-                            <span style={S.svcMediaStatusPill}><i className="ti ti-circle-check" aria-hidden="true" /> Active</span>
-                          )}
-                        </div>
-                        <div style={S.svcBody}>
-                          <div style={{ ...S.svcTitleSerif, ...S.svcTitleClamp }}>{s.name}</div>
-                          <p style={S.svcDesc}>{s.shortDesc}</p>
-                          <div style={S.svcDivider} />
-                          <div style={S.svcBtnRow}>
-                            <button
-                              style={{ ...S.svcBtn, ...S.svcBtnViewDisabled, flex: 1, marginTop: 0 }}
-                              disabled
-                              title={isSample ? 'Sample service — not part of your real plan' : "Service configuration isn't built yet"}
-                              onClick={e => e.stopPropagation()}
-                            >
-                              Configure
-                            </button>
-                            <button
-                              style={{ ...S.svcBtn, ...(isSample ? S.svcBtnBlueDisabled : S.svcBtnBlue), flex: 1, marginTop: 0 }}
-                              disabled={isSample}
-                              title={isSample ? 'Sample service — not part of your real plan' : undefined}
-                              onClick={e => { e.stopPropagation(); if (!isSample) setOpenService(s); }}
-                            >
-                              View Details
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <button
-                  style={{ ...S.svcArrowBtn, ...S.svcArrowLeft, ...(inclScrollEdges.atStart ? S.svcArrowDisabled : {}) }}
-                  onClick={() => scrollCardsBy(inclScrollRef, -1)}
-                  disabled={inclScrollEdges.atStart}
-                  aria-label="Scroll included services left"
-                ><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-                <button
-                  style={{ ...S.svcArrowBtn, ...S.svcArrowRight, ...(inclScrollEdges.atEnd ? S.svcArrowDisabled : {}) }}
-                  onClick={() => scrollCardsBy(inclScrollRef, 1)}
-                  disabled={inclScrollEdges.atEnd}
-                  aria-label="Scroll included services right"
-                ><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-              </div>
-
-              {/* "Add-Ons for Your Plan" (point 3) — every ADDON-type service
-                  on the current plan; not-yet-purchased ones get a real Buy
-                  flow, already-purchased ones get an "✓ Added" ribbon and a
-                  disabled "Configure Service" action instead of disappearing
-                  from view. Category row + ribbon tag are decorative/cosmetic
-                  (cycling via ADDON_FLAVORS, no backing field — same
-                  reasoning as the Included cards above); price + the
-                  bank-account caption are both real fields. */}
-              <div style={S.svcSectionHdr}>
-                <div style={S.svcSectionTop}>
-                  <div style={S.svcSectionTitleRow}>
-                    <div style={S.svcSectionH2}>Add-Ons for Your Plan</div>
-                    <span style={S.svcSectionPill}>{planAddonServices.filter(s => !s.owned).length} Available • {planAddonServices.filter(s => s.owned).length} Added</span>
-                  </div>
-                </div>
-                <p style={S.svcSectionSub}>Extend your plan with optional add-on services — activate instantly, cancel anytime.</p>
-              </div>
-              {planAddonServices.length === 0 && (
-                <p style={S.svcSampleNote}>
-                  {subscription ? 'Your current plan has no add-on services configured.' : 'Subscribe to a plan to see its available add-ons.'} Showing sample cards below for preview.
-                </p>
-              )}
-              <div style={{ ...S.svcScrollOuter, marginBottom: 28 }}>
-                <div style={S.svcScrollRow} ref={addonScrollRef} onScroll={updateAddonScroll}>
-                {displayAddonServices.map((s, i) => {
-                    const isSample = !!s.isSample;
-                    const inCart = !isSample && isInCart(s.id);
-                    const flavor = flavorFor(i);
-                    return (
-                      <div key={`addon-${s.id}`} style={{ ...S.svcCard, ...S.svcCardW3 }} onClick={() => { if (!isSample) setOpenService(s); }}>
-                        <div style={{ ...S.svcMedia, backgroundImage: `url(${s.image || visualFor(ADDON_VISUALS, i)})` }}>
-                          {isSample ? (
-                            <span style={S.pmSamplePill}>Sample</span>
-                          ) : (
-                            <span style={{ ...S.svcMediaRibbon, ...(s.owned ? S.svcMediaRibbonAccent : {}) }}>
-                              {s.owned ? '✓ Added' : flavor.ribbon}
-                            </span>
-                          )}
-                        </div>
-                        <div style={S.svcBody}>
-                          <div style={{ ...S.svcTitleSerif, ...S.svcTitleClamp }}>{s.name}</div>
-                          <p style={S.svcDesc}>{s.shortDesc}</p>
-                          <div style={S.svcDivider} />
-                          <div style={S.svcPriceRow}>
-                            <div>
-                              <span style={S.svcPriceBig}>{s.price}</span>
-                              <span style={S.svcPriceUnit}>{s.priceUnit}</span>
-                            </div>
-                            <span style={S.svcPriceCaption}>{flavor.caption}</span>
-                          </div>
-                          {isSample ? (
-                            <button
-                              style={{ ...S.svcBtn, ...S.svcBtnBlueBorderedDisabled }}
-                              disabled
-                              title="Sample service — not part of your real plan"
-                              onClick={e => e.stopPropagation()}
-                            >
-                              + Add to Plan
-                            </button>
-                          ) : s.owned ? (
-                            <button
-                              style={{ ...S.svcBtn, ...S.svcBtnViewDisabled }}
-                              disabled
-                              title="Service configuration isn't built yet"
-                              onClick={e => e.stopPropagation()}
-                            >
-                              Configure Service
-                            </button>
-                          ) : (
-                            <button
-                              style={{ ...S.svcBtn, ...(inCart ? S.svcBtnInCart : buyGateClosed ? S.svcBtnDisabled : S.svcBtnBlueBordered) }}
-                              disabled={buyGateClosed && !inCart}
-                              title={buyGateClosed ? 'Subscribe to a plan first to buy add-on services' : undefined}
-                              onClick={e => { e.stopPropagation(); if (!inCart && !buyGateClosed) addToCart(s); }}
-                            >
-                              {inCart ? '✓ In Cart' : buyGateClosed ? 'Subscribe First' : '+ Add to Plan'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <button
-                  style={{ ...S.svcArrowBtn, ...S.svcArrowLeft, ...(addonScrollEdges.atStart ? S.svcArrowDisabled : {}) }}
-                  onClick={() => scrollCardsBy(addonScrollRef, -1)}
-                  disabled={addonScrollEdges.atStart}
-                  aria-label="Scroll add-on services left"
-                ><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-                <button
-                  style={{ ...S.svcArrowBtn, ...S.svcArrowRight, ...(addonScrollEdges.atEnd ? S.svcArrowDisabled : {}) }}
-                  onClick={() => scrollCardsBy(addonScrollRef, 1)}
-                  disabled={addonScrollEdges.atEnd}
-                  aria-label="Scroll add-on services right"
-                ><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-              </div>
-
-              {/* Listing Promotion — "advertisement" section (point 4),
-                  redesigned Session 51 into the Figma's own horizontal
-                  layout: text block + stats on the left, two stacked buttons
-                  on the right, over the Figma's own (blurred) marketplace
-                  photo. "Browse Active Inventory" is real navigation to this
-                  app's actual Listings Overview route, not a dead button. */}
-              <div style={{ marginBottom: 28 }}>
-                <div style={S.promoAdSection}>
-                  <div style={S.promoAdLeft}>
-                    <span style={S.promoAdBadge}><i className="ti ti-building-skyscraper" aria-hidden="true" /> UrbanNest Marketplace</span>
-                    <div style={S.promoAdHeadline}>Get your listings seen first.</div>
-                    <div style={S.promoAdSub}>
-                      Buy a Listing Promotion plan once, then apply it free on any eligible listing later — no extra charge at publish time ("Already Paid").
-                    </div>
-                    <div style={S.promoAdDivider} />
-                    <div style={S.promoAdStatsRow}>
-                      <div style={S.promoAdStat}>
-                        <div style={S.promoAdStatValue}>{activeCampaignsCount}</div>
-                        <div style={S.promoAdStatLabel}>Active Slots</div>
-                      </div>
-                      <div style={S.promoAdStat}>
-                        <div style={S.promoAdStatValue}>{minPromoPrice !== null ? `$${minPromoPrice.toFixed(0)}` : '—'}</div>
-                        <div style={S.promoAdStatLabel}>Starting At</div>
-                      </div>
-                      <div style={S.promoAdStat}>
-                        <div style={S.promoAdStatValue}>{promoCatalog.length}</div>
-                        <div style={S.promoAdStatLabel}>Plan Tiers</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div style={S.promoAdRight}>
-                    <button style={S.promoAdCta} onClick={openPromoCatalog}>
-                      {activePromoSub ? 'Explore More Plans' : 'Explore Promotion Plans'} <i className="ti ti-arrow-right" aria-hidden="true" />
-                    </button>
-                    <button style={S.promoAdCtaSecondary} onClick={() => navigate('/landlord-portal/listings')}>
-                      <i className="ti ti-eye" aria-hidden="true" /> Browse Active Inventory
-                    </button>
-                    {activePromoSub && (
-                      <div style={S.promoAdActiveNote}>
-                        ✓ Already Paid — {activePromoSub.plan_detail?.name || 'Plan'} · valid through {new Date(activePromoSub.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* External marketing teaser (point 5) — no backend anywhere
-                  in this codebase for any of these; every card below is
-                  explicitly sample/"Coming Soon", not purchasable. Restyled
-                  Session 51 with a photo banner (the Figma's own crops) and
-                  a subtitle tag line, matching the Figma's card anatomy. */}
-              <div style={S.svcSectionHdr}>
-                <div style={S.svcSectionTop}>
-                  <div style={S.svcSectionTitleRow}>
-                    <div style={S.svcSectionH2}>More From UrbanNest</div>
-                  </div>
-                  <span style={S.svcSectionCaption}>Early Access Pipeline</span>
-                </div>
-                <p style={S.svcSectionSub}>Exclusive resident perks and auxiliary revenue opportunities designed for your portfolio.</p>
-              </div>
-              <div style={S.svcScrollOuter}>
-                <div style={S.svcScrollRow} ref={extScrollRef} onScroll={updateExtScroll}>
-                  {EXTERNAL_PROGRAMS.map(p => (
-                    <div key={p.key} style={{ ...S.extCard, ...S.extCardW3 }}>
-                      <div style={{ ...S.extMedia, backgroundImage: `url(${p.image})` }}>
-                        <span style={S.extComingSoonPill}>Coming Soon</span>
-                      </div>
-                      <div style={S.extBody}>
-                        <div style={S.extTitleRow}>
-                          <span style={S.extIconWrap}><i className={`ti ${p.icon}`} aria-hidden="true" /></span>
-                          <span style={S.extTitle}>{p.title}</span>
-                        </div>
-                        <div style={S.extTag}>{p.tag}</div>
-                        <p style={S.extDesc}>{p.desc}</p>
-                        <button style={S.extBtn} disabled title="Not available yet"><i className="ti ti-bell" aria-hidden="true" /> Notify Me</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <button
-                  style={{ ...S.svcArrowBtn, ...S.svcArrowLeft, ...(extScrollEdges.atStart ? S.svcArrowDisabled : {}) }}
-                  onClick={() => scrollCardsBy(extScrollRef, -1)}
-                  disabled={extScrollEdges.atStart}
-                  aria-label="Scroll more from UrbanNest left"
-                ><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-                <button
-                  style={{ ...S.svcArrowBtn, ...S.svcArrowRight, ...(extScrollEdges.atEnd ? S.svcArrowDisabled : {}) }}
-                  onClick={() => scrollCardsBy(extScrollRef, 1)}
-                  disabled={extScrollEdges.atEnd}
-                  aria-label="Scroll more from UrbanNest right"
-                ><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-              </div>
-            </>
-          )}
-
-          {/* ─── TRANSACTIONS TAB (Session 52) ─── */}
-          {activeTab === 'transactions' && (
-            <>
-              <div style={S.txIntroRow}>
-                <p style={S.txIntroSub}>Historical record of payments made to UrbanNest and direct service charges.</p>
-                <div style={S.txScopeBadge}>
-                  <span style={S.txScopeIcon}><i className="ti ti-receipt-2" aria-hidden="true" /></span>
-                  <div>
-                    <div style={S.txScopeLabel}>Scope</div>
-                    <div style={S.txScopeValue}>UrbanNest Platform Billing Only</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stat cards restyled this round to match the reviewer's
-                  screenshot — which is this same page's own Services-tab
-                  stat tiles (statTile/statTileTop/statLabel/statIconTint/
-                  statValue/statSub, already built there): a colored left
-                  accent border, an uppercase eyebrow label with a small
-                  tinted icon badge, a big serif number, and one muted
-                  caption line below. Reused directly rather than building a
-                  tx-specific copy. The "Total Paid"/"Last Payment" cards'
-                  extra context (the month-over-month delta, the payment
-                  date) is folded into that one caption line instead of a
-                  separate badge, to fit this tile's simpler anatomy — no
-                  real information was dropped. "Active Auto-Debit Account"
-                  isn't a number, so it keeps its own mini payment-card
-                  content and "Manage" link below the same header row, just
-                  wrapped in the same tile chrome for visual consistency. */}
-              <div style={S.txStatRow}>
-                <div style={S.statTile(C.navBg, C.blueLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Total Paid This Month</span>
-                    <span style={S.statIconTint(C.blueLight, C.navBg)}><i className="ti ti-calendar" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>$248.00</div>
-                  <div style={S.statSub}>8.4% vs Sep · Includes PMS, screenings &amp; promotions</div>
-                </div>
-
-                <div style={S.statTile(C.greenDark, C.greenLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Last Payment</span>
-                    <span style={S.statIconTint(C.greenLight, C.greenDark)}><i className="ti ti-rosette-discount-check" aria-hidden="true" /></span>
-                  </div>
-                  <div style={S.statValue}>$49.00</div>
-                  <div style={S.statSub}>Oct 04, 2026 · Processed automatically</div>
-                </div>
-
-                <div style={S.statTile(C.blue, C.blueLight)}>
-                  <div style={S.statTileTop}>
-                    <span style={S.statLabel}>Active Auto-Debit Account</span>
-                    <button style={S.figmaLinkBtn} onClick={() => setActiveTab('subscription')}>Manage</button>
-                  </div>
-                  <div style={S.txCardMini}>
-                    <span style={S.txCardMiniIcon}>MC</span>
-                    <div>
-                      <div style={S.txCardMiniBrand}>Mastercard •••• 4242</div>
-                      <div style={S.txCardMiniMeta}>Expires 08/28 <span style={S.pillDefault}>DEFAULT</span></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div style={S.txToolbarRow}>
-                <div style={S.txSearchWrap}>
-                  <i className="ti ti-search" style={S.txSearchIcon} aria-hidden="true" />
-                  <input
-                    style={S.txSearchInput}
-                    placeholder="Search description or reference ID (e.g., TXN-UN...)"
-                    value={txQuery}
-                    onChange={e => setTxQuery(e.target.value)}
-                  />
-                </div>
-                <div style={S.txServiceDropdownWrap}>
-                  <CustomDropdown options={TX_SERVICE_FILTER_OPTIONS} value={txService} onChange={setTxService} placeholder="All Services" />
-                </div>
-                <div style={S.txRangeDropdownWrap}>
-                  <CustomDropdown options={TX_RANGE_OPTIONS} value={txRange} onChange={setTxRange} placeholder="Last 30 Days" />
-                </div>
-                <button style={S.figmaOutlineBtn} onClick={handleTxExportCsv}>
-                  <i className="ti ti-download" aria-hidden="true" /> Export CSV
-                </button>
-              </div>
-
-              <div style={S.txLayout}>
-                <div style={S.txTableCard}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={{ ...S.figmaCardTitle, fontWeight: 600 }}>Billing Activity</div>
-                      <div style={S.figmaCardSub}>All billing events across subscriptions, marketplace promotions, and screening fees.</div>
-                    </div>
-                  </div>
-                  <div style={S.figmaDivider} />
-                  <table style={S.txTable}>
-                    <thead>
-                      <tr>
-                        <th style={S.txTh}>Date</th>
-                        <th style={S.txTh}>Transaction</th>
-                        <th style={S.txTh}>Service</th>
-                        <th style={S.txTh}>Reference</th>
-                        <th style={{ ...S.txTh, textAlign: 'right' }}>Amount</th>
-                        <th style={S.txTh}>Status</th>
-                        <th style={S.txTh}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {txFilteredRows.length === 0 ? (
-                        <tr><td style={S.txEmptyRow} colSpan={7}>No transactions match these filters.</td></tr>
-                      ) : txFilteredRows.map(t => {
-                        const active = t.id === txSelected;
-                        const negative = t.amount < 0;
-                        return (
-                          <tr key={t.id} style={S.txRow(active, t.id === txHoverId)} onMouseEnter={() => setTxHoverId(t.id)} onMouseLeave={() => setTxHoverId(null)}>
-                            <td style={S.txTd}>{t.dateLabel}</td>
-                            <td style={S.txTd}>{t.label}</td>
-                            <td style={S.txTd}>{t.service}</td>
-                            <td style={S.txTd}><span style={S.txRef}>{t.id}</span></td>
-                            <td style={S.txAmountTd(negative)}>{negative ? '-' : ''}${Math.abs(t.amount).toFixed(2)}</td>
-                            <td style={S.txTd}>{t.status}</td>
-                            <td style={S.txTd}>
-                              <button style={S.txViewIconBtn(active)} onClick={() => setTxSelected(t.id)} title="View Details" aria-label="View Details">
-                                <i className="ti ti-eye" aria-hidden="true" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  <div style={S.txFooterRow}>
-                    <span>Showing {txFilteredRows.length} of {TRANSACTIONS.length} billing entries for current billing cycle</span>
-                    <div style={S.txPagination}>
-                      <button style={S.txPageBtn} disabled title="Only one page of results today">Previous</button>
-                      <button style={{ ...S.txPageBtn, ...S.txPageBtnActive }} disabled>1</button>
-                      <button style={S.txPageBtn} disabled title="Only one page of results today">Next</button>
-                    </div>
-                  </div>
-                </div>
-
-                <div style={S.txDetailCard(txDetail && txDetail.status === 'Refunded')}>
-                  {!txDetail ? (
-                    <div style={{ fontSize: 12.5, color: C.txtMuted, textAlign: 'center', padding: '24px 0' }}>Select a transaction to view its details.</div>
-                  ) : (
-                    <>
-                      <div style={S.txDetailTopRow}>
-                        <div>
-                          <div style={S.txDetailBadge(txDetail.status === 'Refunded')}>
-                            <i className={txDetail.status === 'Refunded' ? 'ti ti-receipt-refund' : 'ti ti-circle-check'} aria-hidden="true" /> {txDetail.status === 'Refunded' ? 'Refund Issued' : 'Settled Charge'}
-                          </div>
-                          <h4 style={S.txDetailTitle}>{txDetail.desc.split(' - ')[0]}</h4>
-                          <div style={S.txDetailRef}>{txDetail.id}</div>
-                        </div>
-                        <div style={S.txDetailHdrRight}>
-                          <span style={S.txDetailIconWrap(txDetail.status === 'Refunded')}><i className={txDetail.status === 'Refunded' ? 'ti ti-receipt-refund' : 'ti ti-file-invoice'} aria-hidden="true" /></span>
-                          {/* fontSize overridden 11.5 -> 8.5 here only (not on the
-                              shared figmaLinkBtn style, which "Manage" links elsewhere
-                              on this page still rely on at 11.5) per reviewer's
-                              "reduce the font size by 3 points" ask, this round. */}
-                          <button style={{ ...S.figmaLinkBtn, cursor: 'not-allowed', fontSize: 8.5 }} disabled title="A dedicated transaction detail page isn't wired up yet">View Details</button>
-                        </div>
-                      </div>
-
-                      <div style={S.txDetailInfoBox}>
-                        <div style={S.txDetailInfoRow}>
-                          <span style={S.txDetailInfoLabel}><i className="ti ti-credit-card" aria-hidden="true" /> Payment Method</span>
-                          <span style={S.txDetailInfoValue}>{txDetail.paymentMethod}</span>
-                        </div>
-                        <div style={S.txDetailInfoRow}>
-                          <span style={S.txDetailInfoLabel}>Timestamp</span>
-                          <span style={S.txDetailInfoValue}>{txDetail.timestamp}</span>
-                        </div>
-                        <div style={S.txDetailInfoRow}>
-                          <span style={S.txDetailInfoLabel}>Billing Type</span>
-                          <span style={S.txDetailInfoValue}>{txDetail.billingType}</span>
-                        </div>
-                      </div>
-
-                      <div style={S.txBreakdownLabel}>Line Item Breakdown</div>
-                      {txDetail.lineItems.map((li, i) => (
-                        <div key={i} style={S.txBreakdownRow}>
-                          <span>{li.label}</span>
-                          <span>{li.value < 0 ? '-' : ''}${Math.abs(li.value).toFixed(2)}</span>
-                        </div>
-                      ))}
-                      <div style={S.txTotalRow}>
-                        <span style={S.txTotalLabel}>{txDetail.total < 0 ? 'Total Refunded' : 'Total Charged'}</span>
-                        <span style={S.txTotalValue(txDetail.total < 0)}>{txDetail.total < 0 ? '-' : ''}${Math.abs(txDetail.total).toFixed(2)}</span>
-                      </div>
-
-                      <button style={S.txBtnPrimary} disabled title="PDF receipt generation isn't wired up yet">
-                        <i className="ti ti-download" aria-hidden="true" /> Download Receipt (PDF)
-                      </button>
-                      <button style={S.txBtnOutline} disabled title="Invoice printing isn't wired up yet">
-                        <i className="ti ti-printer" aria-hidden="true" /> Print Invoice
-                      </button>
-
-                      <div style={S.txSecurityNote}>
-                        <i className="ti ti-lock" aria-hidden="true" />
-                        <span>Billing data shown is sample content — no live payment gateway is connected in this environment yet. Once connected, charges will be processed and recorded through UrbanNest's secure billing system.</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Integrations tab (Figma, Oct 2026) — none of these connections
-              are backed by a real integration: settings.py only has
-              placeholder Stripe env keys, and there's no QuickBooks/Xero,
-              Twilio, SendGrid, or webhook/API-key logic anywhere in this
-              codebase. So every value below is static sample content taken
-              straight from the Figma mock, and every action is disabled
-              with an ARCH_017 tooltip, same convention used for the
-              non-wired cards on My Profile. */}
-          {activeTab === 'integrations' && (
-            <>
-              <div style={S.intgIntroRow}>
-                <p style={S.intgIntroSub}>Manage third-party connections, payment providers, and automated messaging integrations.</p>
-                <div style={S.intgStatBadgeRow}>
-                  <div style={S.intgStatBadge}>
-                    <span style={S.intgStatIcon(C.greenLight, C.greenDark)}><i className="ti ti-square-check" aria-hidden="true" /></span>
-                    <div>
-                      <div style={S.intgStatValue}>3 of 4</div>
-                      <div style={S.intgStatCaption}>Live Pipelines</div>
-                    </div>
-                  </div>
-                  <div style={S.intgStatBadge}>
-                    <span style={S.intgStatIcon(C.navBg, '#fff')}><i className="ti ti-shield-check" aria-hidden="true" /></span>
-                    <div>
-                      <div style={S.intgStatValue}>99.9%</div>
-                      <div style={S.intgStatCaption}>Relay Health</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div style={S.intgGrid}>
-                <div style={S.intgCard}>
-                  <div style={S.intgCardHeadRow}>
-                    <div style={S.intgCardIconTitleRow}>
-                      <span style={S.intgIconBox}><i className="ti ti-credit-card" aria-hidden="true" /></span>
-                      <div>
-                        <div style={S.intgEyebrow}>Payment Provider</div>
-                        <div style={S.intgTitle}>Stripe Connect &amp; Payouts</div>
-                      </div>
-                    </div>
-                    <span style={S.intgStatusPill(true)}><i className="ti ti-circle-check" aria-hidden="true" /> Connected</span>
-                  </div>
-                  <p style={S.svcDesc}>Automated ACH rent processing, credit card disbursements, and instant tenant deposit collection.</p>
-                  <div style={S.intgInfoBox}>
-                    <div style={S.intgInfoRow}><span style={S.intgInfoLabel}>Merchant Account</span><span style={S.intgInfoValueMono}>acct_1N9vX783kd9</span></div>
-                    <div style={S.intgInfoRow}><span style={S.intgInfoLabel}>Last Reconciliation</span><span style={S.intgInfoValueOk}>● 12 minutes ago</span></div>
-                  </div>
-                  <div style={S.intgBtnRow}>
-                    <button style={S.btnPrimary} disabled title="Stripe configuration isn't wired up yet">Configure</button>
-                    <button style={S.btnSecondary} disabled title="Reconnect isn't wired up yet">Reconnect</button>
-                    <button style={S.intgDangerLink} disabled title="Disconnect isn't wired up yet"><i className="ti ti-plug-x" aria-hidden="true" /> Disconnect</button>
-                  </div>
-                </div>
-
-                <div style={S.intgCard}>
-                  <div style={S.intgCardHeadRow}>
-                    <div style={S.intgCardIconTitleRow}>
-                      <span style={S.intgIconBox}><i className="ti ti-building-bank" aria-hidden="true" /></span>
-                      <div>
-                        <div style={S.intgEyebrow}>Accounting</div>
-                        <div style={S.intgTitle}>QuickBooks Online / Xero Sync</div>
-                      </div>
-                    </div>
-                    <span style={S.intgStatusPill(true)}><i className="ti ti-circle-check" aria-hidden="true" /> Connected</span>
-                  </div>
-                  <p style={S.svcDesc}>Real-time ledger synchronization for rent roll, vendor expense categorization, and tax audits.</p>
-                  <div style={S.intgInfoBox}>
-                    <div style={S.intgInfoRow}><span style={S.intgInfoLabel}>Mapped Legal Entity</span><span style={S.intgInfoValueText}>Apex Horizon NY LLC</span></div>
-                    <div style={S.intgInfoRow}><span style={S.intgInfoLabel}>Automated Cron</span><span style={S.intgInfoValueMono}>Daily @ 02:00 UTC</span></div>
-                  </div>
-                  <div style={S.intgBtnRow}>
-                    <button style={S.btnPrimary} disabled title="QuickBooks configuration isn't wired up yet">Configure</button>
-                    <button style={S.btnSecondary} disabled title="Reconnect isn't wired up yet">Reconnect</button>
-                    <button style={S.intgDangerLink} disabled title="Disconnect isn't wired up yet"><i className="ti ti-plug-x" aria-hidden="true" /> Disconnect</button>
-                  </div>
-                </div>
-
-                <div style={S.intgCard}>
-                  <div style={S.intgCardHeadRow}>
-                    <div style={S.intgCardIconTitleRow}>
-                      <span style={S.intgIconBox}><i className="ti ti-mail" aria-hidden="true" /></span>
-                      <div>
-                        <div style={S.intgEyebrow}>Email Dispatch</div>
-                        <div style={S.intgTitle}>SendGrid / SMTP Gateway</div>
-                      </div>
-                    </div>
-                    <span style={S.intgStatusPill(false)}>● Not Connected</span>
-                  </div>
-                  <p style={S.svcDesc}>Transactional tenant notices, lease generation dispatch, and automated maintenance alert notifications.</p>
-                  <div style={S.intgInfoBox}>
-                    <div style={S.intgInfoNotice}>
-                      <span style={S.intgInfoNoticeIcon}><i className="ti ti-info-circle" aria-hidden="true" /></span>
-                      <span>Currently relying on shared UrbanNest mail relay. Connect your dedicated domain to enable custom DKIM/SPF verification.</span>
-                    </div>
-                  </div>
-                  <div style={{ ...S.intgBtnRow, justifyContent: 'flex-end' }}>
-                    <button style={{ ...S.btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 7 }} disabled title="Email gateway connection isn't wired up yet"><i className="ti ti-plug-connected" aria-hidden="true" /> Connect Gateway</button>
-                  </div>
-                </div>
-
-                <div style={S.intgCard}>
-                  <div style={S.intgCardHeadRow}>
-                    <div style={S.intgCardIconTitleRow}>
-                      <span style={S.intgIconBox}><i className="ti ti-message-circle-2" aria-hidden="true" /></span>
-                      <div>
-                        <div style={S.intgEyebrow}>SMS Gateway</div>
-                        <div style={S.intgTitle}>Twilio SMS &amp; Messaging</div>
-                      </div>
-                    </div>
-                    <span style={S.intgStatusPill(true)}><i className="ti ti-circle-check" aria-hidden="true" /> Connected</span>
-                  </div>
-                  <p style={S.svcDesc}>Two-factor verification codes, emergency maintenance SMS broadcasts, and instant showing reminders.</p>
-                  <div style={S.intgInfoBox}>
-                    <div style={S.intgInfoRow}><span style={S.intgInfoLabel}>Active Sender ID</span><span style={S.intgInfoValueMono}>+1 (800) 492-NEST</span></div>
-                    <div style={S.intgInfoRow}>
-                      <span style={S.intgInfoLabel}>Delivery Performance</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div style={S.intgBarTrack}><div style={S.intgBarFill(99.8)} /></div>
-                        <span style={S.intgInfoValueMono}>99.8%</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div style={S.intgBtnRow}>
-                    <button style={S.btnPrimary} disabled title="Twilio configuration isn't wired up yet">Configure</button>
-                    <button style={S.btnSecondary} disabled title="Reconnect isn't wired up yet">Reconnect</button>
-                    <button style={S.intgDangerLink} disabled title="Disconnect isn't wired up yet"><i className="ti ti-plug-x" aria-hidden="true" /> Disconnect</button>
-                  </div>
-                </div>
-              </div>
-
-              <div style={S.intgDevBanner}>
-                <div>
-                  <div style={S.intgDevEyebrowRow}>
-                    <span style={S.intgDevTag}>Developer Protocol</span>
-                    <span style={S.intgDevVersion}>v2.4 LTS</span>
-                  </div>
-                  <div style={S.intgDevTitle}>Custom Webhooks &amp; Direct API Credentials</div>
-                  <p style={S.intgDevDesc}>Connect custom ERP endpoints, configure HMAC payload signing, or retrieve scoped production API keys for bespoke tenant portals.</p>
-                </div>
-                <div style={S.intgDevBtnRow}>
-                  <button style={S.intgDevBtnGhost} disabled title="API key management isn't wired up yet"><i className="ti ti-key" aria-hidden="true" /> Manage API Keys</button>
-                  <button style={S.intgDevBtnSolid} disabled title="Webhook endpoints aren't wired up yet"><i className="ti ti-plug-connected" aria-hidden="true" /> Configure Endpoints</button>
-                </div>
-              </div>
-            </>
-          )}
-
           <div style={S.footer}>© 2023 UrbanNest Property Management. All Rights Reserved.</div>
         </main>
       </div>
@@ -4202,15 +2862,6 @@ export default function LandlordSettingsPage() {
         />
       )}
 
-      {openService && (
-        <ServiceDetailModal
-          service={openService}
-          inCart={isInCart(openService.id)}
-          onClose={() => setOpenService(null)}
-          onAddToCart={addToCart}
-        />
-      )}
-
       {cartOpen && (
         <PaymentCartModal
           onClose={() => setCartOpen(false)}
@@ -4225,27 +2876,7 @@ export default function LandlordSettingsPage() {
         />
       )}
 
-      {promoCatalogOpen && (
-        <PromotionCatalogModal
-          plans={promoCatalog}
-          loading={promoCatalogLoading}
-          error={promoCatalogError}
-          purchasingId={promoPurchasingId}
-          onClose={() => setPromoCatalogOpen(false)}
-          onPurchase={handlePurchasePromoPlan}
-          onViewDetails={plan => setOpenPlanDetail(plan)}
-        />
-      )}
-
-      {openPlanDetail && (
-        <PlanDetailModal
-          plan={openPlanDetail}
-          visual={promoVisualFor(promoCatalog.findIndex(p => p.id === openPlanDetail.id))}
-          purchasing={promoPurchasingId === openPlanDetail.id}
-          onClose={() => setOpenPlanDetail(null)}
-          onPurchase={(planId) => { handlePurchasePromoPlan(planId); setOpenPlanDetail(null); }}
-        />
-      )}
+      {promoModals}
     </div>
   );
 }

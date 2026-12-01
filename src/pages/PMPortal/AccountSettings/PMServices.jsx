@@ -28,6 +28,7 @@ import hdPortal from '../../../assets/pm/services/tenant-portal-hd.jpg';
 import hdWebsite from '../../../assets/pm/services/website-hd.jpg';
 import hdOnboarding from '../../../assets/pm/services/tenant-onboarding-hd.jpg';
 import hdDefault from '../../../assets/pm/services/service-hd.jpg';
+import { brief, BRIEF } from './serviceText';
 
 // Included services: HD photo (2000px, Unsplash licence) picked by the service's name; anything else = the default photo
 const HD_PHOTOS = [[/lease/i, hdLease], [/portal/i, hdPortal], [/web ?site/i, hdWebsite], [/onboard/i, hdOnboarding]];
@@ -64,12 +65,13 @@ const S = {
   incGrid:    { ...UI2.card, padding: SP2.md, gap: SP2.md, alignItems: 'stretch', '--un2-col-wide': '1.6fr' },   // this grid only: ≈ 38 / 62
   // no padding of its own: first / last row line up with the photo's top / bottom edge. Scrolls only past 4 rows
   incList:    (long) => ({ ...UI2.stack(SP2.sm), margin: 0, padding: 0, listStyle: 'none', minWidth: 0, ...(long ? { maxHeight: SZ2.incMax, overflowY: 'auto' } : {}) }),
-  incItem:    { display: 'flex', flex: '1 0 auto' },
+  // fewer than 3 services: each row keeps a third of the photo's height and the missing rows stay blank — rows never stretch to fill (user 2026-12-01)
+  incItem:    (few) => ({ display: 'flex', ...(few ? { flex: '0 0 auto', minHeight: 'min-content', height: `calc((100% - ${SP2.sm * 2}px) / 3)` } : { flex: '1 0 auto' }) }),
   incRow:     (on) => ({ ...UI2.row(SP2.lg), width: '100%', minWidth: 0, padding: pad(SP2.md, SP2.lg, SP2.md, SP2.md), border: 'none', borderRadius: R2.lg, textAlign: 'left', cursor: 'pointer', fontFamily: T2.body.fontFamily, background: on ? C2.primaryTint : 'transparent' }),
   incThumb:   { ...UI2.photoTile, ...THUMB, flexShrink: 0, borderRadius: R2.md, boxShadow: 'none' },
   incRowText: { ...UI2.stack(SP2.sm), flex: 1, minWidth: 0 },
   incRowHead: { ...UI2.rowBetween(SP2.sm), minHeight: SZ2.check },   // name │ small selected tick (UI2.checkBadgeSm, user 2026-12-01: instead of Active; height kept when there is no tick); description under both
-  incRowDesc: { ...UI2.text.meta, ...UI2.clamp(2) },
+  incRowDesc: UI2.text.meta,   // shortened by brief(), never clamped
   incName:    (on) => ({ ...UI2.text.rowTitleLg, ...UI2.truncate, minWidth: 0, color: on ? C2.navyDeep : C2.textPrimary }),
   // selected service = full photo, same look as the Subscription plan card: sharp photo · UI2.photoShade · glass tags
   // top-left · white title + text │ actions at the bottom (mockup A — user 2026-11-30).
@@ -78,7 +80,7 @@ const S = {
   incCopy:    { ...UI2.photoShade.copy, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: SP2.lg, rowGap: SP2.sm },
   incText:    { ...UI2.stack(SP2.xxs), flex: '1 1 0', minWidth: SZ2.thumbFeature.w },
   incTitle:   { ...T2.heroTitle, fontSize: FS2.xxl, margin: 0 },   // = the plan name on the plan card
-  incDesc:    { ...UI2.text.meta, color: ON.textSoft, margin: 0, ...UI2.clamp(2) },
+  incDesc:    { ...UI2.text.meta, color: ON.textSoft, margin: 0 },
   incActs:    UI2.row(SP2.sm),
   incGhost:   { ...UI2.btn.ghostOnDark, ...UI2.btnXs, ...OFF },
   incView:    { ...UI2.btn.light, ...UI2.btnXs },
@@ -196,7 +198,7 @@ export default function PMServices({
               {displayIncluded.map((s, i) => {
                 const on = i === incIdx;
                 return (
-                  <li key={`inc-row-${s.id}`} style={S.incItem}>
+                  <li key={`inc-row-${s.id}`} style={S.incItem(displayIncluded.length < 3)}>
                     <button type="button" className="un2-focus-soft" style={S.incRow(on)} aria-pressed={on} onClick={() => setPicked(i)}>
                       <span style={S.incThumb} aria-hidden="true">
                         <img src={incPhoto(s)} alt="" style={UI2.photoMedia} onError={() => photoFailed(s)} />
@@ -206,7 +208,7 @@ export default function PMServices({
                           <span style={S.incName(on)}>{s.name}</span>
                           {on && <span style={UI2.checkBadgeSm} aria-hidden="true"><i className="ti ti-check" /></span>}
                         </span>
-                        {s.short_description && <span style={S.incRowDesc}>{s.short_description}</span>}
+                        {s.short_description && <span style={S.incRowDesc} title={s.short_description}>{brief(s.short_description, BRIEF.row)}</span>}
                       </span>
                     </button>
                   </li>
@@ -226,7 +228,7 @@ export default function PMServices({
                   <div className="un2-swap" style={S.incCopy}>
                     <div style={S.incText}>
                       <h3 style={S.incTitle}>{s.name}</h3>
-                      {s.short_description && <p style={S.incDesc} title={s.short_description}>{s.short_description}</p>}
+                      {s.short_description && <p style={S.incDesc} title={s.short_description}>{brief(s.short_description, BRIEF.photo)}</p>}
                     </div>
                     <div style={S.incActs}>
                       <button type="button" className="un2-btn" style={S.incGhost} disabled
@@ -278,7 +280,8 @@ export default function PMServices({
                   <span style={UI2.photoTagGlass}>{s.owned ? '✓ Added' : flavor.ribbon}</span>
                 </>}
                 title={s.name}
-                description={s.short_description}
+                description={brief(s.short_description, BRIEF.card)}
+                descLines={5}
                 foot={(
                   <div style={S.priceInfo}>
                     <span style={S.priceLine}><span style={S.price}>{priceBig}</span><span style={S.priceUnit}>{priceUnit}</span></span>
@@ -352,7 +355,8 @@ export default function PMServices({
               image={p.image}
               tags={<span style={UI2.photoTagGlass}>Coming Soon</span>}
               title={p.title}
-              description={p.desc}
+              description={brief(p.desc, BRIEF.card)}
+              descLines={5}
               footAlign="center"
               foot={(
                 <div style={S.extInfo}>

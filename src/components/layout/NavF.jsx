@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, LS2, T2, SP2, SZ2, MOTION2, pad, UI2 } from '../../constants';
 import sidebarBuilding from '../../assets/landlord/sidebar-building.jpg';
 import brandLogo from '../../assets/brand/urban-nest-logo.png';
@@ -16,6 +16,11 @@ import brandLogo from '../../assets/brand/urban-nest-logo.png';
 //   'reports' | 'analytics' | 'insights' | 'settings'
 //
 // badges (optional): { [navId]: number } — renders a white count pill when > 0.
+// sub (optional, Landlord Settings only): { parent: navId, items: [{ id, label, icon }], active, onSelect(id) } — the parent item
+// becomes an open group with its sub-pages, same look as the PM sidebar (NavPM). Without it nothing changes.
+
+// sidebar scroll kept while moving between sub-pages (= NavPM); used with `sub` only
+let savedSubScroll = 0;
 
 const NAV_MAIN = [
   { id: 'dashboard',   label: 'Dashboard',   icon: 'ti-layout-grid',      route: '/landlord-portal/dashboard' },
@@ -72,6 +77,27 @@ const S = {
     transition: `background ${MOTION2.fast}, color ${MOTION2.fast}`,
   }),
   icon:    { fontSize: FS2.lg, width: SP2.xl, flexShrink: 0, lineHeight: LH2.none },
+  // sub-pages (sub prop) — same values as NavPM's groups
+  group:     { fontWeight: FW2.semibold, color: C2.white, background: C2.sidebarHover },
+  chevron:   (open) => ({ marginLeft: 'auto', fontSize: FS2.sm, color: C2.sidebarTextMuted, transition: `transform ${MOTION2.fast}`, transform: open ? 'rotate(180deg)' : 'none' }),
+  children:  {
+    display: 'flex', flexDirection: 'column', gap: SP2.xxs,
+    margin: pad(SP2.xxs, 0, SP2.xs, SP2.xl), paddingLeft: SP2.sm,
+    borderLeft: `${SZ2.hairline}px solid ${C2.sidebarDivider}`,
+  },
+  child: (active, hovered) => ({
+    ...UI2.row(SP2.sm),
+    width: '100%', minHeight: SZ2.control.sm, padding: pad(SP2.xs, SP2.md),
+    border: 'none', borderRadius: R2.md, textAlign: 'left',
+    fontFamily: F2.body, fontSize: FS2.base,
+    fontWeight: active ? FW2.semibold : FW2.regular,
+    color: active || hovered ? C2.white : C2.sidebarText,
+    background: active ? G2.primaryButton : hovered ? C2.sidebarHover : 'transparent',
+    boxShadow: active ? SH2.primary : 'none',
+    cursor: 'pointer', userSelect: 'none',
+    transition: `background ${MOTION2.fast}, color ${MOTION2.fast}`,
+  }),
+  childIcon: { fontSize: FS2.md, flexShrink: 0, lineHeight: LH2.none },
   badge:   { ...UI2.countBadge, marginLeft: 'auto' },
   dot:     { ...UI2.dot(C2.success), marginLeft: 'auto', boxShadow: SH2.dotSuccess },
   divider: { height: SZ2.hairline, background: C2.sidebarDivider, margin: pad(SP2.md, SP2.xl) },
@@ -109,12 +135,58 @@ function LogoMark() {
   return <img src={brandLogo} alt="" aria-hidden="true" style={S.logoMark} />;
 }
 
-export default function NavF({ activePage = 'dashboard', badges = {} }) {
+export default function NavF({ activePage = 'dashboard', badges = {}, sub = null }) {
   const [hovered, setHovered] = useState(null);
+  const [subOpen, setSubOpen] = useState(true);
+  const navRef = useRef(null);
+  const hasSub = !!sub;
+  const subActive = sub ? sub.active : null;
+  useLayoutEffect(() => {
+    const el = navRef.current;
+    if (!el || !hasSub) return;
+    el.scrollTop = savedSubScroll;
+    const current = el.querySelector('[aria-current="page"]');
+    if (current) {
+      const n = el.getBoundingClientRect(), c = current.getBoundingClientRect();
+      if (c.top < n.top || c.bottom > n.bottom) current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [hasSub, subActive]);
 
   const go = (route) => { if (route) window.location.href = route; };
 
+  const renderGroup = (item) => (
+    <div key={item.id}>
+      <button type="button" style={{ ...S.item(false, false), ...S.group }} onClick={() => setSubOpen(o => !o)} aria-expanded={subOpen}>
+        <i className={`ti ${item.icon}`} style={S.icon} aria-hidden="true" />
+        {item.label}
+        <i className="ti ti-chevron-down" style={S.chevron(subOpen)} aria-hidden="true" />
+      </button>
+      {subOpen && (
+        <div style={S.children}>
+          {sub.items.map(c => {
+            const on = c.id === sub.active;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                style={S.child(on, hovered === `sub-${c.id}`)}
+                onClick={() => sub.onSelect(c.id)}
+                onMouseEnter={() => setHovered(`sub-${c.id}`)}
+                onMouseLeave={() => setHovered(null)}
+                aria-current={on ? 'page' : undefined}
+              >
+                <i className={`ti ${c.icon}`} style={S.childIcon} aria-hidden="true" />
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
   const renderItem = (item) => {
+    if (sub && sub.parent === item.id) return renderGroup(item);
     const active = activePage === item.id;
     const count = Number(badges[item.id]) || 0;
     return (
@@ -136,7 +208,8 @@ export default function NavF({ activePage = 'dashboard', badges = {} }) {
   };
 
   return (
-    <nav className="un2-scroll-hidden" style={S.nav} aria-label="Landlord navigation">
+    <nav ref={navRef} className="un2-scroll-hidden" style={S.nav} aria-label="Landlord navigation"
+      onScroll={hasSub ? e => { savedSubScroll = e.currentTarget.scrollTop; } : undefined}>
       {/* Logo */}
       <div style={S.logo} onClick={() => go('/landlord-portal/dashboard')}>
         <LogoMark />
