@@ -719,6 +719,11 @@
 .un2-modal-media-img { animation: un2-modal-media 1.6s var(--un2-ease) both; }
 @keyframes un2-modal-media { from { transform: scale(1.1); } to { transform: scale(1); } }
 @media (max-width: 760px) { .un2-modal-media { display: none !important; } }
+/* PanelSection (PanelModal): 20 + hairline + 20 above every section except the first = UI2.popup.divider */
+.un2-panel-sec + .un2-panel-sec { margin-top: var(--un2-sp-xl); padding-top: var(--un2-sp-xl); border-top: 1px solid var(--un2-divider); }
+/* PanelModal: title on the white sheet only once the navy panel is gone */
+.un2-panel-title { display: none; }
+@media (max-width: 760px) { .un2-panel-title { display: block; } }
 @media (prefers-reduced-motion: reduce) { .un2-modal-scrim, .un2-modal, .un2-modal-media-img { animation: none; } }
 
 

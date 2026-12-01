@@ -385,6 +385,9 @@ export const G2 = {
   imageBackdropMaskX: 'linear-gradient(90deg, transparent 0%, transparent 45%, #000 72%)',
   // Promotion plan card (Create Listing step 3): building art on the right, fading in from the left
   planArtMask:  'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.35) 30%, #000 60%)',
+  // PanelModal (the standard pop-up): navy → blue brand panel · its photo melting in from the top
+  panelModal:     `linear-gradient(180deg, ${C2.navyDeep} 0%, ${C2.navy} 34%, ${C2.primaryDark} 72%, ${C2.primaryLight} 100%)`,
+  panelModalMask: 'linear-gradient(180deg, transparent 0%, #000 30%)',
   // Modal backdrop (v2 Modal)
   modalScrim:   'rgba(15, 23, 42, 0.45)',
   successBanner: 'linear-gradient(135deg, #021A38 0%, #03264C 45%, #0659B2 100%)',   // SuccessModal banner: deep navy → brand blue (mobile button stops)

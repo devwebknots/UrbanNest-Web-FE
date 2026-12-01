@@ -123,11 +123,13 @@ import { useLocation } from 'react-router-dom';
 import OrgPMSubscriptionView from './OrgPMSubscriptionView';
 import { useOrgPM } from './orgAccountSettings';
 import { usePaymentCart } from '../../Payment/PaymentCartContext';
-import PaymentCartModal from '../../Payment/PaymentCartModal';
+import PMCartModal from './PMCartModal';
 // Subscription & Billing tab = Design System v2 (image 181): v2 frame + PMSubscriptionBilling body.
 // The Services tab (same component, /services route) keeps its v1 layout below until it is redesigned.
 import { PMPageShell, Breadcrumb, PageFooter, ImageBackdrop } from '../../../components/layout';
-import { UI2 as V2UI, SP2 as V2SP, SZ2 as V2SZ, T2 as V2T } from '../../../constants';
+import { PanelModal, FormattedText } from '../../../components/ui';
+import { UI2 as V2UI, SP2 as V2SP, SZ2 as V2SZ, T2 as V2T, TONES2 as V2TONES } from '../../../constants';
+import { serviceIcon } from './serviceIcons';
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import AccountCartButton from './AccountCartButton';
 import PMSubscriptionBilling from './PMSubscriptionBilling';
@@ -146,7 +148,7 @@ import imgAiMaintenance from '../../../assets/landlord/services/ai-maintenance.j
 import imgRentersInsurance from '../../../assets/landlord/services/renters-insurance.jpg';
 import imgGroceryDelivery from '../../../assets/landlord/services/grocery-delivery.jpg';
 import imgTransportMoving from '../../../assets/landlord/services/transportation-moving.jpg';
-import { useBillingOptions, priceUnitLabel } from '../../AccountBilling/billingShared';
+import { useBillingOptions, priceUnitLabel, formatDate } from '../../AccountBilling/billingShared';
 
 const C = {
   primary:      '#002D5B',
@@ -249,7 +251,7 @@ const EXTERNAL_PROGRAMS = [
   { key: 'transportation', icon: 'ti-car', image: imgTransportMoving, title: 'Transportation & Moving', tag: 'Logistics Concierge', desc: 'Discounted moving-day transportation for tenants relocating into one of your units.' },
 ];
 
-// v1 styles still used by the two older pop-ups below (ServiceDetailModal · PromotionCatalogModal)
+// v1 styles still used by the older pop-up below (PromotionCatalogModal)
 const S = {
   btnPrimary: { background: C.primary, color: '#fff', border: 'none', padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: F.body },
   btnSecondary: { background: C.white, color: C.textPrimary, border: `1px solid ${C.borderMedium}`, padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: F.body },
@@ -274,27 +276,36 @@ const S = {
 
 };
 
+// Service details pop-up (Services → View Details) — v2 PanelModal, Downloads/image 204. The backend's plain
+// text (headings, wrapped lines) is laid out by FormattedText.
 function ServiceDetailModal({ service, inCart, onClose, onAddToCart }) {
   const { options: billingOptions } = useBillingOptions();
+  const canBuy = !service.owned && !service.isSample;
+  const tone = service.owned ? V2TONES.success : V2TONES.neutral;
   return (
-    <div style={S.overlay} onClick={onClose}>
-      <div style={S.modal} onClick={e => e.stopPropagation()}>
-        <h3 style={S.modalH3}>{service.name}</h3>
-        <p style={S.modalSub}>{service.isSample ? 'Sample service — illustrative only.' : (service.price_unit ? `${service.price} ${unitSuffix(billingOptions, service.price_unit)}` : '')}</p>
-        <div style={S.bodyLabel}>Description</div>
-        <p style={S.bodyText}>{service.long_description || service.short_description}</p>
-        <div style={S.bodyLabel}>Your Status</div>
-        <p style={S.bodyText}>{service.owned ? `✓ Owned${service.owned_since ? ` since ${new Date(service.owned_since).toLocaleDateString()}` : ''}` : '○ Not purchased'}</p>
-        <div style={S.modalActions}>
-          <button style={S.btnSecondary} onClick={onClose}>Close</button>
-          {!service.owned && !service.isSample && (
-            <button style={inCart ? { ...S.btnPrimary, opacity: 0.6 } : S.btnPrimary} disabled={inCart} onClick={() => onAddToCart(service)}>
-              {inCart ? '✓ In Cart' : 'Add to Cart'}
-            </button>
-          )}
+    <PanelModal
+      title={service.name} icon={serviceIcon(service.name)} label="Description" long onClose={onClose}
+      subtitle={service.isSample ? 'Sample service — illustrative only.' : (service.price_unit ? `${service.price} ${unitSuffix(billingOptions, service.price_unit)}` : '')}
+      status={(
+        <div style={V2UI.row(V2SP.md)}>
+          <span style={V2UI.capsLabel}>Your Status</span>
+          <span style={V2UI.statusPill(tone)}>
+            <span style={V2UI.statusDot(tone)} />
+            {service.owned ? `Owned${service.owned_since ? ` since ${formatDate(service.owned_since)}` : ''}` : 'Not purchased'}
+          </span>
         </div>
-      </div>
-    </div>
+      )}
+      footer={<>
+        <button type="button" className="un2-btn" style={canBuy ? V2UI.btn.soft : V2UI.btn.brand} onClick={onClose}>Close</button>
+        {canBuy && (
+          <button type="button" className="un2-btn" style={inCart ? { ...V2UI.btn.brand, cursor: 'not-allowed' } : V2UI.btn.brand} disabled={inCart} onClick={() => onAddToCart(service)}>
+            {inCart ? '✓ In Cart' : 'Add to Cart'}
+          </button>
+        )}
+      </>}
+    >
+      <FormattedText text={service.long_description || service.short_description} />
+    </PanelModal>
   );
 }
 
@@ -638,17 +649,7 @@ function IndependentPMSubscriptionPage() {
         <ServiceDetailModal service={openService} inCart={!openService.isSample && isInCart(openService.id)} onClose={() => setOpenService(null)} onAddToCart={addServiceToCart} />
       )}
       {cartOpen && (
-        <PaymentCartModal
-          onClose={() => setCartOpen(false)}
-          onConfirm={handleConfirmPurchase}
-          theme={{
-            navBg: C.primary, cardBg: C.white, cardBdr: C.borderMedium,
-            txtPrimary: C.textPrimary, txtSec: C.textSecondary, txtMuted: C.textTertiary,
-            blue: C.primary, blueLight: C.blueBg, blueDark: C.primary,
-            greenLight: C.greenBg, greenDark: C.green, red: '#DC2626',
-            font: F.body,
-          }}
-        />
+        <PMCartModal onClose={() => setCartOpen(false)} onConfirm={handleConfirmPurchase} />
       )}
       {promoCatalogOpen && (
         <PromotionCatalogModal

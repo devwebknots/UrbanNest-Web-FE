@@ -16,11 +16,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { PMPageShell, Grid, Breadcrumb, PageFooter, ImageBackdrop } from '../../../components/layout';
-import { TabBar, HeroStats, CardWave, DataTable, EmptyState, Modal, FormField, SelectField, FIELD2, Checkbox } from '../../../components/ui';
+import { TabBar, HeroStats, CardWave, DataTable, EmptyState, PanelModal, PanelSection, FormField, SelectField, FIELD2, Checkbox } from '../../../components/ui';
 import { C2, TONES2, ACCENT2, accentTone, FS2, SP2, SZ2, LAYOUT2, OP2, T2, UI2, pad } from '../../../constants';
 import { billingApi, identityFor, newIdempotencyKey } from '../../AccountBilling/accountApi';
 import { errorText, formatDate, labelOf, money, statusLabel, useBillingOptions } from '../../AccountBilling/billingShared';
 import { outcomeNotice, failureNotice, canRetry } from '../../AccountBilling/AccountBillingPage';
+import { serviceIcon } from './serviceIcons';
 import addonArt from '../../../assets/pm/billing-addons-art.png';
 import cardsArt from '../../../assets/pm/billing-cards-art-right.png';
 import shieldArt from '../../../assets/pm/billing-shield-art.png';
@@ -202,9 +203,6 @@ function PayWith({ methods, value, onChange, withDefault = false }) {
   );
 }
 
-// chip icon from the service's name; anything else = the generic service icon
-const CHIP_ICONS = [[/lease/i, 'ti-file-text'], [/portal/i, 'ti-user'], [/web/i, 'ti-device-desktop'], [/screen/i, 'ti-shield-check'], [/rent|payment/i, 'ti-cash'], [/maint/i, 'ti-tool']];
-const chipIcon = name => (CHIP_ICONS.find(([re]) => re.test(name || '')) || [null, 'ti-stack-2'])[1];
 
 // ── Subscription ────────────────────────────────────────────────────────────
 function SubscriptionTab({ id, data, options, reload, methods }) {
@@ -294,7 +292,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
               <div style={S.chips}>
                 {data.included_services.map((s, i) => (
                   <span key={s.service_id} style={UI2.featureChip()}>
-                    <i className={`ti ${chipIcon(s.service_name)}`} style={UI2.featureChipIcon(i)} aria-hidden="true" /> {s.service_name} × {s.included_quantity}
+                    <i className={`ti ${serviceIcon(s.service_name)}`} style={UI2.featureChipIcon(i)} aria-hidden="true" /> {s.service_name} × {s.included_quantity}
                   </span>
                 ))}
               </div>
@@ -341,13 +339,13 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
       )}
 
       {enrol && (
-        <Modal title="Enrol in billing" subtitle={`${labelOf(options.billing_cycles, enrol.billing_cycle)} · ${formatDate(enrol.period_start)} – ${formatDate(enrol.period_end)}`}
-          media={false} icon="ti-receipt" onClose={() => setEnrol(null)}
+        <PanelModal layout="header" title="Enrol in billing" subtitle={`${labelOf(options.billing_cycles, enrol.billing_cycle)} · ${formatDate(enrol.period_start)} – ${formatDate(enrol.period_end)}`}
+          onClose={() => setEnrol(null)}
           footer={<>
             <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={() => setEnrol(null)}>Cancel</button>
             <button type="button" className="un2-btn" style={S.btn(UI2.btn.brand, busy)} disabled={busy} onClick={confirmEnrol}>Confirm enrolment</button>
           </>}>
-          <div style={UI2.stack(SP2.lg)}>
+          <PanelSection>
             <Facts rows={[
               ['Plan price', money(enrol.base_price, enrol.currency)],
               ['Charged now (all accepted)', money(enrol.charge_now_if_all_accepted, enrol.currency)],
@@ -366,12 +364,12 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
                 <span style={S.hint}>Unticked services end at enrolment; they are never charged.</span>
               </FormField>
             )}
-          </div>
-        </Modal>
+          </PanelSection>
+        </PanelModal>
       )}
 
       {startQuote && (
-        <Modal title="Start paid subscription" media={false} icon="ti-receipt" onClose={() => setStartQuote(null)}
+        <PanelModal layout="header" title="Start paid subscription" onClose={() => setStartQuote(null)}
           subtitle={`${formatDate(startQuote.period_start)} – ${formatDate(startQuote.period_end)}`}
           footer={<>
             <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={() => setStartQuote(null)}>Cancel</button>
@@ -382,7 +380,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
             ['Billing cycle', labelOf(options.billing_cycles, startQuote.billing_cycle)],
             ['Charged now', money(startQuote.price, startQuote.currency)],
           ]} />
-        </Modal>
+        </PanelModal>
       )}
     </div>
   );
@@ -419,7 +417,7 @@ function BuyAddonModal({ id, option, methods, options, onClose, onDone }) {
   };
 
   return (
-    <Modal title={`Buy ${option.service_name}`} subtitle={option.short_description || 'Add-on service'} media={false} icon="ti-stack-2"
+    <PanelModal layout="header" title={`Buy ${option.service_name}`} subtitle={option.short_description || 'Add-on service'}
       onClose={onClose}
       footer={<>
         <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onClose}>Close</button>
@@ -427,7 +425,7 @@ function BuyAddonModal({ id, option, methods, options, onClose, onDone }) {
           ? <button type="button" className="un2-btn" style={S.btn(UI2.btn.brand, busy)} disabled={busy} onClick={confirm}>Confirm and pay {money(quote.charge, quote.currency)}</button>
           : <button type="button" className="un2-btn" style={S.btn(UI2.btn.brand, busy)} disabled={busy} onClick={getQuote}>Get quote</button>}
       </>}>
-      <div style={UI2.stack(SP2.lg)}>
+      <PanelSection>
         {notice && <Notice kind={notice.kind}>{notice.text}</Notice>}
         {option.allows_quantity && (
           <FormField label="Quantity">
@@ -437,7 +435,10 @@ function BuyAddonModal({ id, option, methods, options, onClose, onDone }) {
           </FormField>
         )}
         {methods.length > 0 && <FormField label="Pay with"><PayWith methods={methods} value={methodId} onChange={setMethodId} /></FormField>}
-        {quote && (
+        {methods.length > 0 && !quote && <div style={UI2.popup.menuSpace(methods.length + 1)} aria-hidden="true" />}
+      </PanelSection>
+      {quote && (
+        <PanelSection title="Your quote">
           <Facts rows={[
             ['Unit price', money(quote.unit_price, quote.currency)],
             ['Quantity', quote.quantity],
@@ -445,10 +446,10 @@ function BuyAddonModal({ id, option, methods, options, onClose, onDone }) {
             ['Covers', `${formatDate(quote.period_start)} – ${formatDate(quote.period_end)}`],
             ['Billing cycle', labelOf(options.billing_cycles, quote.billing_cycle)],
           ]} />
-        )}
-        {quote && <span style={S.hint}>The charge is prorated to your next billing date; afterwards the service renews with your subscription.</span>}
-      </div>
-    </Modal>
+          <span style={S.hint}>The charge is prorated to your next billing date; afterwards the service renews with your subscription.</span>
+        </PanelSection>
+      )}
+    </PanelModal>
   );
 }
 

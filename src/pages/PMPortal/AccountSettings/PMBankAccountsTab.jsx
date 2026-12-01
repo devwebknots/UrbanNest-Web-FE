@@ -19,12 +19,12 @@
 //   Property Owner  PropertyBankAccount rows — GET/PATCH /api/pm/bank-accounts/property-owners/
 //   Unit Owner      UnitBankAccount rows — GET/PATCH /api/pm/bank-accounts/unit-owners/
 //   Owner Settlement rows are owner-filled (locked); the PM-fillable modules can be (re)assigned.
-// Pop-ups use the standard v2 Modal (add / edit account, assign account, remove confirm).
+// Pop-ups: PanelModal (add / edit account, assign one / several); the remove confirm is still the older Modal.
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PMPageShell, Grid, Breadcrumb, PageFooter, ImageBackdrop } from '../../../components/layout';
 import {
-  TabBar, BankArt, CardsArt, ListRow, OptionsMenu, EmptyState, DataTable, Modal, FormField, ReadField, SelectField, FIELD2, Checkbox,
+  TabBar, BankArt, CardsArt, ListRow, OptionsMenu, EmptyState, DataTable, Modal, PanelModal, PanelSection, FormField, ReadField, SelectField, IconField, FIELD2, Checkbox,
 } from '../../../components/ui';
 import { C2, TONES2, SH2, FS2, R2, SP2, SZ2, LAYOUT2, T2, UI2, pad } from '../../../constants';
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
@@ -164,6 +164,7 @@ const S = {
   ownerPill: UI2.statusPill(TONES2.neutral),
   notSet:    UI2.statusPill(TONES2.error),               // table status = dot + coloured word, no box (UI2.statusPill)
   muted:     { color: C2.textMuted },
+  defaultBox:{ ...UI2.tintRow, background: C2.primarySoft },
   modalText: { ...T2.body, margin: 0 },
 };
 
@@ -185,7 +186,7 @@ function BankMark({ name }) {
 }
 
 
-// ─── Add / Edit PM bank account — standard v2 Modal + form ───────────────────
+// ─── Add / Edit PM bank account — PanelModal layout 'glass' (Downloads/image 198) ───────────────────
 function BankAccountModal({ account, hasOtherAccounts, holderName, saving, error, onClose, onSave }) {
   const isEdit = !!account;
   const [form, setForm] = useState({
@@ -201,29 +202,30 @@ function BankAccountModal({ account, hasOtherAccounts, holderName, saving, error
   const off = saving || !form.bank_name || (!isEdit && !form.account_number);
 
   return (
-    <Modal
+    <PanelModal
+      layout="glass"
       title={isEdit ? 'Edit Bank Account' : 'Add Bank Account'}
       subtitle="This is where your management fee payouts will be sent."
       onClose={() => !saving && onClose()}
       note={error}
       footer={<>
         <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onClose} disabled={saving}>Cancel</button>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(off ? UI2.btnOff : {}) }} onClick={() => onSave(form)} disabled={off}>
-          {saving ? 'Saving…' : 'Save Bank Account'}
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(off ? { cursor: 'not-allowed' } : {}) }} onClick={() => onSave(form)} disabled={off}>
+          {saving ? 'Saving…' : <><i className={`ti ${isEdit ? 'ti-check' : 'ti-plus'}`} style={S.btnIcon} aria-hidden="true" /> Save Bank Account</>}
         </button>
       </>}
     >
       <div style={FIELD2.grid}>
-        <FormField label="Account Holder Name" full><ReadField value={holderName} icon="ti-lock" /></FormField>
-        <FormField label="Bank Name" full>
-          <input className="un2-focus-ring" style={FIELD2.input} placeholder="e.g. Chase Bank" value={form.bank_name} onChange={e => set('bank_name', e.target.value)} />
+        <FormField label="Account Holder Name"><ReadField value={holderName} icon="ti-lock" /></FormField>
+        <FormField label="Bank Name">
+          <IconField icon="ti-building-bank" placeholder="e.g. Chase Bank" value={form.bank_name} onChange={e => set('bank_name', e.target.value)} />
         </FormField>
         <FormField label="Account Number" full>
-          <input className="un2-focus-ring" style={FIELD2.input} value={form.account_number} onChange={e => set('account_number', e.target.value)}
+          <IconField icon="ti-credit-card" value={form.account_number} onChange={e => set('account_number', e.target.value)}
             placeholder={isEdit ? (account?.account_last4 ? `Current: •••• ${account.account_last4} — leave blank to keep` : 'Leave blank to keep the current number') : '•••• •••• •••• ••••'} />
         </FormField>
         <FormField label="Routing Number">
-          <input className="un2-focus-ring" style={FIELD2.input} value={form.routing_number} onChange={e => set('routing_number', e.target.value)}
+          <IconField icon="ti-hash" value={form.routing_number} onChange={e => set('routing_number', e.target.value)}
             placeholder={isEdit && account?.routing_masked ? `Current: ${account.routing_masked}` : 'e.g. 021000021'} />
         </FormField>
         <FormField label="Account Type">
@@ -237,11 +239,13 @@ function BankAccountModal({ account, hasOtherAccounts, holderName, saving, error
           <SelectField label="Country" value={form.country} onChange={v => set('country', v)} options={[{ value: 'United States', label: 'United States' }]} />
         </FormField>
         <FormField full>
-          <Checkbox checked={form.is_default} disabled={!hasOtherAccounts} onChange={() => set('is_default', !form.is_default)}
-            label={`Set as default bank account${!hasOtherAccounts ? ' (only account — always default)' : ''}`} />
+          <div style={S.defaultBox}>
+            <Checkbox strong checked={form.is_default} disabled={!hasOtherAccounts} onChange={() => set('is_default', !form.is_default)}
+              label="Set as default bank account" hint={hasOtherAccounts ? 'Use this account as your default for payouts.' : 'Only account — always default.'} />
+          </div>
         </FormField>
       </div>
-    </Modal>
+    </PanelModal>
   );
 }
 
@@ -250,15 +254,15 @@ function AssignAccountModal({ row, pmAccounts, saving, error, onClose, onSave })
   const [pmBankAccountId, setPmBankAccountId] = useState(row.pm_bank_account ? String(row.pm_bank_account) : '');
   const off = saving || !pmBankAccountId;
   return (
-    <Modal
-      size="sm" media={false} icon="ti-building-bank"
+    <PanelModal
+      layout="photo" icon="ti-building-bank"
       title="Assign Bank Account"
       subtitle={`${row.property_name || `Unit ${row.unit_number}`} — ${row.module_display}`}
       onClose={() => !saving && onClose()}
       note={error}
       footer={<>
         <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onClose} disabled={saving}>Cancel</button>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(off ? UI2.btnOff : {}) }} onClick={() => onSave(pmBankAccountId)} disabled={off}>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(off ? { cursor: 'not-allowed' } : {}) }} onClick={() => onSave(pmBankAccountId)} disabled={off}>
           {saving ? 'Saving…' : 'Assign'}
         </button>
       </>}
@@ -269,7 +273,8 @@ function AssignAccountModal({ row, pmAccounts, saving, error, onClose, onSave })
           : <SelectField label="Your bank account" value={pmBankAccountId} onChange={v => setPmBankAccountId(v)} placeholder="Select an account…"
               itemIcon="ti-building-bank" options={pmAccounts.map(a => ({ value: String(a.id), label: accountLabel(a) }))} />}
       </FormField>
-    </Modal>
+      <div style={UI2.popup.menuSpace(pmAccounts.length)} aria-hidden="true" />
+    </PanelModal>
   );
 }
 
@@ -284,36 +289,36 @@ function BulkAssignModal({ target, pmAccounts, saving, error, onClose, onSave })
   const toggle = id => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const off = saving || !accountId || picked.size === 0;
   return (
-    <Modal
-      size="sm" media={false} icon="ti-stack-2"
+    <PanelModal
+      layout="curve" label="Choose an account"
       title="Assign to Multiple"
       subtitle={`${name} — pick one of your accounts and the ${noun}s it should cover.`}
       onClose={() => !saving && onClose()}
       note={error}
       footer={<>
         <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onClose} disabled={saving}>Cancel</button>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(off ? UI2.btnOff : {}) }} onClick={() => onSave(accountId, [...picked])} disabled={off}>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(off ? { cursor: 'not-allowed' } : {}) }} onClick={() => onSave(accountId, [...picked])} disabled={off}>
           {saving ? 'Saving…' : `Assign to ${picked.size} ${noun}${picked.size === 1 ? '' : 's'}`}
         </button>
       </>}
     >
-      <div style={UI2.stack(SP2.lg)}>
+      <PanelSection>
         <FormField label="Your Bank Account">
           {pmAccounts.length === 0
             ? <span style={UI2.text.meta}>You haven't added any bank accounts yet — add one on the PM Account tab first.</span>
             : <SelectField label="Your bank account" value={accountId} onChange={setAccountId} placeholder="Select an account…"
                 itemIcon="ti-building-bank" options={pmAccounts.map(a => ({ value: String(a.id), label: accountLabel(a) }))} />}
         </FormField>
-        <FormField label={noun === 'unit' ? 'Units' : 'Modules'}>
-          <div style={UI2.stack(SP2.sm)}>
+      </PanelSection>
+      <PanelSection title={noun === 'unit' ? 'Units' : 'Modules'}>
+          <div style={FIELD2.grid}>
             {items.map(it => (
               <Checkbox key={it.id} checked={picked.has(it.id)} onChange={() => toggle(it.id)} label={it.label}
                 hint={it.current ? `Currently: ${it.current}` : 'Not assigned'} />
             ))}
           </div>
-        </FormField>
-      </div>
-    </Modal>
+      </PanelSection>
+    </PanelModal>
   );
 }
 

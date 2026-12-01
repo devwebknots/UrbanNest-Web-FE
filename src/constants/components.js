@@ -588,6 +588,26 @@ UI2.stepForm = {
 // long step lists (5+): the step column scrolls by itself; xs inset so the current step's halo isn't clipped
 UI2.stepForm.stepsScroll = { ...UI2.stepForm.steps, minHeight: 0, overflowY: 'auto', paddingLeft: SP2.xs, marginLeft: -SP2.xs, paddingBottom: LAYOUT2.pageBottom };
 
+// ── POP-UP CONTENT (PanelModal — the standard pop-up, user 2026-12-01) — one source for the text + spacing of every pop-up:
+//   heading 18 (the sheet) → 16 → content · sections: 20 + hairline + 20 · section heading 16 → 16 → content ·
+//   rows / paragraphs 12 apart · row title 14 semibold → 4 → description 12 grey
+// Use <PanelSection title> for sections and <FormattedText> for long backend text; never restyle per pop-up.
+UI2.popup = {
+  heading:      { ...T2.sectionTitle, fontSize: FS2.xl, color: C2.navyDeep, margin: 0 },
+  sectionTitle: { ...UI2.cardTitle, margin: 0 },
+  divider:      { marginTop: SP2.xl, paddingTop: SP2.xl, borderTop: `${SZ2.hairline}px solid ${C2.divider}` },   // above every section except the first
+  contentGap:   SP2.lg,    // heading → content
+  rowGap:       SP2.md,    // between rows / paragraphs / fields
+  // last field of a short pop-up is a dropdown → room under it for its open list (n options), so the list never covers the buttons
+  // or comes out of the pop-up:  <div style={UI2.popup.menuSpace(options.length)} />
+  menuSpace:    (n) => ({ height: Math.min(SZ2.menu.maxH, n * SZ2.field + Math.max(0, n - 1) * SP2.xxs + SP2.xs * 2) + SP2.xs, flexShrink: 0 }),
+  text:         { ...T2.body, margin: 0 },
+  row:          { display: 'flex', alignItems: 'flex-start', gap: SP2.md },
+  rowBody:      { display: 'flex', flexDirection: 'column', gap: SP2.xs, flex: 1, minWidth: 0 },
+  rowTitle:     { ...UI2.text.titleLg, margin: 0 },
+  rowText:      { ...T2.label, margin: 0 },
+};
+
 // SMALL selected-tick badge — UI2.checkBadge one size down (14px, 10px ✓) for rows (PM Services → Included with Your Plan)
 UI2.checkBadgeSm = { ...UI2.checkBadge, width: SZ2.checkSm, height: SZ2.checkSm, fontSize: FS2.xxs };
 

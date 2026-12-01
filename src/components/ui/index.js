@@ -135,4 +135,6 @@ export { Switch, Checkbox, RadioPill, RadioMark, CheckMark, ChoiceTile } from '.
 export { default as MapPreview } from './MapPreview';
 export { default as WizardFooter } from './WizardFooter';
 export { default as SuccessModal } from './SuccessModal';   // celebration pop-up for completed actions (banner · animated check · receipt ticket)
-export { default as Modal, ModalSection } from './Modal';   // THE standard pop-up (icon · title · subtitle · scrolling body · footer) + titled form sections
+export { default as FormattedText } from './FormattedText';   // long plain backend text → headings · titled rows · paragraphs
+export { default as PanelModal, PanelSection } from './PanelModal';   // ★ THE standard pop-up (navy brand panel │ white sheet) + its sections — every new pop-up (user 2026-12-01)
+export { default as Modal, ModalSection } from './Modal';   // OLDER pop-up template — kept for existing pop-ups; new ones use PanelModal (icon · title · subtitle · scrolling body · footer) + titled form sections
