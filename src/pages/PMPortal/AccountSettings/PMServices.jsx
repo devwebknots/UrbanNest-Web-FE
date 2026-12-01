@@ -18,7 +18,7 @@
 // Not-wired buttons keep their full look (no fade) — disabled + cursor not-allowed + tooltip.
 // Sample services (when the real catalog is empty) carry a SAMPLE tag and never buy anything — same rule as v1.
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
 import { NavyGlow, TextLink, Carousel, PhotoCard, StatsLine } from '../../../components/ui';
@@ -30,7 +30,7 @@ import hdOnboarding from '../../../assets/pm/services/tenant-onboarding-hd.jpg';
 import hdDefault from '../../../assets/pm/services/service-hd.jpg';
 
 // Included services: HD photo (2000px, Unsplash licence) picked by the service's name; anything else = the default photo
-const HD_PHOTOS = [[/lease/i, hdLease], [/portal/i, hdPortal], [/webs?site/i, hdWebsite], [/onboard/i, hdOnboarding]];
+const HD_PHOTOS = [[/lease/i, hdLease], [/portal/i, hdPortal], [/web ?site/i, hdWebsite], [/onboard/i, hdOnboarding]];
 const hdPhoto = name => (HD_PHOTOS.find(([re]) => re.test(name || '')) || [null, hdDefault])[1];
 
 const ON = C2.onDark;
@@ -143,9 +143,21 @@ export default function PMServices({
 }) {
   const navigate = useNavigate();
   const [picked, setPicked] = useState(0);   // Included: index of the selected service
-  const [brokenPhotos, setBrokenPhotos] = useState({});   // service photos that failed to load → the HD photo is shown instead
+  const [brokenPhotos, setBrokenPhotos] = useState({});   // service photos that failed to load → a bundled photo is shown instead
   const incPhoto = s => (s.image && !s.isSample && brokenPhotos[s.id] !== s.image ? s.image : hdPhoto(s.name));   // sample cards always use the HD photo
   const photoFailed = s => { if (s.image && brokenPhotos[s.id] !== s.image) setBrokenPhotos(b => ({ ...b, [s.id]: s.image })); };
+  // Add-On cards draw their photo inside the shared PhotoCard → test each uploaded photo here, so a missing one falls back too
+  const addonKey = displayAddons.map(s => `${s.id}:${s.image || ''}`).join('|');
+  useEffect(() => {
+    const probes = displayAddons.filter(s => s.image && !s.isSample).map(s => {
+      const img = new Image();
+      img.onerror = () => setBrokenPhotos(b => ({ ...b, [s.id]: s.image }));
+      img.src = s.image;
+      return img;
+    });
+    return () => probes.forEach(img => { img.onerror = null; });
+  }, [addonKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const addonPhoto = (s, i) => (s.image && brokenPhotos[s.id] !== s.image ? s.image : visualAddon(i));
   const incIdx = Math.min(picked, Math.max(0, displayIncluded.length - 1));
   // shown under the Included title when its real list is empty and sample cards stand in
   const includedNote = includedReal > 0 ? null
@@ -260,7 +272,7 @@ export default function PMServices({
             return (
               <PhotoCard
                 key={`addon-${s.id}`}
-                image={s.image || visualAddon(i)}
+                image={addonPhoto(s, i)}
                 tags={<>
                   {sample && <span style={UI2.photoTagGlass}>Sample</span>}
                   <span style={UI2.photoTagGlass}>{s.owned ? '✓ Added' : flavor.ribbon}</span>
