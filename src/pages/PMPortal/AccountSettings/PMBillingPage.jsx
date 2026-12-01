@@ -2,10 +2,11 @@
 // Route: /pm-portal/account/billing · Layout: Downloads/image 193.png
 //
 //   header block (UI2.pageHead) — title · subtitle → TabBar (Subscription · Add-on Services · Payment Methods · Invoices)
-//   Subscription     plan card: plan (icon · name · status) │ pay → HeroStats in equal columns → included chips; then open
+//   Subscription     plan card: plan (name · status) │ pay → HeroStats in equal columns → included chips; then open
 //                    sections: Change plan · Payment for these actions (split by a hairline)
 //   Add-on Services  (Downloads/image 196) open heading (│ picture) → white table panel (TableSection)
-//   Payment Methods / Invoices   section heading → white table panel (DataTable) / form
+//   Payment Methods  (Downloads/image 199) two cards: saved cards (HeroStats sm) / add-card form │ picture panel (MediaSection)
+//   Invoices         section heading → white table panel (DataTable)
 //   PageFooter
 //
 // Presentation only: data, calls, conditions and texts are the shared billing screen's (AccountBilling/AccountBillingPage,
@@ -21,6 +22,8 @@ import { billingApi, identityFor, newIdempotencyKey } from '../../AccountBilling
 import { errorText, formatDate, labelOf, money, statusLabel, useBillingOptions } from '../../AccountBilling/billingShared';
 import { outcomeNotice, failureNotice, canRetry } from '../../AccountBilling/AccountBillingPage';
 import addonArt from '../../../assets/pm/billing-addons-art.png';
+import cardsArt from '../../../assets/pm/billing-cards-art-right.png';
+import shieldArt from '../../../assets/pm/billing-shield-art.png';
 import headerArt from '../../../assets/pm/billing-header-art.png';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
 
@@ -32,6 +35,10 @@ const TABS = [
 ];
 const DEFAULT_CARD = 'default';   // "Default card" option → no payment_method_id is sent
 
+const PANEL_FADE = 'linear-gradient(270deg, black 72%, transparent 100%)';   // picture on the right: fades out on its left
+const ROUND_FADE = 'radial-gradient(ellipse 50% 46% at 50% 54%, black 62%, transparent 100%)';   // small picture: fades out all round
+// light blue spreading from the picture across the card (user 2026-12-01)
+const MEDIA_WASH = `linear-gradient(90deg, ${C2.white} 0%, ${C2.primaryWash} 28%, ${C2.primaryTint} 48%, ${C2.chipBlue} 82%)`;
 const ART_FADE = 'linear-gradient(90deg, transparent 0%, black 32%), linear-gradient(180deg, transparent 0%, black 38%)';
 
 const WAVE_FADE = 'linear-gradient(90deg, transparent 0%, black 45%), linear-gradient(180deg, transparent 45%, black 70%)';
@@ -52,8 +59,7 @@ const S = {
   stack:     UI2.stack(SP2.xxl),
   // open sections split by a hairline (design); the first one has no line
   section:   (first) => ({ ...UI2.stack(SP2.xl), minWidth: 0, ...(first ? {} : { paddingTop: SP2.xxl, borderTop: `${SZ2.hairline}px solid ${C2.border}` }) }),
-  secHead:   { ...UI2.row(SP2.md), alignItems: 'center', minWidth: 0 },
-  secIcon:   UI2.iconBox(SZ2.icon.lg, TONES2.primary),
+  secHead:   UI2.minWidth0,
   secTitle:  { ...T2.sectionTitle, fontSize: FS2.xl, margin: 0 },
   secSub:    { ...T2.label, margin: `${SP2.xs}px 0 0` },   // = Transactions / Services
   titleRow:  { ...UI2.row(SP2.md), flexWrap: 'wrap' },
@@ -71,6 +77,17 @@ const S = {
   aside:     { ...UI2.card, ...UI2.stack(SP2.sm), minWidth: 0 },
   asideTitle:{ ...UI2.cardTitle, margin: 0 },
   asideNote: { ...UI2.stepForm.note(TONES2.primary), alignItems: 'flex-start', marginTop: 'auto' },   // standard note row (Org onboarding)
+  // Payment Methods (design image 199) — heading + content │ picture panel on the right (user 2026-12-01)
+  media:     { ...UI2.statsWash, background: MEDIA_WASH, display: 'flex', alignItems: 'stretch', padding: 0, minWidth: 0 },
+  // small picture panel (160, user 2026-12-01): filled = the picture covers the panel, fading out on its left · small = the picture
+  // alone, centred, fading out all round (a tall section doesn't enlarge it)
+  mediaPic:  (small) => ({ position: 'relative', width: SZ2.thumbXl.w + SP2.lg, flexShrink: 0, ...(small ? {} : { WebkitMaskImage: PANEL_FADE, maskImage: PANEL_FADE }) }),
+  mediaImg:  (small) => (small
+    ? { position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', width: '100%', height: 'auto', display: 'block', WebkitMaskImage: ROUND_FADE, maskImage: ROUND_FADE }
+    : { ...UI2.photoMedia, objectPosition: 'center 67%' }),
+  mediaBody: { ...UI2.stack(SP2.xl), flex: 1, minWidth: 0, padding: pad(SP2.xl, SP2.xxl) },
+  // one saved card = one mini stats row (HeroStats sm), no box of its own; a hairline between cards
+  cardRow:   (first) => (first ? {} : { paddingTop: SP2.lg, borderTop: `${SZ2.hairline}px solid ${C2.border}` }),
   sampleRow: UI2.row(SP2.sm),
   included:  { ...UI2.row(SP2.lg), flexDirection: 'row', flexWrap: 'wrap' },
   caps:      UI2.capsLabel,
@@ -80,7 +97,7 @@ const S = {
   planField: { flex: '0 1 auto', width: SZ2.search, maxWidth: '100%' },
   hint:      UI2.text.meta,
   panel:     { ...UI2.card, minWidth: 0 },
-  form:      { display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${SZ2.thumbFeature.w}px, 1fr))`, columnGap: SP2.lg, rowGap: SP2.lg },
+  form:      { display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${SZ2.thumbXl.w}px, 1fr))`, columnGap: SP2.lg, rowGap: SP2.lg },
   status:    { ...UI2.statusPill(TONES2.neutral), display: 'flex' },   // block-level: the word sits on the row's text line (inline-flex hangs on the dot's edge, ~2px low)
   kvVal:     UI2.kvVal,
   // button that is waiting / not ready: full look, only the cursor says so
@@ -108,14 +125,12 @@ function Notice({ kind = 'info', children, onClose }) {
   );
 }
 
-function SecHead({ icon, title, badge, sub }) {
+// section heading — plain title + description, no icon (= Services / Transactions / Approvals, user 2026-12-01)
+function SecHead({ title, badge, sub }) {
   return (
     <div style={S.secHead}>
-      <span style={S.secIcon} aria-hidden="true"><i className={`ti ${icon}`} /></span>
-      <div style={UI2.minWidth0}>
-        <div style={S.titleRow}><h2 style={S.secTitle}>{title}</h2>{badge}</div>
-        {sub && <p style={S.secSub}>{sub}</p>}
-      </div>
+      <div style={S.titleRow}><h2 style={S.secTitle}>{title}</h2>{badge}</div>
+      {sub && <p style={S.secSub}>{sub}</p>}
     </div>
   );
 }
@@ -147,6 +162,23 @@ function TableSection({ title, sub, art, aside, children }) {
     </section>
   );
 }
+
+// heading + content │ picture panel (right), in one card (design image 199)
+function MediaSection({ image, small = false, children, ...head }) {
+  return (
+    <section style={S.media}>
+      <div style={S.mediaBody}>
+        <SecHead {...head} />
+        {children}
+      </div>
+      <div className="un2-hide-md" style={S.mediaPic(small)} aria-hidden="true"><img src={image} alt="" style={S.mediaImg(small)} /></div>
+    </section>
+  );
+}
+
+// card brand → its logo from the app's icon set; any other brand = the card icon
+const BRAND_ICONS = [[/visa/i, 'ti-brand-visa'], [/master/i, 'ti-brand-mastercard']];
+const brandIcon = name => (BRAND_ICONS.find(([re]) => re.test(name || '')) || [null, 'ti-credit-card'])[1];
 
 // table status = dot + word (codes are not interpreted here, so the tone stays neutral — same as the shared screen)
 const Status = ({ children }) => <span style={S.status}><span style={UI2.statusDot(TONES2.neutral)} />{children}</span>;
@@ -229,7 +261,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
           <div style={S.planWave} aria-hidden="true"><CardWave opacity={OP2.soft} /></div>
           {/* plan + its actions */}
           <div style={S.planTop}>
-            <SecHead icon="ti-receipt" title={data.plan ? data.plan.name : 'Subscription'} sub={`Account ${data.account.account_number}`}
+            <SecHead title={data.plan ? data.plan.name : 'Subscription'} sub={`Account ${data.account.account_number}`}
               badge={<span style={UI2.pill(TONES2.primary)}>{statusLabel(options, 'subscription', sub.status)}</span>} />
             <div style={S.acts}>
               {!sub.enrolled && <button type="button" className="un2-btn" style={S.btn(UI2.btn.brand, busy)} disabled={busy} onClick={openEnrol}>Enrol in billing</button>}
@@ -267,7 +299,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
           )}
         </section>
       ) : (
-        <Section first icon="ti-receipt" title="No active subscription" sub="Choose a plan to start a paid subscription. The first period is charged now.">
+        <Section first title="No active subscription" sub="Choose a plan to start a paid subscription. The first period is charged now.">
           {data.plans.length === 0 ? <EmptyState icon="ti-receipt" text="No plans are available for your account." /> : (
             <div style={S.formRow}>
               <FormField label="Plan" style={S.planField}>
@@ -285,7 +317,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
       )}
 
       {sub && sub.enrolled && (
-        <Section first icon="ti-arrows-exchange" title="Change plan" sub="The new plan and price apply from your next renewal; your current plan stays active until then. The billing cycle cannot be changed.">
+        <Section first title="Change plan" sub="The new plan and price apply from your next renewal; your current plan stays active until then. The billing cycle cannot be changed.">
           <div style={S.formRow}>
             <FormField label="New plan" style={S.planField}>
               <SelectField label="New plan" placeholder="Select a plan" value={changeTo} onChange={setChangeTo}
@@ -297,7 +329,7 @@ function SubscriptionTab({ id, data, options, reload, methods }) {
       )}
 
       {methods.length > 0 && (
-        <Section first={!!sub && !sub.enrolled} icon="ti-credit-card" title="Payment for these actions">
+        <Section first={!!sub && !sub.enrolled} title="Payment for these actions">
           <FormField label="Pay with" style={S.planField}>   {/* same width as New plan (user 2026-12-01) */}
             <PayWith methods={methods} value={methodId} onChange={setMethodId} withDefault />
             <span style={S.hint}>Your default card is used if you don't choose one.</span>
@@ -543,29 +575,37 @@ function MethodsTab({ id, methods, reload }) {
   return (
     <div style={S.stack}>
       {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
-      <Section first icon="ti-credit-card" title="Saved cards">
-        <div style={S.panel}>
-          <DataTable rowKey={r => r.id}
-            columns={[
-              { key: 'card', label: 'Card', type: 'primary', render: r => cardLabel(r) },
-              { key: 'expires_at', label: 'Expires', type: 'secondary', render: r => formatDate(r.expires_at) },
-              { key: 'created_at', label: 'Added', type: 'secondary', fit: true, render: r => formatDate(r.created_at) },
-              { key: 'is_default', label: '', fit: true, render: r => (r.is_default ? <span style={UI2.pill(TONES2.success)}>Default</span> : null) },
-            ]}
-            rows={methods} empty={<EmptyState icon="ti-credit-card" text="No saved cards." />} />
-        </div>
-      </Section>
-      <Section icon="ti-plus" title="Add a card"
+      <MediaSection image={cardsArt} title="Saved cards" sub="Your payment methods for subscriptions and add-on purchases.">
+        {methods.length === 0 ? <EmptyState icon="ti-credit-card" text="No saved cards." /> : (
+          <div style={UI2.stack(SP2.lg)}>
+            {methods.map((m, i) => (
+              <div key={m.id} style={S.cardRow(i === 0)}>
+                <HeroStats size="sm" stats={[
+                  { icon: brandIcon(m.card_brand), tone: TONES2.primary, label: m.card_brand, value: `•••• ${m.last4}` },
+                  { icon: 'ti-calendar-due', tone: accentTone(ACCENT2.violet), label: 'Expires', value: formatDate(m.expires_at) },
+                  { icon: 'ti-calendar-plus', tone: accentTone(ACCENT2.blue), label: 'Added', value: formatDate(m.created_at) },
+                  { icon: 'ti-circle-check', tone: m.is_default ? TONES2.success : TONES2.neutral, label: 'Status',
+                    value: m.is_default ? <span style={{ color: TONES2.success.fg }}>Default</span> : '—' },
+                ]} />
+              </div>
+            ))}
+          </div>
+        )}
+      </MediaSection>
+
+      <MediaSection image={shieldArt} small title="Add a card"
         sub="Only the card summary is stored by UrbanNest; the full card number is handled by the payment provider. The new card becomes your default.">
         <div style={S.form}>
-          <FormField label="Card brand"><input className="un2-focus-ring" style={FIELD2.input} aria-label="Card brand" value={form.card_brand} onChange={e => setForm({ ...form, card_brand: e.target.value })} /></FormField>
-          <FormField label="Last 4 digits"><input className="un2-focus-ring" style={FIELD2.input} aria-label="Last 4 digits" inputMode="numeric" maxLength={4} value={form.last4} onChange={e => setForm({ ...form, last4: e.target.value.replace(/\D/g, '') })} /></FormField>
+          <FormField label="Card brand"><input className="un2-focus-ring" style={FIELD2.input} aria-label="Card brand" placeholder="e.g. Visa" value={form.card_brand} onChange={e => setForm({ ...form, card_brand: e.target.value })} /></FormField>
+          <FormField label="Last 4 digits"><input className="un2-focus-ring" style={FIELD2.input} aria-label="Last 4 digits" placeholder="e.g. 4242" inputMode="numeric" maxLength={4} value={form.last4} onChange={e => setForm({ ...form, last4: e.target.value.replace(/[^0-9]/g, '') })} /></FormField>
           <FormField label="Expiry date"><input type="date" className="un2-focus-ring" style={FIELD2.input} aria-label="Expiry date" value={form.expires_at} onChange={e => setForm({ ...form, expires_at: e.target.value })} /></FormField>
         </div>
         <div>
-          <button type="button" className="un2-btn" style={S.btn(UI2.btn.brand, off)} disabled={off} onClick={save}>Save card</button>
+          <button type="button" className="un2-btn" style={S.btn(UI2.btn.brand, off)} disabled={off} onClick={save}>
+            <i className="ti ti-plus" style={S.btnIcon} aria-hidden="true" /> Save card
+          </button>
         </div>
-      </Section>
+      </MediaSection>
     </div>
   );
 }
@@ -580,7 +620,7 @@ function InvoicesTab({ id, options }) {
     return () => { live = false; };
   }, [id]);
   return (
-    <Section first icon="ti-file-invoice" title="Invoice history"
+    <Section first title="Invoice history"
       sub="Downloadable invoice documents are not generated by the billing system yet; the details below are the invoice record.">
       {error && <Notice kind="error">{error}</Notice>}
       <div style={S.panel}>
