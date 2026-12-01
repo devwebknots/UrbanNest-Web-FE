@@ -122,8 +122,8 @@ export { default as Stepper } from './Stepper';
 export { default as StepList } from './StepList';   // VERTICAL step list beside a form (PM My Profile) — <Grid layout="steps">
 export { default as BankArt } from './BankArt';     // bank empty-state illustration (blob · bank · "+" badge) — PM Bank Accounts
 export { default as CardsArt } from './CardsArt';
-export { default as StatsCard } from './StatsCard';   // page-header stats in one white card (icon · label · value · note) — PM Services · PM Transactions
-export { default as StatsLine } from './StatsLine';   // slim one-line stats strip — PM Transactions · PM Services
+export { default as StatsCard } from './StatsCard';   // page-header stats in one white card (icon · label · value · note) — taller version of StatsLine, no page uses it right now
+export { default as StatsLine } from './StatsLine';   // slim one-line stats strip — PM Transactions · PM Services · PM Integrations
 export { default as Carousel } from './Carousel';   // THE sideways card row with the standard round white arrows (UI2.carouselArrow)
 export { default as NavyGlow } from './NavyGlow';
 export { default as PaymentCard } from './PaymentCard';   // payment card visual (masked) — PM Subscription & Billing · Org onboarding Payment

@@ -2,7 +2,7 @@
 // Route: /pm-portal/account/integrations · Layout: Downloads/image 187.png
 //
 // Same page rhythm as PM Transactions / Approvals:
-//   header block (UI2.pageHead) — title · subtitle → AccountSettingsTabs → StatsCard at the left end
+//   header block (UI2.pageHead) — title · subtitle → AccountSettingsTabs → StatsLine at the left end
 //   page section — integration rows (un2-row-divided, one column grid shared by every row so the columns line up):
 //     icon tile │ caps eyebrow · title · description │ detail rows (UI2.kvRow) │ status pill │ actions │ ⋯ menu
 //   page section — Developer banner, commented out for now (navy UI2.darkCard + NavyGlow, same recipe as the Services promotion banner)
@@ -16,7 +16,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PMPageShell, Breadcrumb, PageFooter, ImageBackdrop } from '../../../components/layout';
-import { OptionsMenu, StatsCard } from '../../../components/ui';   // + NavyGlow when the developer banner is restored
+import { OptionsMenu, StatsLine } from '../../../components/ui';   // + NavyGlow when the developer banner is restored
 import { C2, TONES2, ACCENT2, accentTone, FS2, SP2, SZ2, T2, UI2, pad } from '../../../constants';
 // import AccountSettingsTabs from './AccountSettingsTabs';   // tab strip commented out for now (see the header block)
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
@@ -37,7 +37,6 @@ const INTEGRATIONS = [
     connected: true, accounts: [
       stripeAccount('acct_1PmW4k92nR1', '18 minutes ago'),
       stripeAccount('acct_1QxT7b58vL3', '42 minutes ago'),
-      stripeAccount('acct_1RcZ2d16hK8', '1 hour ago'),
     ],
     menu: (nav, acct) => [
       { label: 'Copy merchant account', icon: 'ti-copy', onClick: () => copy(acct.key) },
@@ -178,10 +177,10 @@ export default function PMIntegrationsTab() {
         <div style={S.intro}>
           {/* Preview sentence commented out (user 2026-11-30) — uncomment to restore (the stats then go back to the right end)
           <p style={S.introText}>Preview — these connections are illustrative; nothing below is wired to a real provider yet.</p> */}
-          {/* stats in the shared white card (ui/StatsCard, = Services / Transactions); 2 stats → `fit` (user 2026-11-30) */}
-          <StatsCard fit ariaLabel="Integrations summary" stats={[
-            { icon: 'ti-square-check', tone: TONES2.success, label: 'Live Pipelines', value: `${LIVE} of ${INTEGRATIONS.length}` },
-            { icon: 'ti-shield-check', tone: TONES2.primary, label: 'Relay Health',   value: '99.9%' },
+          {/* stats = the shared slim strip (ui/StatsLine, = Services / Transactions, user 2026-12-01) */}
+          <StatsLine ariaLabel="Integrations summary" stats={[
+            { icon: 'ti-square-check', label: 'Live Pipelines', value: `${LIVE} of ${INTEGRATIONS.length}` },
+            { icon: 'ti-shield-check', label: 'Relay Health',   value: '99.9%' },
           ]} />
         </div>
       </section>

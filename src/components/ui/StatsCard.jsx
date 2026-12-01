@@ -6,7 +6,7 @@ import StatsSwoosh from './StatsSwoosh';
 // Page-header stats in ONE white card (design Downloads/6075650184646956507.jpg): white → lightest-blue wash + one smooth
 // light-blue swoosh rising into the bottom-right corner · equal columns split by hairlines · rounded-SQUARE tinted icon
 // box · sentence-case label (12 Medium grey) · value (20 · 400, T2.kpiValue) · optional grey note line.
-// Single source for PM Integrations (Services + Transactions use the slim StatsLine) — never copy its styles. (HeroStats = the open, boxless stats row.)
+// No page uses it right now (Services · Transactions · Integrations use the slim StatsLine) — never copy its styles. (HeroStats = the open, boxless stats row.)
 //
 //   <StatsCard ariaLabel="Services summary" stats={[{ icon: 'ti-stack-2', tone: TONES2.primary, label: 'In Plan', value: 3 }]} />
 //
