@@ -28,6 +28,7 @@ export const SZ2 = {
   stepTrack: { w: 72, h: 3 },                   // Stepper (premium) connector track
   switch:   { w: 40, h: 22, knob: 18 },         // Switch (on/off) track + knob
   check:    18,                                 // Checkbox box / RadioPill radio circle
+  checkSm:  14,                                 // small selected-tick badge (UI2.checkBadgeSm)
   radioDot: 8,                                  // RadioPill inner dot
   textarea: 88,                                 // multi-line field min height
   mapPreview: { h: 200, pin: 26 },              // MapPreview height · pin size
@@ -54,7 +55,8 @@ export const SZ2 = {
   thumbXl: { w: 144, h: 104 },                  // photo tiles (MediaListItem)
   thumbFeature: { w: 216, h: 120 },             // featured photo tile (MediaListItem size="lg", unit carousel)
   planPhoto: 146,                               // photo across the top of the current-plan card (PM Subscription) — + 16 under it = the old plain head, so the card never grows
-  incPhoto: 200,                                // selected service's photo card (PM Services → Included with Your Plan)
+  incPhoto: 320,                                // selected service's photo, minimum height (PM Services → Included with Your Plan)
+  incMax: 440,                                  // same section: tallest the service rows get before they scroll
   photoCard: { w: 264, photo: 100 },            // PhotoCard (PM Services · PM Subscription carousels): card width · photo height
   propertyCardPhoto: 132,                       // PropertyCard photo height (portfolio property grid)
   searchSm: 240,                                // compact search field in a section header (filters row)

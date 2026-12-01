@@ -7,7 +7,8 @@
 //                    HEADER under the title / subtitle (= Landlord Dashboard hero), not under the tabs (user 2026-11-27)
 //   Gate notice    — plan gate as a soft tinted notice row (UI2.tintRow), only when there is no plan
 //   Included       — open section heading (title · count pill · note │ Manage Plan Limits — no white card around the section,
-//                    user 2026-11-27); services as a numbered pick list on the left (ui/StepList picker, = PM My Profile) │ the SELECTED service's card on the right (full photo · soft navy shade = the Subscription plan card), user 2026-11-30 (mockup A)
+//                    user 2026-11-27); ONE white card: service rows (photo thumb · name │ small selected tick · description) that fill the left │ the
+//                    SELECTED service's photo on the right, always the same height (user 2026-12-01, replaces the numbered StepList)
 //   Add-Ons        — open section heading + the standard Carousel of white photo cards (one tag on the photo,
 //                    price + caption on a borderless tint row, full-width action)
 //   Promotion      — navy banner (NavyGlow): copy + actions on the left, the three figures in one frosted panel
@@ -20,12 +21,22 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
-import { NavyGlow, TextLink, Carousel, PhotoCard, StatsLine, StepList } from '../../../components/ui';
+import { NavyGlow, TextLink, Carousel, PhotoCard, StatsLine } from '../../../components/ui';
 import { C2, TONES2, ACCENT2, accentTone, FS2, R2, SP2, SZ2, T2, UI2, pad } from '../../../constants';
+import hdLease from '../../../assets/pm/services/lease-management-hd.jpg';
+import hdPortal from '../../../assets/pm/services/tenant-portal-hd.jpg';
+import hdWebsite from '../../../assets/pm/services/website-hd.jpg';
+import hdOnboarding from '../../../assets/pm/services/tenant-onboarding-hd.jpg';
+import hdDefault from '../../../assets/pm/services/service-hd.jpg';
+
+// Included services: HD photo (2000px, Unsplash licence) picked by the service's name; anything else = the default photo
+const HD_PHOTOS = [[/lease/i, hdLease], [/portal/i, hdPortal], [/webs?site/i, hdWebsite], [/onboard/i, hdOnboarding]];
+const hdPhoto = name => (HD_PHOTOS.find(([re]) => re.test(name || '')) || [null, hdDefault])[1];
 
 const ON = C2.onDark;
 // Listing Promotion banner switched off for now (user 2026-11-27) — code kept as is; flip to true to show it again
 const SHOW_PROMO_BANNER = false;
+const THUMB = { width: SZ2.thumb.w, height: SZ2.thumb.h };   // service row photo
 const OFF = { cursor: 'not-allowed' };   // not wired / gated: full look, only the cursor + tooltip say so
 
 const S = {
@@ -47,11 +58,22 @@ const S = {
   // the word carries the baseline (alignItems baseline); the dot stays centred on the word
   count:      { ...UI2.statusPill(TONES2.primary), alignItems: 'baseline' },
   countDot:   { ...UI2.statusDot(TONES2.primary), alignSelf: 'center' },
-  // ── Included (open heading + pick list │ selected service's card)
-  incGrid:    { alignItems: 'start', '--un2-col-wide': '1.9fr' },   // this grid only: a wider card than the standard 1.45fr (user 2026-11-30)
-  // selected service = full photo card, same look as the Subscription plan card: sharp photo · UI2.photoShade · glass tags
-  // top-left · white title + text │ actions at the bottom (mockup A — user 2026-11-30)
-  incCard:    { ...UI2.card, position: 'relative', overflow: 'hidden', padding: 0, height: SZ2.incPhoto },
+  // ── Included (open heading + one card: service rows │ selected service photo)
+  // one white card: rows on the left │ photo on the right. Both always share ONE height — the rows grow to fill the photo's
+  // height; a long list is capped (incMax) and scrolls, so the photo never gets too tall (user 2026-12-01)
+  incGrid:    { ...UI2.card, padding: SP2.md, gap: SP2.md, alignItems: 'stretch', '--un2-col-wide': '1.6fr' },   // this grid only: ≈ 38 / 62
+  // no padding of its own: first / last row line up with the photo's top / bottom edge. Scrolls only past 4 rows
+  incList:    (long) => ({ ...UI2.stack(SP2.sm), margin: 0, padding: 0, listStyle: 'none', minWidth: 0, ...(long ? { maxHeight: SZ2.incMax, overflowY: 'auto' } : {}) }),
+  incItem:    { display: 'flex', flex: '1 0 auto' },
+  incRow:     (on) => ({ ...UI2.row(SP2.lg), width: '100%', minWidth: 0, padding: pad(SP2.md, SP2.lg, SP2.md, SP2.md), border: 'none', borderRadius: R2.lg, textAlign: 'left', cursor: 'pointer', fontFamily: T2.body.fontFamily, background: on ? C2.primaryTint : 'transparent' }),
+  incThumb:   { ...UI2.photoTile, ...THUMB, flexShrink: 0, borderRadius: R2.md, boxShadow: 'none' },
+  incRowText: { ...UI2.stack(SP2.sm), flex: 1, minWidth: 0 },
+  incRowHead: { ...UI2.rowBetween(SP2.sm), minHeight: SZ2.check },   // name │ small selected tick (UI2.checkBadgeSm, user 2026-12-01: instead of Active; height kept when there is no tick); description under both
+  incRowDesc: { ...UI2.text.meta, ...UI2.clamp(2) },
+  incName:    (on) => ({ ...UI2.text.rowTitleLg, ...UI2.truncate, minWidth: 0, color: on ? C2.navyDeep : C2.textPrimary }),
+  // selected service = full photo, same look as the Subscription plan card: sharp photo · UI2.photoShade · glass tags
+  // top-left · white title + text │ actions at the bottom (mockup A — user 2026-11-30).
+  incCard:    { ...UI2.photoTile, minHeight: SZ2.incPhoto, borderRadius: R2.lg, boxShadow: 'none' },
   incTags:    { position: 'absolute', top: SP2.lg, left: SP2.xl, right: SP2.xl, display: 'flex', flexWrap: 'wrap', gap: SP2.xs },
   incCopy:    { ...UI2.photoShade.copy, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: SP2.lg, rowGap: SP2.sm },
   incText:    { ...UI2.stack(SP2.xxs), flex: '1 1 0', minWidth: SZ2.thumbFeature.w },
@@ -62,9 +84,6 @@ const S = {
   incView:    { ...UI2.btn.light, ...UI2.btnXs },
   // baseline: Manage Plan Limits sits on the SAME text line as the section title (not at the block's top edge)
   secHead:    { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', alignItems: 'baseline' },
-  // the bundled Included photos (shared Landlord art) have an "Active" badge painted in their bottom-left —
-  // draw the photo taller than the tile, anchored to the top, so that strip is cropped away (our own status shows instead)
-  incImg:     { height: '128%', objectPosition: 'center top' },
   sampleTag:  UI2.tag(TONES2.neutral),
   // ── Add-on cards — built on the Portfolio PropertyCard recipe (the confirmed v2 photo card):
   //   photo inset SP2.xs with top-only radius · glass tag on the photo (UI2.photoTagGlass) · body pad(md, lg, lg) with
@@ -119,11 +138,14 @@ export function PMServicesStats({ ownedCount, subIncludedCount, subAddonCount, a
 export default function PMServices({
   buyGateClosed, subscription, sub, activeCampaignsCount,
   includedReal, displayIncluded, displayAddons, addonsAvailable, addonsAdded, externalPrograms,
-  visualIncluded, visualAddon, flavorFor, priceUnitFor,
+  visualAddon, flavorFor, priceUnitFor,
   isInCart, onOpenService, onAddToCart, onOpenPromo, activePromoSub, minPromoPrice, promoTierCount,
 }) {
   const navigate = useNavigate();
   const [picked, setPicked] = useState(0);   // Included: index of the selected service
+  const [brokenPhotos, setBrokenPhotos] = useState({});   // service photos that failed to load → the HD photo is shown instead
+  const incPhoto = s => (s.image && !s.isSample && brokenPhotos[s.id] !== s.image ? s.image : hdPhoto(s.name));   // sample cards always use the HD photo
+  const photoFailed = s => { if (s.image && brokenPhotos[s.id] !== s.image) setBrokenPhotos(b => ({ ...b, [s.id]: s.image })); };
   const incIdx = Math.min(picked, Math.max(0, displayIncluded.length - 1));
   // shown under the Included title when its real list is empty and sample cards stand in
   const includedNote = includedReal > 0 ? null
@@ -145,7 +167,7 @@ export default function PMServices({
         </section>
       )}
 
-      {/* ── Included with Your Plan — pick list (left) │ selected service's card (right) ── */}
+      {/* ── Included with Your Plan — one card: service rows (left) │ selected service's photo (right) ── */}
       <section style={buyGateClosed ? S.section : S.overview}>   {/* first section when there is no gate notice → same gap under the tabs as Subscription & Billing */}
         <div style={S.secHead}>
           <div style={UI2.minWidth0}>
@@ -157,23 +179,39 @@ export default function PMServices({
           </div>
           <TextLink onClick={() => navigate('/pm-portal/account/subscription')}>Manage Plan Limits</TextLink>
         </div>
-          <Grid layout="wideRight" as="div" style={S.incGrid}>   {/* ≈ 35 / 65: the card never stretches across the page (user 2026-11-30) */}
-            <StepList picker label="Included services" current={incIdx + 1} onSelect={n => setPicked(n - 1)}
-              steps={displayIncluded.map((s, i) => ({
-                n: i + 1, label: s.name,
-                sub: <span style={UI2.statusPill(TONES2.success)}><span style={UI2.statusDot(TONES2.success)} />Active</span>,
-              }))} />
+          <Grid layout="wideRight" as="div" style={S.incGrid}>
+            <ul style={S.incList(displayIncluded.length > 4)} aria-label="Included services">
+              {displayIncluded.map((s, i) => {
+                const on = i === incIdx;
+                return (
+                  <li key={`inc-row-${s.id}`} style={S.incItem}>
+                    <button type="button" className="un2-focus-soft" style={S.incRow(on)} aria-pressed={on} onClick={() => setPicked(i)}>
+                      <span style={S.incThumb} aria-hidden="true">
+                        <img src={incPhoto(s)} alt="" style={UI2.photoMedia} onError={() => photoFailed(s)} />
+                      </span>
+                      <span style={S.incRowText}>
+                        <span style={S.incRowHead}>
+                          <span style={S.incName(on)}>{s.name}</span>
+                          {on && <span style={UI2.checkBadgeSm} aria-hidden="true"><i className="ti ti-check" /></span>}
+                        </span>
+                        {s.short_description && <span style={S.incRowDesc}>{s.short_description}</span>}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
             {displayIncluded.slice(incIdx, incIdx + 1).map(s => {
               const sample = !!s.isSample;
               return (
                 <article key={`inc-${s.id}`} className="un2-zoom" style={S.incCard}>
-                  <img src={s.image || visualIncluded(incIdx)} alt="" style={{ ...UI2.photoMedia, ...S.incImg }} />
+                  <img src={incPhoto(s)} alt="" style={UI2.photoMedia} onError={() => photoFailed(s)} />
                   <span style={UI2.photoShade.layer} aria-hidden="true" />
                   <div style={S.incTags}>
                     <span style={UI2.photoTagGlass}>Active</span>
                     {sample && <span style={UI2.photoTagGlass}>Sample</span>}
                   </div>
-                  <div style={S.incCopy}>
+                  <div className="un2-swap" style={S.incCopy}>
                     <div style={S.incText}>
                       <h3 style={S.incTitle}>{s.name}</h3>
                       {s.short_description && <p style={S.incDesc} title={s.short_description}>{s.short_description}</p>}

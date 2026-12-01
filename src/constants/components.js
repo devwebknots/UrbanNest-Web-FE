@@ -588,6 +588,9 @@ UI2.stepForm = {
 // long step lists (5+): the step column scrolls by itself; xs inset so the current step's halo isn't clipped
 UI2.stepForm.stepsScroll = { ...UI2.stepForm.steps, minHeight: 0, overflowY: 'auto', paddingLeft: SP2.xs, marginLeft: -SP2.xs, paddingBottom: LAYOUT2.pageBottom };
 
+// SMALL selected-tick badge — UI2.checkBadge one size down (14px, 10px ✓) for rows (PM Services → Included with Your Plan)
+UI2.checkBadgeSm = { ...UI2.checkBadge, width: SZ2.checkSm, height: SZ2.checkSm, fontSize: FS2.xxs };
+
 // ── Stats card surface — white → lightest-blue wash + the corner curve (ui/StatsSwoosh). Single source: StatsCard · StatsLine.
 UI2.statsWash = {
   ...UI2.card, background: `linear-gradient(90deg, ${C2.white} 0%, ${C2.primaryWash} 55%, ${C2.primaryTint} 100%)`,

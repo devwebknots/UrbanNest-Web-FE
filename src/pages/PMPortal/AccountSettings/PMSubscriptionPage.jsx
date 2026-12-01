@@ -587,7 +587,7 @@ function IndependentPMSubscriptionPage() {
         includedReal={includedPlanServices.length} displayIncluded={displayIncludedServices} displayAddons={displayAddonServices}
         addonsAvailable={planAddonServices.filter(s => !s.owned).length} addonsAdded={planAddonServices.filter(s => s.owned).length}
         externalPrograms={EXTERNAL_PROGRAMS}
-        visualIncluded={i => visualFor(INCLUDED_VISUALS, i)} visualAddon={i => visualFor(ADDON_VISUALS, i)}
+        visualAddon={i => visualFor(ADDON_VISUALS, i)}
         flavorFor={flavorFor} priceUnitFor={code => unitSuffix(billingOptions, code)}
         isInCart={isInCart} onOpenService={setOpenService} onAddToCart={addServiceToCart}
         onOpenPromo={openPromoCatalog} activePromoSub={activePromoSub} minPromoPrice={minPromoPrice} promoTierCount={promoCatalog.length}

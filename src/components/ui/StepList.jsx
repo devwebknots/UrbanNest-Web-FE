@@ -16,7 +16,7 @@ import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, SP2, SZ2, T2, UI2, pad } from '../.
 //   <StepList current={1} steps={[{ n: 1, label: 'Professional Profile', sub: '…' }, …]} onSelect={n => …} />
 // Props: steps [{ n, label, sub? }] · current · onSelect (optional → steps become buttons)
 //        picker (opt-in, default false) — a SELECTION list instead of a progress list: no step is ever "done", only the
-//        selected one is current (PM Services → Included with Your Plan) · label (screen-reader name, default "Progress")
+//        selected one is current (no page uses it right now) · label (screen-reader name, default "Progress")
 // Place it in <Grid layout="steps"> (fixed step column on the left, form on the right).
 
 const DOT = SZ2.icon.sm;   // 28
