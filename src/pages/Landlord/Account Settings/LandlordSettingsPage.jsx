@@ -36,7 +36,7 @@ import { usePaymentCart } from '../../Payment/PaymentCartContext';
 import PaymentCartTrigger from '../../Payment/PaymentCartTrigger';
 
 import PaymentCartModal from '../../Payment/PaymentCartModal';
-import UNPopup from '../../../components/common/UNPopup';
+// import UNPopup from '../../../components/common/UNPopup';   // no longer used — bank remove confirm is now RemoveBankModal (v2)
 // Phase 3/4 (Session 49) — Subscription & Billing + Listing Promotion
 // standing entitlement, both wired to the backend built this round. Reuses
 // listingApi.js's fetch wrapper for the Listing Promotion calls rather than
@@ -57,6 +57,7 @@ import LandlordSettingsServices, { LandlordServicesStats, ServiceDetailModal } f
 import LandlordSettingsTransactions from './LandlordSettingsTransactions';
 import LandlordSettingsIntegrations from './LandlordSettingsIntegrations';
 import LandlordSettingsProfile from './LandlordSettingsProfile';
+import LandlordSettingsBank, { BankAccountModal, RemoveBankModal, BankHeaderAction } from './LandlordSettingsBank';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -788,114 +789,6 @@ const S = {
 
 };
 
-// ─── Bank Account modal (Add / Edit) ──────────────────────────────────────────
-function BankAccountModal({ account, hasOtherAccounts, holderName, saving, error, onClose, onSave }) {
-  const isEdit = !!account;
-  const [form, setForm] = useState({
-    bank_name: account?.bank_name || '',
-    account_number: '',
-    routing_number: '',
-    account_type: account?.account_type || 'checking',
-    currency: account?.currency || 'USD',
-    country: account?.country || 'United States',
-    is_default: account ? account.is_default : !hasOtherAccounts,
-  });
-  const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
-
-  return (
-    <div style={S.overlay} onClick={onClose}>
-      <div style={S.modal} onClick={e => e.stopPropagation()}>
-        <h3 style={S.modalH3}>{isEdit ? 'Edit Bank Account' : 'Add Bank Account'}</h3>
-        <p style={S.modalSub}>This is where rent and service payouts will be sent.</p>
-
-        <div style={S.field}>
-          <label style={S.fieldLbl}>Account Holder Name</label>
-          {/* OwnerBankAccount doesn't store a per-account holder name — the
-              model is 1:1 with its owner, so the holder is always this
-              account's own owner. Shown (not editable) from the real,
-              signed-in landlord's profile name rather than left as a
-              free-text field that would silently do nothing on save. */}
-          <input style={{ ...S.fieldInput, background: C.stdBg, color: C.txtMuted }} type="text" value={holderName} disabled title="The account holder is always your own UrbanNest profile name" />
-        </div>
-        <div style={S.field}>
-          <label style={S.fieldLbl}>Bank Name</label>
-          <input style={S.fieldInput} type="text" placeholder="e.g. Chase Bank" value={form.bank_name} onChange={e => set('bank_name', e.target.value)} />
-        </div>
-        <div style={S.field}>
-          <label style={S.fieldLbl}>Account Number</label>
-          <input
-            style={S.fieldInput}
-            type="text"
-            placeholder={isEdit ? (account?.account_last4 ? `Current: •••• ${account.account_last4} — leave blank to keep` : 'Leave blank to keep the current number') : '•••• •••• •••• ••••'}
-            value={form.account_number}
-            onChange={e => set('account_number', e.target.value)}
-          />
-        </div>
-        <div style={S.fieldRow}>
-          <div style={{ ...S.field, flex: 1 }}>
-            <label style={S.fieldLbl}>Routing Number</label>
-            <input
-              style={S.fieldInput}
-              type="text"
-              placeholder={isEdit && account?.routing_masked ? `Current: ${account.routing_masked} — leave blank to keep` : 'e.g. 021000021'}
-              value={form.routing_number}
-              onChange={e => set('routing_number', e.target.value)}
-            />
-          </div>
-          <div style={{ ...S.field, flex: 1 }}>
-            <label style={S.fieldLbl}>Account Type</label>
-            {/* The real, model-backed choices (OwnerBankAccount.ACCOUNT_TYPE_CHOICES)
-                — "Checking" / "Savings" — not free text, so the Bank Accounts
-                card can show a real account_type_display instead of guessing. */}
-            <CustomDropdown
-              options={[{ value: 'checking', label: 'Checking' }, { value: 'savings', label: 'Savings' }]}
-              value={form.account_type}
-              onChange={v => set('account_type', v)}
-              placeholder="Select account type…"
-            />
-          </div>
-        </div>
-        <div style={S.fieldRow}>
-          <div style={{ ...S.field, flex: 1 }}>
-            <label style={S.fieldLbl}>Currency</label>
-            <CustomDropdown
-              options={[{ value: 'USD', label: 'USD' }]}
-              value={form.currency}
-              onChange={v => set('currency', v)}
-              placeholder="Select currency…"
-            />
-          </div>
-          <div style={{ ...S.field, flex: 1 }}>
-            <label style={S.fieldLbl}>Country</label>
-            <CustomDropdown
-              options={[{ value: 'United States', label: 'United States' }]}
-              value={form.country}
-              onChange={v => set('country', v)}
-              placeholder="Select country…"
-            />
-          </div>
-        </div>
-        <div style={S.checkboxRow}>
-          <input
-            type="checkbox"
-            checked={form.is_default}
-            disabled={!hasOtherAccounts}
-            onChange={e => set('is_default', e.target.checked)}
-          />
-          <span>Set as default bank account{!hasOtherAccounts ? ' (only account — always default)' : ''}</span>
-        </div>
-        {error && <div style={{ fontSize: 12, color: C.red, marginTop: 4, marginBottom: 4 }}>{error}</div>}
-        <div style={S.modalActions}>
-          <button style={S.btnSecondary} onClick={onClose} disabled={saving}>Cancel</button>
-          <button style={{ ...S.btnPrimary, opacity: saving ? 0.6 : 1 }} onClick={() => onSave(form)} disabled={saving || !form.bank_name || (!isEdit && !form.account_number)}>
-            {saving ? 'Saving…' : 'Save Bank Account'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ─── Listing Promotion "Explore Plans" catalog modal (Phase 4, Session 49) ────
 // My Services → Listing Promotion → "Explore Plans" — the pre-purchase
 // browsing step described in AccountSettings_MyServices_FigmaReview.md §3a/§5:
@@ -1623,6 +1516,63 @@ export default function LandlordSettingsPage() {
       </LandlordSettingsFrame>
     );
   }
+  if (activeTab === 'bank') {
+    const defaultAcct = bankAccounts.find(b => b.is_default) || bankAccounts[0] || null;
+    const selectedAccount = bankAccounts.find(a => a.id === selectedBankId) || defaultAcct;
+    return (
+      <LandlordSettingsFrame
+        {...v2Frame}
+        title="Bank Accounts"
+        subtitle="Your payout accounts for tenant rent, security escrow, and disbursements."
+        action={<BankHeaderAction showArt={!bankAccountsLoading && bankAccounts.length > 0}><AccountCartButton onClick={() => setCartOpen(true)} /></BankHeaderAction>}
+        overlays={<>
+          {bankModal && (
+            <BankAccountModal
+              account={bankModal === 'add' ? null : bankModal}
+              hasOtherAccounts={bankAccounts.length > 0}
+              holderName={`${profileSource.firstName} ${profileSource.lastName}`.trim() || userLabel || 'Landlord Account'}
+              saving={bankSaving}
+              error={bankSaveError}
+              onClose={() => { setBankModal(null); setBankSaveError(null); }}
+              onSave={saveBankAccount}
+            />
+          )}
+          {bankDeleteConfirm && (
+            <RemoveBankModal
+              account={bankDeleteConfirm}
+              removing={bankDeleting}
+              onClose={() => setBankDeleteConfirm(null)}
+              onConfirm={async () => {
+                setBankDeleting(true);
+                await deleteBankAccount(bankDeleteConfirm.id);
+                setBankDeleting(false);
+                setBankDeleteConfirm(null);
+              }}
+            />
+          )}
+          {cartOpen && <PMCartModal onClose={() => setCartOpen(false)} onConfirm={handleConfirmPurchase} />}
+        </>}
+      >
+        {bankAccountsLoading && (
+          <div style={UI2.stack(SP2.md)}>{[0, 1, 2].map(i => <div key={i} className="un2-skel" style={UI2.skeleton('100%', SZ2.field)} />)}</div>
+        )}
+        {!bankAccountsLoading && bankAccountsError && (
+          <div style={UI2.errorBanner} role="alert">
+            <i className="ti ti-alert-circle" aria-hidden="true" /> {bankAccountsError} —{' '}
+            <button type="button" style={UI2.btn.link} onClick={fetchBankAccounts}>Retry</button>
+          </div>
+        )}
+        {!bankAccountsLoading && !bankAccountsError && (
+          <LandlordSettingsBank
+            accounts={bankAccounts} selectedAccount={selectedAccount} defaultAcct={defaultAcct}
+            cardDetails={getFakeCardDetails(selectedAccount)} getLogoUrl={getBankLogoUrl}
+            onSelect={setSelectedBankId} onAdd={() => setBankModal('add')} onEdit={setBankModal}
+            onDelete={setBankDeleteConfirm} onSetDefault={setDefaultAccount}
+          />
+        )}
+      </LandlordSettingsFrame>
+    );
+  }
   if (activeTab === 'profile') {
     return (
       <LandlordSettingsFrame
@@ -2314,252 +2264,9 @@ export default function LandlordSettingsPage() {
             );
           })()}
 
-          {/* ─── BANK ACCOUNTS TAB ─── */}
-          {activeTab === 'bank' && bankAccountsLoading && (
-            <div style={{ fontSize: 12.5, color: C.txtMuted, padding: '24px 0' }}>Loading your bank accounts…</div>
-          )}
-          {activeTab === 'bank' && !bankAccountsLoading && bankAccountsError && (
-            <div style={{ ...S.emptyState, marginBottom: 20 }}>
-              <p style={S.emptyP}>{bankAccountsError}</p>
-              <button style={S.btnPrimary} onClick={fetchBankAccounts}>Retry</button>
-            </div>
-          )}
-          {activeTab === 'bank' && !bankAccountsLoading && !bankAccountsError && (() => {
-            const defaultAcct = bankAccounts.find(b => b.is_default) || bankAccounts[0] || null;
-            const selectedAccount = bankAccounts.find(a => a.id === selectedBankId) || defaultAcct;
-            const cardDetails = getFakeCardDetails(selectedAccount);
-            return (
-            <div style={S.bankPageRow}>
-              <div style={S.bankPageLeft}>
-              <div style={S.bankLeftCard}>
-                <div style={S.svcSectionTop}>
-                  <div style={S.svcSectionTitleRow}>
-                    <div style={{ ...S.svcSectionH2, fontSize: 18, fontWeight: 600 }}>Your Bank Accounts</div>
-                  </div>
-                  <button style={S.btnLinkAdd} onClick={() => setBankModal('add')}>+ Add Bank Account</button>
-                </div>
-                <p style={{ ...S.svcSectionSub, fontSize: 11, color: C.txtMuted, fontWeight: 400, marginBottom: 20 }}>Connected institutional accounts for automatic tenant rent payouts, security escrow, and disbursements.</p>
-
-                {bankAccounts.length === 0 ? (
-                  <div style={S.emptyState}>
-                    <div style={S.emptyIcon}><i className="ti ti-building-bank" aria-hidden="true" /></div>
-                    <h3 style={S.emptyH3}>No bank accounts added yet</h3>
-                    <p style={S.emptyP}>Some services collect rent or deposits on your behalf and need a bank account to remit to. Add one now, or you'll be prompted the first time you add a service that needs it.</p>
-                    <button style={S.btnPrimary} onClick={() => setBankModal('add')}>+ Add Bank Account</button>
-                  </div>
-                ) : (
-                  <div style={S.bankGrid}>
-                    {bankAccounts.map(a => {
-                      const logoUrl = getBankLogoUrl(a.bank_name);
-                      const isSelected = a.id === selectedAccount?.id;
-                      return (
-                      <div
-                        key={a.id}
-                        style={{ ...S.bankRow, ...(isSelected ? S.bankRowSelected : {}) }}
-                        onClick={() => setSelectedBankId(a.id)}
-                      >
-                        {logoUrl ? (
-                          <div style={S.bankLogoBox}>
-                            <img
-                              src={logoUrl}
-                              alt={`${a.bank_name} logo`}
-                              style={S.bankLogoImg}
-                              // Google's favicon CDN occasionally has
-                              // nothing for a domain — fall back to the
-                              // generic icon tile rather than showing a
-                              // broken-image glyph.
-                              onError={e => {
-                                e.currentTarget.parentElement.style.display = 'none';
-                                e.currentTarget.parentElement.nextElementSibling.style.display = 'flex';
-                              }}
-                            />
-                          </div>
-                        ) : null}
-                        <div style={{ ...S.bankIcon, display: logoUrl ? 'none' : 'flex' }}><i className="ti ti-building-bank" aria-hidden="true" /></div>
-                        <div style={S.bankRowMid}>
-                          <div style={S.bankRowTop}>
-                            <span style={S.bankName}>{a.bank_name}</span>
-                            {a.is_default && <span style={S.pillDefault}>Default</span>}
-                          </div>
-                          {/* Condensed to one line to fit the reduced row
-                              height — account_type_display and is_verified
-                              are both real OwnerBankAccount fields, so the
-                              status word stays honest rather than chasing
-                              the Figma's unbacked "Verified ACH & Wire" /
-                              "Instant Payout Enabled" flavor text. Holder
-                              name, currency, and country moved into the
-                              Account Details panel on the right, where
-                              there's room for them. */}
-                          <div style={S.bankSub}>•••• {a.account_last4 || '····'} · {a.account_type_display || '—'} · {a.is_verified ? 'Verified' : 'Pending verification'}</div>
-                        </div>
-                        <div style={S.bankRowRight}>
-                          <span style={{ ...S.bankSelBadge, ...(isSelected ? S.bankSelBadgeOn : {}) }}><i className="ti ti-check" aria-hidden="true" /></span>
-                          <span style={S.bankRowIconBtn} onClick={(e) => { e.stopPropagation(); setBankModal(a); }} aria-label="Edit"><i className="ti ti-pencil" aria-hidden="true" /></span>
-                          <span style={{ ...S.bankRowIconBtn, ...S.iconBtnDanger }} onClick={(e) => { e.stopPropagation(); setBankDeleteConfirm(a); }} aria-label="Delete" title="Remove this bank account"><i className="ti ti-trash" aria-hidden="true" /></span>
-                        </div>
-                      </div>
-                      );})}
-
-                    {/* "Link another institution" — completes the list.
-                        Opens the same real Add Bank Account modal; there's
-                        no separate Plaid/micro-deposit integration, so that
-                        line describes a plausible future flow rather than
-                        claiming one exists today. */}
-                    <div style={S.bankAddCard} onClick={() => setBankModal('add')}>
-                      <div style={S.bankAddIcon}><i className="ti ti-plus" aria-hidden="true" /></div>
-                      <div>
-                        <div style={S.bankAddTitle}>Link another institution</div>
-                        <div style={S.bankAddSub}>Connect via Plaid or manual micro-deposits in 1-2 business days.</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-              </div>
-
-              {/* Right rail — Account Details panel for the selected
-                  account (the "Corporate Card" visual + detail rows),
-                  stacked above the retained Payout Telemetry preview.
-                  Card Type / Network / Expires on the card visual are
-                  explicitly fabricated, illustrative-only values (see
-                  getFakeCardDetails above) — the user asked for the full
-                  card mockup even though OwnerBankAccount has no
-                  card-network, card-type, or expiry field. Everything
-                  else here (bank name, account type, masked account/
-                  routing numbers, verification/default status) is real. */}
-              <div style={S.bankPageRight}>
-                {selectedAccount && (
-                  <div style={S.bankDetailsPanel}>
-                    <div style={S.bankDetailsLabel}>Account Details</div>
-
-                    <div style={S.bankCardViz}>
-                      <div style={S.bankCardVizGlow} />
-                      <div style={S.bankCardVizLabel}>UrbanNest Payouts</div>
-                      <div style={S.bankCardVizNumRow}>
-                        <div style={S.bankCardVizDotsGroup}>
-                          <span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} />
-                        </div>
-                        <div style={S.bankCardVizDotsGroup}>
-                          <span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} />
-                        </div>
-                        <div style={S.bankCardVizDotsGroup}>
-                          <span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} /><span style={S.bankCardVizDot} />
-                        </div>
-                        <span style={S.bankCardVizLast4}>{selectedAccount.account_last4 || '····'}</span>
-                        <div style={S.bankCardVizNetwork}>
-                          <span style={S.bankCardVizMcRed} />
-                          <span style={S.bankCardVizMcYellow} />
-                          <span style={S.bankCardVizNetworkName}>{cardDetails.network}</span>
-                        </div>
-                      </div>
-                      <div style={S.bankCardVizBottomRow}>
-                        <div>
-                          <div style={S.bankCardVizFieldLabel}>Card Holder</div>
-                          <div style={S.bankCardVizFieldValue}>{(selectedAccount.holder_name || '—').toUpperCase()}</div>
-                        </div>
-                        <div>
-                          <div style={S.bankCardVizFieldLabel}>Expires</div>
-                          <div style={S.bankCardVizFieldValue}>{cardDetails.expiry}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <hr style={S.bankDottedRule} />
-
-                    <div style={S.bankAcctDetailRow}>
-                      <span style={S.bankAcctDetailLabel}>Bank Name</span>
-                      <span style={S.bankAcctDetailValue}>{selectedAccount.bank_name}</span>
-                    </div>
-                    <div style={S.bankAcctDetailRow}>
-                      <span style={S.bankAcctDetailLabel}>Account Type</span>
-                      <span style={S.bankAcctDetailValue}>{selectedAccount.account_type_display || '—'}</span>
-                    </div>
-                    {/* Card Type is fabricated/illustrative — see the
-                        getFakeCardDetails comment above its definition. */}
-                    <div style={S.bankAcctDetailRow}>
-                      <span style={S.bankAcctDetailLabel}>Card Type</span>
-                      <span style={S.bankAcctDetailValue}>{cardDetails.type} · {cardDetails.network}</span>
-                    </div>
-                    <div style={S.bankAcctDetailRow}>
-                      <span style={S.bankAcctDetailLabel}>Account #</span>
-                      <span style={S.bankAcctDetailValueMono}>•••• {selectedAccount.account_last4 || '····'}</span>
-                    </div>
-                    <div style={S.bankAcctDetailRow}>
-                      <span style={S.bankAcctDetailLabel}>Routing #</span>
-                      <span style={S.bankAcctDetailValueMono}>{selectedAccount.routing_masked || '—'}</span>
-                    </div>
-                    <div style={{ ...S.bankAcctDetailRow, ...S.bankAcctDetailRowLast }}>
-                      <span style={S.bankAcctDetailLabel}>Status</span>
-                      {selectedAccount.is_default
-                        ? <span style={S.bankStatusActive}>● Payout Active</span>
-                        : <span style={S.linkBtn} onClick={() => setDefaultAccount(selectedAccount.id)}>✓ Set as default</span>}
-                    </div>
-                  </div>
-                )}
-
-                <div style={S.bankTelemetryCard} title="Illustrative preview — live payout telemetry isn't wired up yet">
-                  <div style={S.bankTelemetryPhoto}>
-                    <div style={S.bankTelemetryPhotoOverlay}>
-                      <span style={S.bankTelemetryPhotoLabel}><i className="ti ti-clock-hour-4" aria-hidden="true" /> Payout Telemetry</span>
-                    </div>
-                  </div>
-                  <div style={S.bankTelemetryBody}>
-                    <div style={S.bankTelemetryRow}>
-                      <span style={S.bankTelemetryLabel}>Next Scheduled Payout</span>
-                      <span style={S.bankTelemetryValue}>Tomorrow, 9:00 AM</span>
-                    </div>
-                    <div style={S.bankTelemetryRow}>
-                      <span style={S.bankTelemetryLabel}>Pending Volume</span>
-                      <span style={S.bankTelemetryValueGreen}>$12,450.00 USD</span>
-                    </div>
-                    <div style={S.bankTelemetryRow}>
-                      <span style={S.bankTelemetryLabel}>Target Destination</span>
-                      <span style={S.bankTelemetryValue}>{defaultAcct ? `${defaultAcct.bank_name} (••${defaultAcct.account_last4})` : '—'}</span>
-                    </div>
-                    <div style={S.bankTelemetryRow}>
-                      <span style={S.bankTelemetryLabel}>ACH Guard Status</span>
-                      <span style={S.bankTelemetryPill}>● Verified</span>
-                    </div>
-                    <div style={S.bankTelemetryNote}>Sample preview — live telemetry isn't wired up yet.</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            );
-          })()}
-
           <div style={S.footer}>© 2023 UrbanNest Property Management. All Rights Reserved.</div>
         </main>
       </div>
-
-      {bankModal && (
-        <BankAccountModal
-          account={bankModal === 'add' ? null : bankModal}
-          hasOtherAccounts={bankAccounts.length > 0}
-          holderName={`${profileSource.firstName} ${profileSource.lastName}`.trim() || userLabel || 'Landlord Account'}
-          saving={bankSaving}
-          error={bankSaveError}
-          onClose={() => { setBankModal(null); setBankSaveError(null); }}
-          onSave={saveBankAccount}
-        />
-      )}
-
-      {bankDeleteConfirm && (
-        <UNPopup
-          type="warning"
-          title="Remove this bank account?"
-          message={`${bankDeleteConfirm.bank_name} •••• ${bankDeleteConfirm.account_last4 || '····'} will be removed. This can't be undone.`}
-          confirmLabel="Yes, remove"
-          loading={bankDeleting}
-          onClose={() => setBankDeleteConfirm(null)}
-          onConfirm={async () => {
-            setBankDeleting(true);
-            await deleteBankAccount(bankDeleteConfirm.id);
-            setBankDeleting(false);
-            setBankDeleteConfirm(null);
-          }}
-        />
-      )}
 
       {cartOpen && (
         <PaymentCartModal
