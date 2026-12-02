@@ -66,6 +66,7 @@ export const SZ2 = {
   detailLabel: 84,                              // label column in label/value rows
   tableMin: 560,                                // DataTable min width before it scrolls sideways
   tableMinCompact: 320,                         // DataTable with few columns (ledger) — fits a half-width card in a main column
+  tableCellMax:   96,                           // DataTable text cell that may be long (a name, a role): wider text ends in "…" (UI2.tableClip) — PM property Owner Details
   tableFitCol: 64,                              // DataTable 'fit' column (amounts) — never narrower than this, same in every row
   gauge: 168,                                   // Gauge chart diameter
   heroThumb: { w: 88, h: 64 },                  // PropertyHero photo strip tiles

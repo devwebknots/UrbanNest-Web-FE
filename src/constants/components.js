@@ -554,6 +554,11 @@ export const UI2 = {
   tintRow:   { display: 'flex', alignItems: 'center', gap: SP2.md, padding: SP2.md, borderRadius: R2.lg, background: C2.primaryWash },
 };
 
+// ── Clipped table cell — wrap a long text value (name, role) so the column stops at SZ2.tableCellMax and the text
+//    ends in "…" (full text on hover via title). DataTable columns are never narrower than their content, so the
+//    clip has to sit on the content:  render: r => <span style={UI2.tableClip} title={r.name}>{r.name}</span>
+UI2.tableClip = { display: 'block', maxWidth: SZ2.tableCellMax, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+
 // ── Table pager (footer under a DataTable: "Showing x of y" · ‹ 1 › ) — single source for every v2 table footer ──
 //   <div style={UI2.pager.foot}><span>Showing 4 of 4 …</span>
 //     <div style={UI2.pager.row}><button style={UI2.pager.btn} disabled>‹</button><span style={UI2.pager.current}>1</span>…</div></div>

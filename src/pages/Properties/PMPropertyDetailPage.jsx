@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import NavB from '../../components/layout/NavB';
+import { PMPageShell, Grid, Breadcrumb, PageFooter } from '../../components/layout';
+import {
+  SectionCard, ListRow, EmptyState, DataTable, TextLink, ActionTray, DetailHeader, StatGroup,
+  PhotoBento, AssetRow, InsightCard, ChoiceTile, StatSpark,
+} from '../../components/ui';
+import { C2, TONES2, ACCENT2, SP2, SZ2, LAYOUT2, pad, UI2 } from '../../constants';
 // LST-12 — PM Portal entry point into the Multi-Unit Listing flow, mirroring
 // LandlordPropertyDetailPage.jsx's "List Multi Units" button + the real
 // LST-8 "List Ready" readiness gate (see PMUnitSelection.jsx's own header
@@ -9,47 +14,77 @@ import NavB from '../../components/layout/NavB';
 import PMUnitSelection from '../PMPortal/Listing/PMUnitSelection';
 // PM Direct Application Link — "Invite Application" (placement decided by the backend).
 import InviteApplicationButton, { useInviteEligibility } from '../ApplicationIntake/InviteApplication';
+// Sample month series for the header trend bars (same sample the Landlord property page uses)
+import { PROPERTY_DEMO } from '../Landlord/propertyDemoData';
 
-const C = {
-  primary:'#002D5B', primaryLight:'#EFF6FF', primaryBlue:'#0659b2',
-  pageBg:'#F8FAFC', cardBg:'#FFFFFF', border:'#E2E8F0', borderMed:'#CBD5E1',
-  inputBg:'#F8F9FA', textPrimary:'#0F172A', textSec:'#64748B', textTert:'#94A3B8',
-  danger:'#E53E3E', success:'#16A34A', successLight:'#F0FDF4',
-  amberLight:'#FEF3C7', amberText:'#92400E', navy:'#001A3A',
-};
-const F = { headline:"'Noto Serif', serif", body:"'Nunito Sans', sans-serif" };
+// ─── Design System v2 — PM Property Detail ───────────────────────────────────
+// Same model as the Landlord property page (pages/Landlord/LandlordPropertyDetailPage.jsx), PM content kept.
+// Data calls are unchanged:
+//   GET /api/properties/<id>/                       (property)
+//   GET /api/properties/<id>/units/                 (units)
+//   GET /api/properties/<id>/ownerships/history/    (Owner Details → Historical, on demand)
+// Layout:
+//   Breadcrumb · DetailHeader (name · status · Invite / Delete / Edit · address │ StatGroup)
+//   PhotoBento (main photo / video · 3 tiles, "+N more") — click → lightbox
+//   one panel, divided columns (un2-cols): Overview + Special Features │ Property Type │ Financial Performance
+//   Units Summary (AssetRow rows · Add Unit + List Multi Units)
+//   Owner Details (Current / Historical table) │ Bank Accounts
+//   Get Verified Elite Status │ Automate Rent Collection
+// Values the API doesn't send yet use sample data (marked "Sample data" where a whole block is sample).
 
 const STATUS_CFG = {
-  ACTIVE:                     { label:'Active',                     bg:'#DCFCE7', color:'#166534', dot:'#16A34A' },
-  DRAFT:                      { label:'Draft',                      bg:'#FEF3C7', color:'#92400E', dot:'#F59E0B' },
-  PENDING:                    { label:'Pending',                    bg:'#EEF2FF', color:'#3730A3', dot:'#6366F1' },
-  PENDING_OWNER_VERIFICATION: { label:'Pending Owner Verification', bg:'#FEF3C7', color:'#92400E', dot:'#F59E0B' },
-  PENDING_OWNERSHIP_SUBMISSION:{ label:'Pending Submission',        bg:'#FEF3C7', color:'#92400E', dot:'#F59E0B' },
-  SUBMITTED:                  { label:'Submitted',                  bg:'#EEF2FF', color:'#021A5D', dot:'#6366F1' },
-  INACTIVE:                   { label:'Inactive',                   bg:'#F1F5F9', color:'#64748B', dot:'#94A3B8' },
-  UNDER_REVIEW:               { label:'Under Review',               bg:'#FEF3C7', color:'#92400E', dot:'#F59E0B' },
+  ACTIVE:                       { label: 'Active',                     tone: TONES2.success },
+  DRAFT:                        { label: 'Draft',                      tone: TONES2.neutral },
+  PENDING:                      { label: 'Pending',                    tone: TONES2.purple },
+  PENDING_OWNER_VERIFICATION:   { label: 'Pending Owner Verification', tone: TONES2.purple },
+  PENDING_OWNERSHIP_SUBMISSION: { label: 'Pending Submission',         tone: TONES2.purple },
+  SUBMITTED:                    { label: 'Submitted',                  tone: TONES2.primary },
+  INACTIVE:                     { label: 'Inactive',                   tone: TONES2.neutral },
+  UNDER_REVIEW:                 { label: 'Under Review',               tone: TONES2.purple },
 };
 
+// Property Type tiles — every type once (no duplicates). The backend sends both TOWN_HOME and TOWNHOME for
+// town homes, so TOWN_HOME is matched as an alias of TOWNHOME. Types marked future: true aren't in the backend
+// yet — sample tiles so the column shows the full range (they're never selected).
 const PROP_TYPES = [
-  { key:'APARTMENT_COMPLEX', label:'Apartment',       icon:'ti-building'           },
-  { key:'MULTI_FAMILY',      label:'Multi Family',    icon:'ti-building-community' },
-  { key:'TOWN_HOME',         label:'Town Homes',      icon:'ti-buildings'          },
-  { key:'TOWNHOME',          label:'Town Homes',      icon:'ti-buildings'          },
-  { key:'INDIVIDUAL_HOUSE',  label:'Individual Home', icon:'ti-home'               },
-  { key:'STUDENT_HOUSING',   label:'Student Housing', icon:'ti-school'             },
-  { key:'CONDOMINIUM',       label:'Condominium',     icon:'ti-building'           },
-  { key:'VILLA',             label:'Villa',           icon:'ti-home-2'             },
-  { key:'COMMERCIAL',        label:'Commercial',      icon:'ti-briefcase'          },
-  { key:'MIXED_USE',         label:'Mixed Use',       icon:'ti-building-store'     },
+  { key: 'APARTMENT_COMPLEX',  label: 'Apartment',        icon: 'ti-building'            },
+  { key: 'MULTI_FAMILY',       label: 'Multi Family',     icon: 'ti-building-community'  },
+  { key: 'SINGLE_FAMILY',      label: 'Single Family',    icon: 'ti-home-2',              future: true },
+  { key: 'TOWNHOME',           label: 'Town Homes',       icon: 'ti-buildings'           },
+  { key: 'INDIVIDUAL_HOUSE',   label: 'Individual Home',  icon: 'ti-home'                },
+  { key: 'CONDOMINIUM',        label: 'Condos',           icon: 'ti-building-skyscraper' },
+  { key: 'STUDENT_HOUSING',    label: 'Student Housing',  icon: 'ti-school'              },
+  { key: 'VILLA',              label: 'Villa',            icon: 'ti-trees'               },
+  { key: 'SERVICED_APARTMENT', label: 'Serviced Apt',     icon: 'ti-bell-ringing'        },
+  { key: 'DUPLEX',             label: 'Duplex',           icon: 'ti-layout-columns',      future: true },
+  { key: 'SENIOR_LIVING',      label: 'Senior Living',    icon: 'ti-heart-handshake',     future: true },
+  { key: 'CO_LIVING',          label: 'Co-living',        icon: 'ti-users-group',         future: true },
+  { key: 'VACATION_RENTAL',    label: 'Vacation Rental',  icon: 'ti-beach',               future: true },
+  { key: 'MOBILE_HOME',        label: 'Mobile Home',      icon: 'ti-caravan',             future: true },
+  { key: 'COMMERCIAL',         label: 'Commercial',       icon: 'ti-briefcase'           },
+  { key: 'MIXED_USE',          label: 'Mixed Use',        icon: 'ti-building-store'      },
 ];
+const TYPE_ALIAS = { TOWN_HOME: 'TOWNHOME' };
+// Tiles shown: Apartment … Villa. The rest (Serviced Apt → Mixed Use) stay only so a property OF that type still
+// shows its own (selected) tile.
+const SHOWN_TYPES = PROP_TYPES.slice(0, PROP_TYPES.findIndex(p => p.key === 'SERVICED_APARTMENT'));
 
 const MODULE_LABELS = {
-  RENT_COLLECTION:'Rent Account', OPERATIONAL:'Operational Account',
-  RENT:'Rent Account',
-  SECURITY_DEPOSIT:'Security Deposit', SECURITY:'Security Deposit',
-  RESERVE:'Reserve Account', OWNER_SETTLEMENT:'Owner Settlement',
-  TAX:'Tax Account', MAINTENANCE:'Maintenance Fund',
-  PM_OPERATING:'PM Operating', PM_TRUST:'PM Trust',
+  RENT_COLLECTION: 'Rent Account', OPERATIONAL: 'Operational Account',
+  RENT: 'Rent Account',
+  SECURITY_DEPOSIT: 'Security Deposit', SECURITY: 'Security Deposit',
+  RESERVE: 'Reserve Account', OWNER_SETTLEMENT: 'Owner Settlement',
+  TAX: 'Tax Account', MAINTENANCE: 'Maintenance Fund',
+  PM_OPERATING: 'PM Operating', PM_TRUST: 'PM Trust',
+};
+
+// Unit status → tag (no yellow: pending / coming soon = violet)
+const UNIT_STATUS = {
+  AVAILABLE:                    TONES2.success,
+  OCCUPIED:                     TONES2.primary,
+  COMING_SOON:                  TONES2.purple,
+  DRAFT:                        TONES2.neutral,
+  PENDING_OWNERSHIP_SUBMISSION: TONES2.purple,
 };
 
 const HERO_FALLBACK = 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=900&auto=format&fit=crop';
@@ -59,37 +94,96 @@ const THUMB_FALLBACKS = [
   'https://images.unsplash.com/photo-1560185007-cde436f6a4d0?w=400&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=400&auto=format&fit=crop',
 ];
+const UNIT_PHOTOS = [
+  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=400&q=80',
+  'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=400&q=80',
+  'https://images.unsplash.com/photo-1484154218962-a197022b5858?w=400&q=80',
+  'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&q=80',
+];
+
+// ─── Sample data (shown only where the API sends nothing) ────────────────────
+const SAMPLE = {
+  description: 'A calm, light-filled residence with landscaped courtyards, secure parking and easy access to transport — designed for long-term, hassle-free living.',
+  amenities: ['Swimming Pool', 'Gym', 'Parking', 'Elevator', '24 hours CCTV', 'Laundry', 'EV Charging'].map(n => ({ amenity_name: n })),
+  // Owner Details → Historical, when the history API returns nothing
+  history: [
+    { id: 'S-0907', owner_name: 'Daniel Brooks', ownership_role: 'PRIMARY_OWNER', equity_percentage: 100, start_date: '2018-04-02', end_date: '2022-12-31' },
+    { id: 'S-0911', owner_name: 'Helen Ortiz',   ownership_role: 'CO_OWNER',      equity_percentage: 40,  start_date: '2020-06-15', end_date: '2022-12-31' },
+    { id: 'S-0688', owner_name: 'Arbor Holdings LLC', ownership_role: 'CORPORATE_OWNER', equity_percentage: 100, start_date: '2012-09-01', end_date: '2018-03-31' },
+  ],
+  // Owner Details → Current: 15 sample owners (stakes add up to 100%) shown after the real owners
+  owners: [
+    { id: 'S-1001', owner_name: 'Marcus Vance', ownership_role: 'PRIMARY_OWNER', equity_percentage: 20, start_date: '2023-01-15' },
+    { id: 'S-1002', owner_name: 'Priya Nair', ownership_role: 'CO_OWNER', equity_percentage: 12, start_date: '2023-01-15' },
+    { id: 'S-1003', owner_name: 'Leo Hartmann', ownership_role: 'CO_OWNER', equity_percentage: 10, start_date: '2023-03-01' },
+    { id: 'S-1004', owner_name: 'Sofia Marquez', ownership_role: 'CO_OWNER', equity_percentage: 8, start_date: '2023-04-10' },
+    { id: 'S-1005', owner_name: 'Ethan Clarke', ownership_role: 'INVESTOR', equity_percentage: 8, start_date: '2023-06-22' },
+    { id: 'S-1006', owner_name: 'Amara Okafor', ownership_role: 'CO_OWNER', equity_percentage: 7, start_date: '2023-08-05' },
+    { id: 'S-1007', owner_name: 'Noah Fischer', ownership_role: 'INVESTOR', equity_percentage: 6, start_date: '2023-09-18' },
+    { id: 'S-1008', owner_name: 'Hannah Kim', ownership_role: 'CO_OWNER', equity_percentage: 6, start_date: '2023-11-02' },
+    { id: 'S-1009', owner_name: 'Ravi Menon', ownership_role: 'INVESTOR', equity_percentage: 5, start_date: '2024-01-12' },
+    { id: 'S-1010', owner_name: 'Grace Whitfield', ownership_role: 'CO_OWNER', equity_percentage: 5, start_date: '2024-02-27' },
+    { id: 'S-1011', owner_name: 'Lucas Moreau', ownership_role: 'INVESTOR', equity_percentage: 4, start_date: '2024-04-08' },
+    { id: 'S-1012', owner_name: 'Isabella Rossi', ownership_role: 'CO_OWNER', equity_percentage: 3, start_date: '2024-05-30' },
+    { id: 'S-1013', owner_name: 'Owen Gallagher', ownership_role: 'INVESTOR', equity_percentage: 2, start_date: '2024-07-15' },
+    { id: 'S-1014', owner_name: 'Mei Tanaka', ownership_role: 'CO_OWNER', equity_percentage: 2, start_date: '2024-09-03' },
+    { id: 'S-1015', owner_name: 'Arbor Holdings LLC', ownership_role: 'CORPORATE_OWNER', equity_percentage: 2, start_date: '2024-10-21' },
+  ],
+  // Bank Accounts: sample accounts per group — each group is topped up to BANK_GROUP_MIN with these when the
+  // property has fewer real accounts there, so every group shows 2 + Load more
+  banks: [
+    { module: 'RENT_COLLECTION',  account_number: '000123454821', routing_number: '021000021', bank_name: 'Chase Bank',      account_type: 'Checking', is_verified: true,  auto_refill: true },
+    { module: 'SECURITY_DEPOSIT', account_number: '000987650274', routing_number: '026009593', bank_name: 'Bank of America', account_type: 'Savings',  is_verified: true,  auto_refill: false, min_threshold: 2500 },
+    { module: 'TAX',              account_number: '000771204455', routing_number: '026009593', bank_name: 'Bank of America', account_type: 'Checking', is_verified: false, auto_refill: false },
+    { module: 'MAINTENANCE',      account_number: '000610093318', routing_number: '121000248', bank_name: 'Wells Fargo',     account_type: 'Checking', is_verified: true,  auto_refill: true,  min_threshold: 1000 },
+    { module: 'RESERVE',          account_number: '000556781390', routing_number: '121000248', bank_name: 'Wells Fargo',     account_type: 'Savings',  is_verified: true,  auto_refill: true,  min_threshold: 5000 },
+    { module: 'RESERVE',          account_number: '000556784412', routing_number: '021000021', bank_name: 'Chase Bank',      account_type: 'Savings',  is_verified: true,  auto_refill: false, min_threshold: 3000 },
+    { module: 'RESERVE',          account_number: '000556789035', routing_number: '026009593', bank_name: 'Bank of America', account_type: 'Money Market', is_verified: false, auto_refill: false },
+    { module: 'OWNER_SETTLEMENT', account_number: '000342119867', routing_number: '021000021', bank_name: 'Chase Bank',      account_type: 'Checking', is_verified: false, auto_refill: false },
+    { module: 'OWNER_SETTLEMENT', account_number: '000342115520', routing_number: '121000248', bank_name: 'Wells Fargo',     account_type: 'Checking', is_verified: true,  auto_refill: false },
+    { module: 'OWNER_SETTLEMENT', account_number: '000342117793', routing_number: '026009593', bank_name: 'Bank of America', account_type: 'Savings',  is_verified: true,  auto_refill: true },
+  ],
+  unit: [
+    { rooms: 2, baths: 2, area: '1,050 sqft', rent: 2850 },
+    { rooms: 1, baths: 1, area: '720 sqft',   rent: 1950 },
+    { rooms: 3, baths: 2, area: '1,380 sqft', rent: 3600 },
+  ],
+  // Financial Performance (no billing API yet) — this month, sample figures
+  finance: [
+    { lbl: 'Paid invoices',          val: '$18,400 · 12' },
+    { lbl: 'Open invoices',          val: '$2,150 · 3', pos: false },
+    { lbl: 'Rent',                   val: '$2,850 /unit' },
+    { lbl: 'Collected this month',   val: '$24,600' },
+    { lbl: 'Operating expenses',     val: '$6,320' },
+    { lbl: 'Net operating income',   val: '$18,280', pos: true },
+  ],
+  occupancy: 92,
+  collection: 96,
+};
 
 const API = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
 
-function maskAcct(n) { if (!n) return '—'; const s=String(n).replace(/\s/g,''); return s.length<=4?s:`**** ${s.slice(-4)}`; }
-function fmtDate(d) { if (!d) return '—'; return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
-function fmtCurrency(v) { if (v==null) return null; return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v); }
-function fmtPct(v) { if (v==null) return '—'; const n=parseFloat(v); return isNaN(n)?String(v):`${parseFloat(n.toFixed(2))}%`; }
+function maskAcct(n) { if (!n) return '—'; const s = String(n).replace(/\s/g, ''); return s.length <= 4 ? s : `**** ${s.slice(-4)}`; }
+function fmtDate(d) { if (!d) return '—'; return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function fmtCurrency(v) { if (v == null) return null; return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v); }
+function fmtPct(v) { if (v == null) return '—'; const n = parseFloat(v); return isNaN(n) ? String(v) : `${parseFloat(n.toFixed(2))}%`; }
+const titleCase = s => String(s || '').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
-function amenityStyle(name) {
+function amenityIcon(name) {
   const map = {
-    'Smart Home':{ icon:'ti-home-signal',bg:'#EFF6FF',color:'#2563EB' },'24 hours CCTV':{ icon:'ti-video',bg:'#F0FDF4',color:'#16A34A' },
-    'CCTV':{ icon:'ti-video',bg:'#F0FDF4',color:'#16A34A' },'EV Charging':{ icon:'ti-bolt',bg:'#F0FDF4',color:'#16A34A' },
-    'Near public transport':{ icon:'ti-bus',bg:'#EFF6FF',color:'#2563EB' },'Short/Long term lease':{ icon:'ti-file-text',bg:'#F0FDF4',color:'#16A34A' },
-    'Zero Deposit':{ icon:'ti-shield-check',bg:'#F0FDF4',color:'#16A34A' },'Swimming Pool':{ icon:'ti-droplet',bg:'#EFF6FF',color:'#2563EB' },
-    'Gym':{ icon:'ti-barbell',bg:'#FEF3C7',color:'#D97706' },'Parking':{ icon:'ti-car',bg:'#F1F5F9',color:'#64748B' },
-    'Elevator':{ icon:'ti-elevator',bg:'#EEF2FF',color:'#7C3AED' },'Pet Friendly':{ icon:'ti-paw',bg:'#FEF3C7',color:'#D97706' },
-    'Community Hall':{ icon:'ti-users',bg:'#EFF6FF',color:'#2563EB' },'Laundry':{ icon:'ti-wash',bg:'#F0FDF4',color:'#16A34A' },
-    'Rooftop':{ icon:'ti-building',bg:'#EEF2FF',color:'#7C3AED' },
+    'Smart Home': 'ti-home-signal', '24 hours CCTV': 'ti-video', CCTV: 'ti-video', 'EV Charging': 'ti-bolt',
+    'Near public transport': 'ti-bus', 'Short/Long term lease': 'ti-file-text', 'Zero Deposit': 'ti-shield-check',
+    'Swimming Pool': 'ti-droplet', Gym: 'ti-barbell', Parking: 'ti-car', Elevator: 'ti-elevator', 'Pet Friendly': 'ti-paw',
+    'Community Hall': 'ti-users', Laundry: 'ti-wash', Rooftop: 'ti-building',
   };
-  return map[name]||{ icon:'ti-star',bg:'#F0FDF4',color:'#16A34A' };
+  return map[name] || 'ti-star';
 }
 
-function useShimmer() {
-  useEffect(()=>{ if(document.getElementById('un-shimmer')) return; const s=document.createElement('style'); s.id='un-shimmer'; s.textContent='@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}'; document.head.appendChild(s); },[]);
+function getUnitPhoto(unit, i) {
+  return unit.primary_image || unit.main_image_url || UNIT_PHOTOS[i % UNIT_PHOTOS.length];
 }
 
-function StatusBadge({ status }) {
-  const cfg=STATUS_CFG[status]||{ label:status,bg:'#F1F5F9',color:'#64748B',dot:'#94A3B8' };
-  return <span style={{ display:'inline-flex',alignItems:'center',gap:5,padding:'3px 10px',borderRadius:20,background:cfg.bg,color:cfg.color,fontSize:11,fontWeight:700,fontFamily:F.body,letterSpacing:'0.03em',whiteSpace:'nowrap' }}><span style={{ width:6,height:6,borderRadius:'50%',background:cfg.dot,flexShrink:0 }} />{cfg.label}</span>;
-}
-
+// Session 53 fix: large click-to-enlarge lightbox (same as the Landlord property page — unchanged)
 function GalleryLightbox({ items, index, onClose, onNav }) {
   const item = items[index];
   const total = items.length;
@@ -114,477 +208,535 @@ function GalleryLightbox({ items, index, onClose, onNav }) {
           <button onClick={e => { e.stopPropagation(); go(1); }} style={{ position:'absolute', right:20, top:'50%', transform:'translateY(-50%)', width:40, height:40, borderRadius:'50%', background:'rgba(255,255,255,0.15)', border:'1px solid rgba(255,255,255,0.3)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
             <i className="ti ti-chevron-right" style={{ fontSize:20, color:'#fff' }} />
           </button>
-          <div style={{ position:'absolute', bottom:20, left:'50%', transform:'translateX(-50%)', color:'rgba(255,255,255,0.7)', fontSize:13, fontFamily:F.body }}>{index + 1} / {total}</div>
+          <div style={{ position:'absolute', bottom:20, left:'50%', transform:'translateX(-50%)', color:'rgba(255,255,255,0.7)', fontSize:13 }}>{index + 1} / {total}</div>
         </>
       )}
     </div>
   );
 }
 
-function Gallery({ property }) {
-  const galleryList = property.gallery_images || [];
+// Header trend bars: sample months with the newest bar pinned to the live figure (same as the Landlord page)
+const statTrend = (sample, current) => sample.map((m, i) => (i === sample.length - 1 ? { ...m, value: current } : m));
 
-  // Session 53 fix: mirror the Unit detail page fix. (a) When the gallery
-  // holds a video, it becomes the hero and autoplays, instead of the old
-  // hardcoded "VIDEO TOUR" badge that showed over thumb slot 1 regardless of
-  // whether that slot actually held a video. (b) Hero and every thumb are
-  // now clickable into a large lightbox with left/right navigation across
-  // every real gallery item (property.primary_image is a plain URL, not a
-  // gallery item, so it's folded into the lightbox list as a synthetic
-  // IMAGE entry when there's no video to use as hero instead).
-  const heroVideoIdx = galleryList.findIndex(g => g && typeof g !== 'string' && g.file_type === 'VIDEO');
-  const heroIsVideo = heroVideoIdx !== -1;
-  const heroVideoItem = heroIsVideo ? galleryList[heroVideoIdx] : null;
-  const hero = heroIsVideo ? (heroVideoItem.file_url || HERO_FALLBACK) : (property.primary_image || HERO_FALLBACK);
-  const thumbItems = heroIsVideo ? galleryList.filter((_, i) => i !== heroVideoIdx) : galleryList;
-  const thumbs = thumbItems.length ? thumbItems : THUMB_FALLBACKS;
-  const extra  = Math.max(0, thumbItems.length - 4);
-  const TOTAL_H=310, THUMB_H=(TOTAL_H-6)/2;
+const MAX_AMENITIES = 6;   // feature chips shown before "See all"
+const MAX_UNITS     = 5;   // unit rows shown before "View all units" (v1 showed 5)
 
-  const heroObj = heroIsVideo ? { file_url: heroVideoItem.file_url, file_type: 'VIDEO' }
-    : (property.primary_image ? { file_url: property.primary_image, file_type: 'IMAGE' } : null);
-  const realThumbObjs = thumbItems.filter(t => t && typeof t !== 'string');
-  const lightboxItems = [...(heroObj ? [heroObj] : []), ...realThumbObjs];
-  const hasRealItems = lightboxItems.length > 0;
-  const [lightboxIdx, setLightboxIdx] = useState(null);
-  const openLightbox = (idx) => { if (hasRealItems && idx != null) setLightboxIdx(idx); };
-  const thumbLightboxIdx = (i) => {
-    const t = thumbs[i];
-    if (!t || typeof t === 'string') return null;
-    const pos = realThumbObjs.indexOf(t);
-    return pos === -1 ? null : (heroObj ? 1 : 0) + pos;
-  };
-
-  return (
-    <>
-    <div style={{ display:'flex',gap:6,height:TOTAL_H,borderRadius:12,overflow:'hidden' }}>
-      <div style={{ flex:'0 0 55%',position:'relative',overflow:'hidden',cursor:heroObj?'pointer':'default' }} onClick={() => openLightbox(heroObj?0:null)}>
-        {heroIsVideo ? (
-          <video src={hero} muted autoPlay loop playsInline style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-        ) : (
-          <img src={hero} alt={property.property_name} style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-        )}
-        {heroIsVideo && <div style={{ position:'absolute',bottom:8,left:8,background:'rgba(0,0,0,0.62)',borderRadius:5,padding:'4px 8px',display:'flex',alignItems:'center',gap:5 }}><i className="ti ti-player-play-filled" style={{ color:'#fff',fontSize:10 }} /><span style={{ color:'#fff',fontFamily:F.body,fontSize:9,fontWeight:700,letterSpacing:'0.07em' }}>VIDEO TOUR</span></div>}
-      </div>
-      <div style={{ flex:1,display:'flex',flexDirection:'column',gap:6 }}>
-        {[[0,1],[2,3]].map((row,ri)=>(
-          <div key={ri} style={{ display:'flex',gap:6,height:THUMB_H }}>
-            {row.map(i=>{
-              // Session 52 fix: gallery items from the API carry `file_url`, not
-              // `image_url` — this always missed the real uploaded photo and
-              // fell through to the stock fallback image for every slot.
-              const src=typeof thumbs[i]==='string'?thumbs[i]:(thumbs[i]?.file_url||thumbs[i]?.image_url||THUMB_FALLBACKS[i]);
-              const isThumbVideo = thumbs[i] && typeof thumbs[i] !== 'string' && thumbs[i].file_type === 'VIDEO';
-              const gIdx = thumbLightboxIdx(i);
-              return (
-                <div key={i} style={{ flex:1,position:'relative',overflow:'hidden',cursor:gIdx!=null?'pointer':'default' }} onClick={() => openLightbox(gIdx)}>
-                  <img src={src} alt={`view-${i}`} style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-                  {isThumbVideo && <div style={{ position:'absolute',bottom:8,right:8,background:'rgba(0,0,0,0.62)',borderRadius:5,padding:'4px 8px',display:'flex',alignItems:'center',gap:5 }}><i className="ti ti-player-play-filled" style={{ color:'#fff',fontSize:10 }} /><span style={{ color:'#fff',fontFamily:F.body,fontSize:9,fontWeight:700,letterSpacing:'0.07em' }}>VIDEO</span></div>}
-                  {i===3&&extra>0 && <div style={{ position:'absolute',inset:0,background:'rgba(0,0,0,0.52)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer' }}><span style={{ color:'#fff',fontFamily:F.body,fontWeight:700,fontSize:13 }}>+{extra} Photos</span></div>}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-    </div>
-    {lightboxIdx !== null && hasRealItems && (
-      <GalleryLightbox items={lightboxItems} index={lightboxIdx} onClose={() => setLightboxIdx(null)} onNav={setLightboxIdx} />
-    )}
-    </>
-  );
-}
-
-// FIX P1: Property Type pills — very light border on inactive
-function PropertyTypePills({ activeType }) {
-  const active = PROP_TYPES.find(p=>p.key===activeType);
-  const shown  = active ? [active, ...PROP_TYPES.filter(p=>p.key!==activeType).slice(0,4)] : PROP_TYPES.slice(0,5);
-  return (
-    <div>
-      <h2 style={{ fontFamily:F.headline,fontSize:18,fontWeight:700,color:C.textPrimary,margin:'0 0 14px 0' }}>Property Type</h2>
-      <div style={{ display:'flex',gap:10,flexWrap:'wrap' }}>
-        {shown.map(({ key,label,icon })=>{
-          const isActive=key===activeType;
-          return (
-            <div key={key} style={{ display:'flex',flexDirection:'column',alignItems:'center',gap:6,padding:'14px 18px',borderRadius:10,minWidth:88,cursor:'default',
-              background:isActive?'#EFF6FF':C.cardBg,
-              // FIX P1: very light border (0.5px #E2E8F0) on inactive, primary on active
-              border:isActive?`1.5px solid ${C.primary}`:`0.5px solid #E8ECF0`,
-            }}>
-              <i className={`ti ${icon}`} style={{ fontSize:22,color:isActive?C.primary:C.textTert }} />
-              <span style={{ fontFamily:F.body,fontSize:11,fontWeight:isActive?700:500,color:isActive?C.primary:C.textSec,textAlign:'center',lineHeight:1.3 }}>{label}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function PropertyOverview({ description }) {
-  if (!description) return null;
-  return (
-    <div>
-      <h2 style={{ fontFamily:F.headline,fontSize:18,fontWeight:700,color:C.textPrimary,margin:'0 0 14px 0' }}>Property Overview</h2>
-      <div style={{ background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:8,padding:'18px 20px',fontFamily:F.body,fontSize:13,lineHeight:1.75,color:C.textPrimary,whiteSpace:'pre-wrap' }}>{description}</div>
-    </div>
-  );
-}
-
-// FIX P2: Special Features — subtle border on each card matching screenshot
-function SpecialFeatures({ amenities }) {
-  const [showAll,setShowAll] = useState(false);
-  if (!amenities?.length) return null;
-  const shown = showAll?amenities:amenities.slice(0,6);
-  return (
-    <div>
-      <h2 style={{ fontFamily:F.headline,fontSize:18,fontWeight:700,color:C.textPrimary,margin:'0 0 14px 0' }}>Special Features</h2>
-      <div style={{ display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10 }}>
-        {shown.map((a,i)=>{
-          const name=a.amenity_name||a.name||'';
-          const { icon,bg,color }=amenityStyle(name);
-          return (
-            <div key={i} style={{ display:'flex',alignItems:'center',gap:10,padding:'10px 14px',borderRadius:8,background:bg,
-              // FIX P2: add subtle border matching screenshot
-              border:'1px solid rgba(0,0,0,0.06)',
-            }}>
-              <div style={{ width:30,height:30,borderRadius:7,flexShrink:0,background:'rgba(255,255,255,0.65)',display:'flex',alignItems:'center',justifyContent:'center' }}>
-                <i className={`ti ${icon}`} style={{ fontSize:15,color }} />
-              </div>
-              <span style={{ fontFamily:F.body,fontSize:12,fontWeight:600,color:C.textPrimary,lineHeight:1.3 }}>{name}</span>
-            </div>
-          );
-        })}
-      </div>
-      {amenities.length>6 && (
-        <div style={{ display:'flex',justifyContent:'flex-end',marginTop:10 }}>
-          <button onClick={()=>setShowAll(v=>!v)} style={{ background:'none',border:'none',cursor:'pointer',fontFamily:F.body,fontSize:12,fontWeight:700,color:C.primary,padding:0 }}>{showAll?'Show Less ↑':'See All →'}</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function OwnerDetails({ propertyId, currentOwnerships }) {
-  const [tab,setTab]     = useState('current');
-  const [history,setHistory] = useState([]);
-  const [loading,setLoading] = useState(false);
-  const [loaded,setLoaded]   = useState(false);
-  function onTabClick(t) {
-    setTab(t);
-    if (t==='historical'&&!loaded) {
-      setLoading(true);
-      const token=localStorage.getItem('access_token');
-      fetch(`${API}/api/properties/${propertyId}/ownerships/history/`,{ headers:{ Authorization:`Bearer ${token}` } })
-        .then(r=>r.ok?r.json():[]).then(data=>{ setHistory(Array.isArray(data)?data:data.results||[]); setLoaded(true); }).catch(()=>setLoaded(true)).finally(()=>setLoading(false));
-    }
-  }
-  const rows=tab==='current'?(currentOwnerships||[]):history;
-  const TH=({ children })=><th style={{ fontFamily:F.body,fontSize:10,fontWeight:700,color:'#fff',background:C.primary,padding:'10px 14px',textAlign:'left',textTransform:'uppercase',letterSpacing:'0.06em',whiteSpace:'nowrap' }}>{children}</th>;
-  const TD=({ children,style })=><td style={{ fontFamily:F.body,fontSize:12,color:C.textPrimary,padding:'12px 14px',borderBottom:`1px solid ${C.border}`,...style }}>{children}</td>;
-  return (
-    <div>
-      <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14 }}>
-        <h2 style={{ fontFamily:F.headline,fontSize:18,fontWeight:700,color:C.textPrimary,margin:0 }}>Owner Details</h2>
-        <div style={{ display:'flex',gap:6 }}>
-          {['current','historical'].map(t=><button key={t} onClick={()=>onTabClick(t)} style={{ padding:'5px 16px',borderRadius:10,cursor:'pointer',fontFamily:F.body,fontSize:11,fontWeight:700,background:tab===t?C.primary:'transparent',color:tab===t?'#fff':C.textSec,border:`1.5px solid ${tab===t?C.primary:C.borderMed}`,textTransform:'capitalize' }}>{t.charAt(0).toUpperCase()+t.slice(1)}</button>)}
-        </div>
-      </div>
-      <div style={{ borderRadius:10,overflow:'hidden',border:`1px solid ${C.border}` }}>
-        <table style={{ width:'100%',borderCollapse:'collapse' }}>
-          <thead><tr><TH>User ID</TH><TH>Owner Name</TH><TH>Role</TH><TH>Stake</TH><TH>Start DT</TH><TH>End DT</TH></tr></thead>
-          <tbody>
-            {loading?<tr><td colSpan={6} style={{ padding:'20px 14px',textAlign:'center',fontFamily:F.body,fontSize:12,color:C.textSec }}>Loading…</td></tr>
-            :rows.length===0?<tr><td colSpan={6} style={{ padding:'24px 14px',textAlign:'center',fontFamily:F.body,fontSize:12,color:C.textSec }}>{tab==='current'?'No current owners on record.':'No ownership history found.'}</td></tr>
-            :rows.map((o,i)=>(
-              <tr key={i} style={{ background:i%2===0?'#fff':'#FAFBFC' }}>
-                <TD><span style={{ fontFamily:F.body,fontSize:11,fontWeight:700,color:C.primaryBlue,background:'#EFF6FF',padding:'2px 7px',borderRadius:5 }}>#{o.owner_display_id||o.id}</span></TD>
-                <TD style={{ fontWeight:600 }}>{o.owner_name||'—'}</TD>
-                <TD style={{ color:C.textSec }}>{(o.ownership_role||'').replace(/_/g,' ')}</TD>
-                <TD><span style={{ fontFamily:F.body,fontSize:12,fontWeight:700,color:C.primary,background:'#EFF6FF',padding:'2px 8px',borderRadius:5 }}>{fmtPct(o.equity_percentage)}</span></TD>
-                <TD style={{ color:C.textSec }}>{fmtDate(o.start_date)}</TD>
-                <TD style={{ color:C.textSec }}>{o.end_date?fmtDate(o.end_date):'—'}</TD>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function FinancialCard() {
-  return (
-    <div style={{ background:C.navy,borderRadius:12,padding:20,boxShadow:'0 4px 18px rgba(0,20,60,0.18)' }}>
-      <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16 }}>
-        <div style={{ display:'flex',alignItems:'center',gap:8 }}><div style={{ width:28,height:28,borderRadius:7,background:'rgba(255,255,255,0.1)',display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-chart-bar" style={{ fontSize:14,color:'#fff' }} /></div><span style={{ fontFamily:F.headline,fontSize:14,fontWeight:700,color:'#fff' }}>Financial Performance</span></div>
-        <i className="ti ti-external-link" style={{ fontSize:14,color:'rgba(255,255,255,0.4)',cursor:'pointer' }} />
-      </div>
-      {[{ label:'PAID INVOICES',tag:null },{ label:'RENT',tag:'/UNIT' },{ label:'OPEN INVOICES',tag:null }].map(({ label,tag })=>(
-        <div key={label} style={{ background:'rgba(255,255,255,0.07)',borderRadius:8,padding:'10px 14px',marginBottom:8 }}>
-          <div style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:'rgba(255,255,255,0.45)',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:4 }}>{label}</div>
-          <div style={{ display:'flex',alignItems:'baseline',gap:6 }}><span style={{ fontFamily:F.headline,fontSize:22,fontWeight:700,color:'#fff' }}>—</span>{tag&&<span style={{ fontFamily:F.body,fontSize:10,color:'rgba(255,255,255,0.4)' }}>{tag}</span>}</div>
-        </div>
-      ))}
-      <p style={{ fontFamily:F.body,fontSize:10,color:'rgba(255,255,255,0.3)',textAlign:'center',fontStyle:'italic',margin:'6px 0 10px' }}>Available after billing setup</p>
-      <button style={{ width:'100%',padding:'9px 0',borderRadius:8,border:'1.5px solid rgba(255,255,255,0.2)',background:'rgba(255,255,255,0.07)',fontFamily:F.body,fontSize:12,fontWeight:700,color:'#fff',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6 }}><i className="ti ti-download" style={{ fontSize:13 }} />Download PDF Report</button>
-    </div>
-  );
-}
-
-// FIX P3: Bank Accounts — add Bank Name + Account Type fields
-function BankAccountsCard({ accounts }) {
-  return (
-    <div style={{ background:C.cardBg,borderRadius:12,border:`1px solid ${C.border}`,boxShadow:'0 1px 4px rgba(0,0,0,0.05)',overflow:'hidden' }}>
-      <div style={{ padding:'14px 20px',background:C.navy,display:'flex',alignItems:'center',gap:10 }}>
-        <div style={{ width:28,height:28,borderRadius:7,background:'rgba(255,255,255,0.1)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}><i className="ti ti-building-bank" style={{ fontSize:14,color:'#fff' }} /></div>
-        <span style={{ fontFamily:F.headline,fontSize:15,fontWeight:700,color:'#fff' }}>Bank Accounts</span>
-      </div>
-      <div style={{ padding:'0 20px' }}>
-        {(!accounts||accounts.length===0)?<p style={{ fontFamily:F.body,fontSize:12,color:C.textSec,padding:'14px 0' }}>No bank accounts configured.</p>
-        :accounts.map((acct,i)=>{
-          const isLast=i===accounts.length-1;
-          const label=MODULE_LABELS[acct.module]||acct.module?.replace(/_/g,' ')||'Account';
-          const masked=maskAcct(acct.account_number);
-          return (
-            <div key={i} style={{ padding:'14px 0',borderBottom:isLast?'none':`1px solid ${C.border}` }}>
-              <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8 }}>
-                <span style={{ fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textPrimary }}>{label}</span>
-                <div style={{ display:'flex',alignItems:'center',gap:8 }}>
-                  {acct.auto_refill!=null&&<span style={{ fontFamily:F.body,fontSize:9,fontWeight:700,letterSpacing:'0.05em',color:acct.auto_refill?C.success:C.textTert,background:acct.auto_refill?C.successLight:'#F1F5F9',padding:'2px 6px',borderRadius:8 }}>AUTO-REFILL: {acct.auto_refill?'YES':'NO'}</span>}
-                  {acct.is_skipped?<span style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:C.amberText,background:C.amberLight,padding:'2px 6px',borderRadius:8 }}>Skipped</span>
-                  :acct.is_verified?<i className="ti ti-circle-check" style={{ color:C.success,fontSize:16 }} />
-                  :<i className="ti ti-lock" style={{ color:C.textTert,fontSize:15 }} />}
-                </div>
-              </div>
-              {acct.is_skipped?<p style={{ fontFamily:F.body,fontSize:11,color:C.textTert,margin:0 }}>Not configured</p>:(
-                <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px 12px' }}>
-                  {/* FIX P3: Account number masked to last 4 */}
-                  <div>
-                    <div style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:C.textSec,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:2 }}>Account #</div>
-                    <div style={{ fontFamily:"'Courier New',monospace",fontSize:12,fontWeight:600,color:C.textPrimary }}>{masked}</div>
-                  </div>
-                  {/* FIX P3: Routing */}
-                  <div>
-                    <div style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:C.textSec,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:2 }}>Routing / IFSC</div>
-                    <div style={{ fontFamily:F.body,fontSize:11,color:C.textSec }}>{acct.routing_number||'—'}</div>
-                  </div>
-                  {/* FIX P3: Bank Name */}
-                  <div>
-                    <div style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:C.textSec,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:2 }}>Bank Name</div>
-                    <div style={{ fontFamily:F.body,fontSize:11,color:C.textPrimary,fontWeight:600 }}>{acct.bank_name||'—'}</div>
-                  </div>
-                  {/* FIX P3: Account Type */}
-                  <div>
-                    <div style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:C.textSec,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:2 }}>Account Type</div>
-                    <div style={{ fontFamily:F.body,fontSize:11,color:C.textPrimary }}>{acct.account_type||'—'}</div>
-                  </div>
-                  {acct.min_threshold!=null&&<div style={{ gridColumn:'1/-1' }}><div style={{ fontFamily:F.body,fontSize:9,fontWeight:700,color:C.textSec,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:2 }}>Min Threshold</div><div style={{ fontFamily:F.body,fontSize:11,fontWeight:700,color:C.textPrimary }}>{fmtCurrency(acct.min_threshold)}</div></div>}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ padding:'12px 20px',borderTop:`1px solid ${C.border}` }}>
-        <button style={{ width:'100%',padding:'9px 0',borderRadius:8,border:`1.5px solid ${C.borderMed}`,background:C.cardBg,fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textPrimary,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6 }}><i className="ti ti-settings" style={{ fontSize:13 }} />Manage Credentials</button>
-      </div>
-    </div>
-  );
-}
-
-// FIX P4: Units Summary — "View All" left, "+ Add Unit" right
-function UnitsSummaryCard({ propertyId, units, inviteElig }) {
-  const navigate = useNavigate();
-  // LST-12 — real "List Ready" gate (LST-8's readiness engine), same modal
-  // convention as LandlordPropertyDetailPage.jsx: mounted/unmounted via a
-  // boolean rather than routed, so there's no dedicated route for it.
-  const [showUnitSelection, setShowUnitSelection] = useState(false);
-  const statusColors = { AVAILABLE:{ bg:'#DCFCE7',color:'#166534' },OCCUPIED:{ bg:'#FEE2E2',color:'#991B1B' },COMING_SOON:{ bg:'#EEF2FF',color:'#3730A3' },DRAFT:{ bg:'#FEF3C7',color:'#92400E' },PENDING_OWNERSHIP_SUBMISSION:{ bg:'#FEF3C7',color:'#92400E' },default:{ bg:'#F1F5F9',color:'#64748B' } };
-  const displayed=(units||[]).slice(0,5);
-  return (
-    <div style={{ background:C.cardBg,borderRadius:12,border:`1px solid ${C.border}`,boxShadow:'0 1px 4px rgba(0,0,0,0.05)',overflow:'hidden' }}>
-      <div style={{ padding:'14px 18px',background:C.primary,display:'flex',alignItems:'center',justifyContent:'space-between' }}>
-        <div style={{ display:'flex',alignItems:'center',gap:8 }}>
-          <div style={{ width:26,height:26,borderRadius:6,background:'rgba(255,255,255,0.12)',display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-door" style={{ fontSize:13,color:'#fff' }} /></div>
-          <span style={{ fontFamily:F.headline,fontSize:14,fontWeight:700,color:'#fff' }}>Units Summary</span>
-        </div>
-        <span style={{ fontFamily:F.body,fontSize:11,fontWeight:700,background:'rgba(255,255,255,0.15)',color:'#fff',padding:'2px 8px',borderRadius:10 }}>{units?.length||0} Total</span>
-      </div>
-      <div style={{ padding:'8px 0' }}>
-        {!units?.length?(
-          <div style={{ padding:'16px 18px',textAlign:'center',fontFamily:F.body,fontSize:12,color:C.textTert }}>No units added yet.</div>
-        ):displayed.map((unit,i)=>{
-          const scfg=statusColors[unit.status]||statusColors.default;
-          return (
-            <div key={unit.id||i} onClick={()=>navigate(`/pm-portal/properties/${propertyId}/units/${unit.id}`)}
-              style={{ display:'flex',alignItems:'center',justifyContent:'space-between',padding:'9px 18px',cursor:'pointer',borderBottom:i<displayed.length-1?`1px solid ${C.border}`:'none',transition:'background 0.12s' }}
-              onMouseEnter={e=>e.currentTarget.style.background='#F8FAFC'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-              <div style={{ display:'flex',alignItems:'center',gap:8 }}>
-                <div style={{ width:28,height:28,borderRadius:6,background:C.primaryLight,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}><i className="ti ti-door" style={{ fontSize:12,color:C.primary }} /></div>
-                <div><div style={{ fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textPrimary }}>Unit {unit.unit_number}</div>{unit.rent_amount&&<div style={{ fontFamily:F.body,fontSize:11,color:C.textSec }}>${Number(unit.rent_amount).toLocaleString()}/mo</div>}
-                  {/* Multi-unit property: Invite Application per eligible unit */}
-                  <div style={{ marginTop:4 }}><InviteApplicationButton eligibility={inviteElig} level="UNIT" unitId={unit.id} /></div></div>
-              </div>
-              <span style={{ fontFamily:F.body,fontSize:10,fontWeight:700,background:scfg.bg,color:scfg.color,padding:'2px 7px',borderRadius:8,whiteSpace:'nowrap' }}>{unit.status?.replace(/_/g,' ')||'—'}</span>
-            </div>
-          );
-        })}
-        {/* FIX P4: View All left + Add Unit right */}
-        <div style={{ padding:'10px 18px',borderTop:`1px solid ${C.border}`,display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8 }}>
-          <button onClick={()=>navigate(`/pm-portal/properties/${propertyId}`)}
-            style={{ background:'none',border:'none',cursor:'pointer',fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textSec,display:'flex',alignItems:'center',gap:4,padding:0 }}>
-            View all units →
-          </button>
-          <div style={{ display:'flex',alignItems:'center',gap:8 }}>
-            {/* LST-12 — "List Multi Units" entry point (mirrors
-                LandlordPropertyDetailPage.jsx's own btnMulti button, teal to
-                distinguish it from the primary "+ Add Unit" action). Always
-                enabled — the real "List Ready" gate is PMUnitSelection.jsx,
-                which shows per-unit readiness (or "no units yet") rather
-                than disabling this button on a placeholder count. */}
-            <button onClick={()=>setShowUnitSelection(true)}
-              style={{ display:'flex',alignItems:'center',gap:5,padding:'6px 12px',background:'#fff',border:'1.5px solid #2a9d7f',borderRadius:7,cursor:'pointer',fontFamily:F.body,fontSize:12,fontWeight:700,color:'#2a9d7f' }}>
-              <i className="ti ti-layout-grid" style={{ fontSize:12 }} /> List Multi Units
-            </button>
-            <button onClick={()=>navigate(`/pm-portal/properties/${propertyId}/add-unit`)}
-              style={{ display:'flex',alignItems:'center',gap:5,padding:'6px 12px',background:C.primary,border:'none',borderRadius:7,cursor:'pointer',fontFamily:F.body,fontSize:12,fontWeight:700,color:'#fff' }}>
-              <i className="ti ti-plus" style={{ fontSize:12 }} /> Add Unit
-            </button>
-          </div>
-        </div>
-      </div>
-      {showUnitSelection && (
-        <PMUnitSelection propId={propertyId} onClose={()=>setShowUnitSelection(false)} />
-      )}
-    </div>
-  );
-}
-
-function PromotionsCard() {
-  return (
-    <div style={{ display:'flex',flexDirection:'column',gap:10 }}>
-      <div style={{ background:C.primary,borderRadius:12,padding:18,boxShadow:'0 4px 14px rgba(0,29,91,0.18)' }}>
-        <div style={{ display:'flex',alignItems:'center',gap:8,marginBottom:8 }}><div style={{ width:28,height:28,borderRadius:7,background:'rgba(255,255,255,0.12)',display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-shield-check" style={{ fontSize:14,color:'#fff' }} /></div><span style={{ fontFamily:F.headline,fontSize:12,fontWeight:700,color:'#fff' }}>Get Verified Elite Status</span></div>
-        <p style={{ fontFamily:F.body,fontSize:11,color:'rgba(255,255,255,0.72)',lineHeight:1.6,margin:'0 0 10px' }}>Verified Elite PMs receive 3× more landlord inquiries and priority listing placement across UrbanNest.</p>
-        <div style={{ display:'flex',justifyContent:'flex-end' }}><button style={{ background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:F.body,fontSize:11,fontWeight:700,color:'#60A5FA' }}>Apply Now →</button></div>
-      </div>
-      <div style={{ background:C.successLight,borderRadius:12,padding:18,border:'1px solid #BBF7D0' }}>
-        <div style={{ display:'flex',alignItems:'center',gap:8,marginBottom:8 }}><div style={{ width:28,height:28,borderRadius:7,background:'rgba(22,163,74,0.12)',display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-credit-card" style={{ fontSize:14,color:C.success }} /></div><span style={{ fontFamily:F.headline,fontSize:12,fontWeight:700,color:C.textPrimary }}>Automate Rent Collection</span></div>
-        <p style={{ fontFamily:F.body,fontSize:11,color:C.textSec,lineHeight:1.6,margin:'0 0 10px' }}>Set up auto-collection and never chase a late payment again.</p>
-        <div style={{ display:'flex',justifyContent:'flex-end' }}><button style={{ background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:F.body,fontSize:11,fontWeight:700,color:C.success }}>Set Up →</button></div>
-      </div>
-    </div>
-  );
-}
-
-function Skel({ h=16,w='100%',r=8 }) { return <div style={{ height:h,width:w,borderRadius:r,background:'linear-gradient(90deg,#E2E8F0 25%,#F1F5F9 50%,#E2E8F0 75%)',backgroundSize:'200% 100%',animation:'shimmer 1.4s infinite' }} />; }
+// Page-specific layout only — same values as the Landlord property page (V there)
+const V = {
+  infoPanel: { padding: pad(SP2.xxl, SP2.xxl) },
+  col:       { ...UI2.stack(SP2.md) },
+  desc:      { ...UI2.text.label, whiteSpace: 'pre-wrap' },
+  chips:     { display: 'flex', flexWrap: 'wrap', gap: SP2.sm },
+  // Property Type tiles: TWO columns side by side, ONE line each, never cut. Each column is at least as wide as
+  // its longest name (minmax(max-content, 1fr)) and the spare width is shared out after that — so the column with
+  // "Individual Home" / "Student Housing" takes the room the shorter names don't need. Tiles fill their column
+  // (same width per column), so both columns' edges line up.
+  tiles:     { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(max-content, 1fr))', gap: SP2.sm },
+  finNote:   { ...UI2.context, marginTop: SP2.xs },
+  ownerTabs: { ...UI2.row(LAYOUT2.inlineGap) },
+  bankHead:  { ...UI2.row(SP2.sm) },
+  bankGrid:  { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: SP2.lg, rowGap: SP2.sm, padding: pad(0, 0, SP2.md) },
+  bankItem:  { borderTop: `${SZ2.hairline}px solid ${C2.divider}` },
+  kvLbl:     { ...UI2.text.caption },   // sentence-case field label — the CAPS style is the group sub-heading (UI2.subhead)
+  firstSub:  { marginTop: 0 },
+  moreRow:   { display: 'flex', justifyContent: 'flex-end', paddingBottom: SP2.md },   // Load more / Load less on the right
+  kvVal:     { ...UI2.text.label, color: C2.textPrimary, marginTop: SP2.xxs },
+  hidden:    { display: 'none' },
+  // button pairs (header · unit rows): the standard inline gap between buttons, one line
+  hug:       { alignSelf: 'start' },   // card grows with its content only — never stretched to the taller card beside it
+  btnRow:    { ...UI2.row(LAYOUT2.inlineGap), flexWrap: 'nowrap' },
+  notWired:  { cursor: 'not-allowed' },   // v1 buttons with no action yet: full look, no fade
+};
 
 export default function PMPropertyDetailPage() {
   const { id }   = useParams();
   const navigate = useNavigate();
-  useShimmer();
 
-  const [property,setProperty] = useState(null);
-  const [loading,setLoading]   = useState(true);
-  const [error,setError]       = useState(null);
-  const [units,setUnits]       = useState([]);
+  const [property, setProperty] = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState(null);
+  const [units, setUnits]       = useState([]);
   const inviteElig = useInviteEligibility(id);
 
-  useEffect(()=>{
+  useEffect(() => {
     setLoading(true);
-    const token=localStorage.getItem('access_token');
-    fetch(`${API}/api/properties/${id}/`,{ headers:{ Authorization:`Bearer ${token}` } })
-      .then(r=>{ if(!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then(data=>{ setProperty(data); setLoading(false); })
-      .catch(e=>{ setError(e.message); setLoading(false); });
-    fetch(`${API}/api/properties/${id}/units/`,{ headers:{ Authorization:`Bearer ${localStorage.getItem('access_token')}` } })
-      .then(r=>r.ok?r.json():[]).then(data=>setUnits(Array.isArray(data)?data:[])).catch(()=>{});
-  },[id]);
+    const token = localStorage.getItem('access_token');
+    fetch(`${API}/api/properties/${id}/`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(data => { setProperty(data); setLoading(false); })
+      .catch(e => { setError(e.message); setLoading(false); });
+    fetch(`${API}/api/properties/${id}/units/`, { headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` } })
+      .then(r => r.ok ? r.json() : []).then(data => setUnits(Array.isArray(data) ? data : [])).catch(() => {});
+  }, [id]);
 
-  const prop=property;
+  // ── "Add images" (same tile as the Landlord property page) ──
+  // PM properties show their photos from the gallery list (gallery_images), so a new photo goes to the
+  // property's gallery — POST /api/properties/<id>/gallery/ (file_url + file_type IMAGE), the same endpoint the
+  // Landlord Edit Property modal uses for its video — then the property is read again so the photo appears.
+  const imageInputRef = useRef(null);
+  const [uploadingImage, setUploadingImage]     = useState(false);
+  const [imageUploadError, setImageUploadError] = useState(null);
+  const handleAddImageFile = async (file) => {
+    if (!file) return;
+    setUploadingImage(true);
+    setImageUploadError(null);
+    try {
+      const token = localStorage.getItem('access_token');
+      const fd = new FormData();
+      fd.append('file_url', file);
+      fd.append('file_type', 'IMAGE');
+      const res = await fetch(`${API}/api/properties/${id}/gallery/`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e.detail || e.error || `Upload failed (${res.status})`);
+      }
+      const r = await fetch(`${API}/api/properties/${id}/`, { headers: { Authorization: `Bearer ${token}` } });
+      if (r.ok) setProperty(await r.json());
+    } catch (e) {
+      setImageUploadError(e.message || 'Upload failed. Please try again.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
-  return (
-    <div style={{ display:'flex',height:'100vh',overflow:'hidden',background:C.pageBg }}>
-      <NavB activeId="all-props" />
-      <div style={{ flex:1,display:'flex',flexDirection:'column',minWidth:0,height:'100vh',overflow:'hidden' }}>
-        {/* Header */}
-        <div style={{ height:60,background:C.cardBg,borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 28px',flexShrink:0,position:'sticky',top:0,zIndex:50 }}>
-          <div style={{ display:'flex',alignItems:'center',gap:8,background:'#F8FAFC',border:`1px solid ${C.border}`,borderRadius:8,padding:'6px 12px',width:260 }}>
-            <i className="ti ti-search" style={{ fontSize:14,color:C.textTert }} />
-            <input placeholder="Search…" style={{ border:'none',outline:'none',background:'transparent',fontFamily:F.body,fontSize:13,color:C.textPrimary,width:'100%' }} />
-          </div>
-          <div style={{ display:'flex',alignItems:'center',gap:16 }}>
-            <i className="ti ti-bell" style={{ fontSize:18,color:C.textSec,cursor:'pointer' }} />
-            <div style={{ display:'flex',alignItems:'center',gap:8 }}>
-              <div style={{ width:34,height:34,borderRadius:'50%',background:C.primary,display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-user" style={{ fontSize:15,color:'#fff' }} /></div>
-              <div><div style={{ fontFamily:F.body,fontSize:12,fontWeight:700,color:C.textPrimary }}>Property Manager</div><div style={{ fontFamily:F.body,fontSize:10,color:C.textSec }}>PM Portal</div></div>
-            </div>
-          </div>
+  // ── Owner Details: Current / Historical (history fetched on first open — unchanged) ──
+  const [ownerTab, setOwnerTab]           = useState('current');
+  const [history, setHistory]             = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  function onOwnerTab(t) {
+    setOwnerTab(t);
+    if (t === 'historical' && !historyLoaded) {
+      setHistoryLoading(true);
+      const token = localStorage.getItem('access_token');
+      fetch(`${API}/api/properties/${id}/ownerships/history/`, { headers: { Authorization: `Bearer ${token}` } })
+        .then(r => r.ok ? r.json() : []).then(data => { setHistory(Array.isArray(data) ? data : data.results || []); setHistoryLoaded(true); })
+        .catch(() => setHistoryLoaded(true)).finally(() => setHistoryLoading(false));
+    }
+  }
+
+  const [showAllFeatures, setShowAllFeatures]     = useState(false);
+  const [showAllUnits, setShowAllUnits]           = useState(false);
+  const [showUnitSelection, setShowUnitSelection] = useState(false);
+  const [lightboxIdx, setLightboxIdx]             = useState(null);
+  const [showAllBanks, setShowAllBanks]           = useState(false);   // Bank Accounts: false = first BANKS_SHOWN only
+
+  const prop = property || {};
+  const ready = !loading && !!property;
+
+  // ── Gallery (same rules as v1: a gallery video becomes the hero; every real item opens the lightbox) ──
+  const galleryList = prop.gallery_images || [];
+  const heroVideoIdx = galleryList.findIndex(g => g && typeof g !== 'string' && g.file_type === 'VIDEO');
+  const heroIsVideo = heroVideoIdx !== -1;
+  const heroVideoItem = heroIsVideo ? galleryList[heroVideoIdx] : null;
+  const thumbItems = heroIsVideo ? galleryList.filter((_, i) => i !== heroVideoIdx) : galleryList;
+  const heroObj = heroIsVideo ? { file_url: heroVideoItem.file_url, file_type: 'VIDEO' }
+    : (prop.primary_image ? { file_url: prop.primary_image, file_type: 'IMAGE' } : null);
+  const realThumbObjs = thumbItems.filter(t => t && typeof t !== 'string');
+  const lightboxItems = [...(heroObj ? [heroObj] : []), ...realThumbObjs];
+  const openLightbox = idx => { if (lightboxItems.length > 0 && idx != null) setLightboxIdx(idx); };
+  const thumbSrc = t => (typeof t === 'string' ? t : t?.file_url || t?.image_url);
+  const extraPhotos = Math.max(0, realThumbObjs.length - 3);
+  const bentoMain = heroIsVideo
+    ? { src: heroVideoItem.file_url || HERO_FALLBACK, video: true, onClick: () => openLightbox(0) }
+    : { src: prop.primary_image || HERO_FALLBACK, onClick: heroObj ? () => openLightbox(0) : undefined };
+  const bentoTiles = [0, 1, 2].map(i => {
+    const t = realThumbObjs[i];
+    if (!t) return { src: THUMB_FALLBACKS[i] };
+    const tile = { src: thumbSrc(t) || THUMB_FALLBACKS[i], onClick: () => openLightbox((heroObj ? 1 : 0) + i) };
+    if (i === 2 && extraPhotos > 0) tile.more = { count: `+${extraPhotos}`, text: 'Photos' };
+    return tile;
+  });
+
+  // ── Stats (header) ──
+  const occupiedCount = units.filter(u => u.status === 'OCCUPIED').length;
+  const occ = units.length ? Math.round((occupiedCount / units.length) * 100) : SAMPLE.occupancy;
+  const status = STATUS_CFG[prop.status] || (prop.status ? { label: titleCase(prop.status), tone: TONES2.neutral } : null);
+  const address = [prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ');
+
+  // ── Overview + Special Features ──
+  const description = prop.description || (ready ? SAMPLE.description : '…');
+  const amenities = ready ? (prop.amenities?.length ? prop.amenities : SAMPLE.amenities) : [];
+  const shownAmenities = showAllFeatures ? amenities : amenities.slice(0, MAX_AMENITIES);
+
+  // ── Property Type: the property's own type first (selected), then every other type ──
+  const typeKey = TYPE_ALIAS[prop.property_type] || prop.property_type;
+  const activeType = PROP_TYPES.find(p => p.key === typeKey);
+  const typeTiles = activeType ? [activeType, ...SHOWN_TYPES.filter(p => p !== activeType)] : SHOWN_TYPES;
+
+  // ── Owners / banks ──
+  // Current: the real owners first, then the 15 sample owners (badge "Sample data") until the API sends more
+  const realOwners = ready ? (prop.ownerships || []) : [];
+  // empty cells get sample values so the table never shows bare dashes — End DT for a current owner = a sample
+  // term end (spread over 2027–2031 by position)
+  const SAMPLE_END = ['2027-12-31', '2028-06-30', '2029-03-31', '2030-12-31', '2031-09-30'];
+  const fillOwner = (o, i) => ({
+    ...o,
+    owner_name: o.owner_name || SAMPLE.owners[i % SAMPLE.owners.length].owner_name,
+    ownership_role: o.ownership_role || SAMPLE.owners[i % SAMPLE.owners.length].ownership_role,
+    equity_percentage: o.equity_percentage ?? SAMPLE.owners[i % SAMPLE.owners.length].equity_percentage,
+    start_date: o.start_date || SAMPLE.owners[i % SAMPLE.owners.length].start_date,
+    end_date: o.end_date || SAMPLE_END[i % SAMPLE_END.length],
+  });
+  const currentOwners = ready ? [...realOwners, ...SAMPLE.owners].map(fillOwner) : [];
+  const historyIsSample = historyLoaded && history.length === 0;
+  const ownerRows = ownerTab === 'current' ? currentOwners : (historyIsSample ? SAMPLE.history : history.map(fillOwner));
+  const ownersAreSample = ownerTab === 'current' ? ready : historyIsSample;
+  // real accounts with empty details (number · routing · bank · type) get sample values in those fields, so no
+  // row shows bare dashes — picked by position so each account differs
+  const fillBank = (a, i) => {
+    const d = SAMPLE.banks[i % SAMPLE.banks.length];
+    return { ...a, account_number: a.account_number || d.account_number, routing_number: a.routing_number || d.routing_number,
+      bank_name: a.bank_name || d.bank_name, account_type: a.account_type || d.account_type };
+  };
+  const banks = ready ? (prop.bank_accounts || []).map(fillBank) : [];
+  // Bank Accounts grouped under 3 sub-headings: Reserve → Reserve Account · Owner Settlement → Owner Settlement ·
+  // every other account (operational, rent, deposit, tax, PM trust …) → PM Operating
+  const BANK_GROUP = m => (m === 'RESERVE' ? 'Reserve Account' : m === 'OWNER_SETTLEMENT' ? 'Owner Settlement' : 'PM Operating');
+  // each group: its real accounts first, topped up with that group's sample accounts to BANK_GROUP_MIN
+  const BANK_GROUP_MIN = 2;
+  const bankGroups = ['PM Operating', 'Reserve Account', 'Owner Settlement'].map(title => {
+    const real = banks.filter(a => BANK_GROUP(a.module) === title);
+    // Reserve Account: real accounts only — never topped up with sample accounts
+    const fill = ready && title !== 'Reserve Account' ? SAMPLE.banks.filter(a => BANK_GROUP(a.module) === title).slice(0, Math.max(0, BANK_GROUP_MIN - real.length)) : [];
+    return { title, accounts: [...real, ...fill] };
+  });
+  // 3 accounts shown overall (in group order, headings only for groups with a shown account); the rest behind ONE
+  // Load more / Load less link at the bottom right
+  const BANKS_SHOWN = 3;
+  const bankTotal = bankGroups.reduce((n, g) => n + g.accounts.length, 0);
+  let bankLeft = showAllBanks ? bankTotal : BANKS_SHOWN;
+  const shownBankGroups = bankGroups
+    .map(g => { const accounts = g.accounts.slice(0, Math.max(0, bankLeft)); bankLeft -= accounts.length; return { ...g, accounts }; })
+    .filter(g => g.accounts.length > 0);
+  const banksAreSample = ready && (bankGroups.some(g => g.accounts.length > banks.filter(a => BANK_GROUP(a.module) === g.title).length)
+    || (prop.bank_accounts || []).some(a => !a.account_number || !a.routing_number || !a.bank_name || !a.account_type));
+
+  // ── Units ──
+  const visibleUnits = showAllUnits ? units : units.slice(0, MAX_UNITS);
+  const unitSample = i => SAMPLE.unit[i % SAMPLE.unit.length];
+  const toUnit = u => navigate(`/pm-portal/properties/${id}/units/${u.id}`);
+
+  // ════ Info panel columns ════
+  const overviewCol = (
+    <div style={V.col}>
+      <div style={UI2.colHead}>
+        <i className="ti ti-stack-2" style={UI2.colIcon} aria-hidden="true" />
+        <span style={UI2.cardTitle}>Property Overview</span>
+      </div>
+      <div style={V.desc}>{description}</div>
+      <div style={{ ...UI2.subhead, margin: pad(SP2.sm, 0, 0) }}>Special Features</div>
+      {amenities.length === 0 ? (
+        <div style={UI2.text.caption}>{loading ? '…' : 'No features listed.'}</div>
+      ) : (
+        <div style={V.chips}>
+          {shownAmenities.map((a, i) => {
+            const name = a.amenity_name || a.name || '';
+            return (
+              <span key={`${name}-${i}`} style={UI2.featureChip()}>
+                <i className={`ti ${amenityIcon(name)}`} style={UI2.featureChipIcon(i)} aria-hidden="true" /> {name}
+              </span>
+            );
+          })}
         </div>
+      )}
+      {amenities.length > MAX_AMENITIES && (
+        <div><TextLink onClick={() => setShowAllFeatures(v => !v)}>{showAllFeatures ? 'Show less' : 'See all'}</TextLink></div>
+      )}
+    </div>
+  );
 
-        {/* Body */}
-        <div style={{ flex:1,overflowY:'auto',padding:'24px 28px 40px' }}>
-          {/* Breadcrumb */}
-          <div style={{ display:'flex',alignItems:'center',gap:6,marginBottom:18,fontFamily:F.body,fontSize:12 }}>
-            <button onClick={()=>navigate(-1)} style={{ background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:F.body,fontSize:12,color:C.textSec,display:'flex',alignItems:'center',gap:4 }}><i className="ti ti-chevron-left" style={{ fontSize:13 }} />Properties</button>
-            <span style={{ color:C.textTert }}>›</span>
-            <span style={{ color:C.textPrimary,fontWeight:600 }}>{prop?.property_name||'…'}</span>
-          </div>
-
-          {error&&!prop&&<div style={{ padding:'14px 18px',borderRadius:8,marginBottom:20,background:'#FEF2F2',border:'1px solid #FECACA',fontFamily:F.body,fontSize:13,color:C.danger }}><i className="ti ti-alert-triangle" style={{ marginRight:8 }} />Failed to load property: {error}</div>}
-
-          {prop&&(
-            <div style={{ marginBottom:24 }}>
-              <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6 }}>
-                <div style={{ display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',flex:1,minWidth:0 }}>
-                  <h1 style={{ fontFamily:F.headline,fontSize:'clamp(22px,2.4vw,30px)',fontWeight:700,color:C.textPrimary,margin:0,lineHeight:1.2 }}>{prop.property_name}</h1>
-                  {prop.status&&<StatusBadge status={prop.status} />}
-                </div>
-                <div style={{ display:'flex',gap:8,flexShrink:0,marginLeft:16,alignItems:'center' }}>
-                  {/* Single-unit property: Invite Application at property level */}
-                  <InviteApplicationButton eligibility={inviteElig} level="PROPERTY" />
-                  <button style={{ width:36,height:36,borderRadius:8,cursor:'pointer',background:'#FEF2F2',border:'1.5px solid #FECACA',display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-trash" style={{ fontSize:15,color:C.danger }} /></button>
-                  <button onClick={()=>navigate(`/pm-portal/properties/${id}/edit`)} style={{ width:36,height:36,borderRadius:8,cursor:'pointer',background:C.textPrimary,border:`1.5px solid ${C.textPrimary}`,display:'flex',alignItems:'center',justifyContent:'center' }}><i className="ti ti-pencil" style={{ fontSize:15,color:'#fff' }} /></button>
-                </div>
-              </div>
-              <div style={{ display:'flex',alignItems:'center',gap:5 }}>
-                <i className="ti ti-map-pin" style={{ fontSize:13,color:C.danger,flexShrink:0 }} />
-                <span style={{ fontFamily:F.body,fontSize:13,color:C.textSec }}>{[prop.street_address,prop.city,prop.state,prop.zip_code].filter(Boolean).join(', ')}</span>
-              </div>
-            </div>
-          )}
-
-          <div style={{ display:'flex',gap:24,alignItems:'flex-start' }}>
-            {/* Left column */}
-            <div style={{ flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:28 }}>
-              {loading&&!prop?(
-                <><Skel h={36} w="50%" /><Skel h={340} r={12} /><Skel h={140} r={10} /><Skel h={200} r={10} /><Skel h={160} r={10} /><Skel h={220} r={10} /></>
-              ):prop?(
-                <>
-                  <Gallery property={prop} />
-                  <div style={{ background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:12,padding:24 }}><PropertyTypePills activeType={prop.property_type} /></div>
-                  <div style={{ background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:12,padding:24 }}><PropertyOverview description={prop.description} /></div>
-                  {prop.amenities?.length>0&&<div style={{ background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:12,padding:24 }}><SpecialFeatures amenities={prop.amenities} /></div>}
-                  <div style={{ background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:12,padding:24 }}><OwnerDetails propertyId={id} currentOwnerships={prop.ownerships} /></div>
-                </>
-              ):null}
-            </div>
-
-            {/* Right sidebar */}
-            <div style={{ width:290,flexShrink:0,display:'flex',flexDirection:'column',gap:16 }}>
-              {loading&&!prop?(<><Skel h={260} r={12} /><Skel h={380} r={12} /><Skel h={180} r={12} /></>):(
-                <>
-                  <UnitsSummaryCard propertyId={id} units={units} inviteElig={inviteElig} />
-                  <FinancialCard />
-                  <BankAccountsCard accounts={prop?.bank_accounts} />
-                  <PromotionsCard />
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+  const typeCol = (
+    <div style={V.col}>
+      <div style={UI2.colHead}>
+        <i className="ti ti-building" style={UI2.colIcon} aria-hidden="true" />
+        <span style={UI2.cardTitle}>Property Type</span>
+      </div>
+      <div style={V.tiles}>
+        {typeTiles.map(t => (
+          <ChoiceTile key={t.key} icon={t.icon} label={t.label} selected={t.key === typeKey} />
+        ))}
       </div>
     </div>
+  );
+
+  const financeCol = (
+    <div style={V.col}>
+      <div style={UI2.colHead}>
+        <i className="ti ti-chart-bar" style={UI2.colIcon} aria-hidden="true" />
+        <span style={UI2.cardTitle}>Financial Performance</span>
+      </div>
+      <div>
+        {SAMPLE.finance.map((r, i) => (
+          <div key={r.lbl} style={UI2.kvRow(i === 0)}>
+            <span>{r.lbl}</span>
+            <span style={{ ...UI2.kvVal, ...(r.pos != null ? UI2.signColor(r.pos) : {}) }}>{r.val}</span>
+          </div>
+        ))}
+      </div>
+      <div style={V.finNote}><i className="ti ti-info-circle" aria-hidden="true" /> Sample figures until billing is set up</div>
+      <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, width: '100%', ...V.notWired }} title="Available after billing setup">
+        <i className="ti ti-download" style={UI2.btnIcon} aria-hidden="true" /> Download PDF Report
+      </button>
+    </div>
+  );
+
+  // ════ Units Summary ════
+  const unitActions = (
+    <ActionTray
+      compact
+      primary={(
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...UI2.btnSm }} title="Add Unit" aria-label="Add Unit"
+          onClick={() => navigate(`/pm-portal/properties/${id}/add-unit`)}>
+          <i className="ti ti-plus" style={UI2.btnIcon} aria-hidden="true" /><span className="un2-hide-medium">Add Unit</span>
+        </button>
+      )}
+    >
+      {/* LST-12 — "List Multi Units": always enabled; the real "List Ready" gate is PMUnitSelection.jsx */}
+      <button type="button" className="un2-raise" style={{ ...UI2.btn.outlineTone(TONES2.success), ...UI2.btnSm }}
+        title="Choose which units to list on the marketplace" aria-label="List Multi Units" onClick={() => setShowUnitSelection(true)}>
+        <i className="ti ti-layout-grid" style={UI2.btnIcon} aria-hidden="true" /><span className="un2-hide-medium">List Multi Units</span>
+      </button>
+    </ActionTray>
+  );
+
+  const unitsCard = (
+    <SectionCard
+      as="section" title="Units Summary"
+      badge={<span style={UI2.pill()}>{units.length} Total</span>}
+      action={unitActions}
+    >
+      {loading && [0, 1].map(i => <AssetRow key={i} loading first={i === 0} />)}
+      {!loading && units.length === 0 && <EmptyState icon="ti-door" text="No units added yet." />}
+      {!loading && visibleUnits.map((u, i) => {
+        const s = unitSample(i);
+        const rent = u.rent_amount ?? s.rent;
+        const area = u.total_area ?? u.carpet_area ?? s.area;
+        return (
+          <AssetRow
+            key={u.id || i}
+            first={i === 0}
+            image={getUnitPhoto(u, i)}
+            name={`Unit ${u.unit_number}`}
+            spread
+            address={[u.unit_type ? titleCase(u.unit_type) : null, `${fmtCurrency(rent)}/mo`].filter(Boolean).join(' · ')}
+            status={{ tone: UNIT_STATUS[u.status] || TONES2.neutral, label: u.status ? titleCase(u.status) : '—' }}
+            metrics={[
+              { label: 'Monthly rent', value: fmtCurrency(rent) },
+              { label: 'Bedrooms',     value: u.total_rooms ?? s.rooms },
+              { label: 'Bathrooms',    value: u.total_baths ?? s.baths },
+              { label: 'Area',         value: area },
+            ]}
+            // Own row with the standard inline gap (LAYOUT2.inlineGap, 8px): AssetRow's compact width shrinks the gap
+            // to 4px and resizes only bare buttons — Invite is wrapped (span), so the pair came out uneven.
+            actions={<div style={V.btnRow}>
+              {/* View Unit = the soft secondary (light blue) so it never sits as a second dark button beside Invite Application */}
+              <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={() => toUnit(u)} title="View Unit">
+                <span className="un2-label-full">View Unit</span><span className="un2-label-short">View</span>
+              </button>
+              {/* Multi-unit property: Invite Application per eligible unit */}
+              <InviteApplicationButton eligibility={inviteElig} level="UNIT" unitId={u.id} label="Invite" />
+            </div>}
+          />
+        );
+      })}
+      {units.length > MAX_UNITS && (
+        <div style={UI2.cardFoot}>
+          <span style={UI2.text.caption}>Showing {visibleUnits.length} of {units.length} units</span>
+          <TextLink onClick={() => setShowAllUnits(p => !p)}>{showAllUnits ? 'Show fewer' : 'View all units'}</TextLink>
+        </div>
+      )}
+    </SectionCard>
+  );
+
+  // ════ Owner Details ════
+  const ownerCard = (
+    <SectionCard
+      style={V.hug} title="Owner Details"
+      badge={ownersAreSample && <span style={UI2.pill()} title="Sample rows until the property has more ownership records">Sample data</span>}
+      action={(
+        <div style={V.ownerTabs}>
+          {['current', 'historical'].map(t => (
+            <button key={t} type="button" style={UI2.filterChip(ownerTab === t)} onClick={() => onOwnerTab(t)} aria-pressed={ownerTab === t}>
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </div>
+      )}
+    >
+      <DataTable
+        size="sm"   // mini table: tighter column gap / padding so all 6 columns fit the card without a sideways scrollbar
+        columns={[
+          { key: 'uid',   label: 'User ID',    type: 'secondary', fit: true, render: o => `#${o.owner_display_id || o.id}` },
+          { key: 'name',  label: 'Owner Name', type: 'primary',   width: 1.4, render: o => <span style={UI2.tableClip} title={o.owner_name}>{o.owner_name || '—'}</span> },   // long names end in …
+          { key: 'role',  label: 'Role',       type: 'text',      render: o => <span style={UI2.tableClip} title={titleCase(o.ownership_role)}>{titleCase(o.ownership_role) || '—'}</span> },
+          { key: 'stake', label: 'Stake',      type: 'text',      fit: true, render: o => fmtPct(o.equity_percentage) },
+          { key: 'start', label: 'Start DT',   type: 'secondary', fit: true, render: o => fmtDate(o.start_date) },
+          { key: 'end',   label: 'End DT',     type: 'secondary', fit: true, render: o => (o.end_date ? fmtDate(o.end_date) : '—') },   // every column left-aligned (= PM Transactions mini table)
+        ]}
+        rows={historyLoading && ownerTab === 'historical' ? [] : ownerRows}
+        rowKey={(o, i) => `${o.id}-${i}`}
+        empty={<div style={UI2.emptyInline}>
+          {historyLoading && ownerTab === 'historical' ? 'Loading…'
+            : ownerTab === 'current' ? 'No current owners on record.' : 'No ownership history found.'}
+        </div>}
+      />
+    </SectionCard>
+  );
+
+  // ════ Bank Accounts ════
+  const bankCard = (
+    <SectionCard
+      style={V.hug} title="Bank Accounts"
+      badge={banksAreSample && <span style={UI2.pill()} title="Sample accounts / details fill the gaps until the property has full bank account data">Sample data</span>}
+    >
+      {ready && shownBankGroups.map((g, gi) => (
+        <div key={g.title}>
+          <div style={{ ...UI2.subhead, ...(gi === 0 ? V.firstSub : {}) }}>{g.title}</div>
+          {g.accounts.length === 0
+            ? <div style={UI2.emptyInline}>No account set up.</div>
+            : (<>
+            {g.accounts.map((acct, i) => {
+              const label = MODULE_LABELS[acct.module] || acct.module?.replace(/_/g, ' ') || 'Account';
+              const stateTone = acct.is_skipped ? TONES2.purple : acct.is_verified ? TONES2.success : TONES2.neutral;
+              return (
+                <div key={i} style={i === 0 ? undefined : V.bankItem}>
+                  <ListRow
+                    leading={<div style={UI2.iconBox(SZ2.icon.md, TONES2.primary)}><i className="ti ti-building-bank" aria-hidden="true" /></div>}
+                    title={label}
+                    meta={acct.auto_refill != null ? `Auto-refill: ${acct.auto_refill ? 'Yes' : 'No'}` : undefined}
+                    trailing={(
+                      <span style={UI2.statusPill(stateTone)}>
+                        <span style={UI2.statusDot(stateTone)} />{acct.is_skipped ? 'Skipped' : acct.is_verified ? 'Verified' : 'Locked'}
+                      </span>
+                    )}
+                  />
+                  {acct.is_skipped ? (
+                    <div style={{ ...UI2.text.caption, paddingBottom: SP2.md }}>Not configured</div>
+                  ) : (
+                    <div style={V.bankGrid}>
+                      <div><div style={V.kvLbl}>Account #</div><div style={V.kvVal}>{maskAcct(acct.account_number)}</div></div>
+                      <div><div style={V.kvLbl}>Routing / IFSC</div><div style={V.kvVal}>{acct.routing_number || '—'}</div></div>
+                      <div><div style={V.kvLbl}>Bank Name</div><div style={V.kvVal}>{acct.bank_name || '—'}</div></div>
+                      <div><div style={V.kvLbl}>Account Type</div><div style={V.kvVal}>{acct.account_type || '—'}</div></div>
+                      {acct.min_threshold != null && (
+                        <div><div style={V.kvLbl}>Min Threshold</div><div style={V.kvVal}>{fmtCurrency(acct.min_threshold)}</div></div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            </>)}
+        </div>
+      ))}
+      {bankTotal > BANKS_SHOWN && (
+        <div style={V.moreRow}>
+          <TextLink onClick={() => setShowAllBanks(p => !p)}>{showAllBanks ? 'Load less' : 'Load more'}</TextLink>
+        </div>
+      )}
+
+      <div style={UI2.cardFoot}>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, width: '100%', ...V.notWired }} title="Coming soon">
+          <i className="ti ti-settings" style={UI2.btnIcon} aria-hidden="true" /> Manage Credentials
+        </button>
+      </div>
+    </SectionCard>
+  );
+
+  return (
+    <>
+      <PMPageShell activeId="all-props" animate searchPlaceholder="Search…">
+        {error && !property && (
+          <div style={UI2.errorBanner}><i className="ti ti-alert-triangle" aria-hidden="true" /> Failed to load property: {error}</div>
+        )}
+
+        <Breadcrumb items={[
+          { label: 'Properties', onClick: () => navigate(-1) },
+          { label: prop.property_name || '…' },
+        ]} />
+
+        {/* ── HEADER: name · status · actions · address │ stats ── */}
+        <DetailHeader
+          title={loading ? <span className="un2-skel" style={UI2.skeleton(SZ2.skeletonTitle, SZ2.control.lg)} /> : (prop.property_name || '—')}
+          badge={status?.label}
+          badgeTone={status?.tone}
+          // Header buttons in their own row with the standard inline gap (DetailHeader's action slot has no gap)
+          action={ready && (
+            <div style={V.btnRow}>
+              {/* Single-unit property: Invite Application at property level */}
+              <InviteApplicationButton eligibility={inviteElig} level="PROPERTY" />
+              <button type="button" className="un2-raise" style={{ ...UI2.btn.outlineTone(TONES2.error), ...UI2.btnSm, ...V.notWired }}
+                title="Delete property — coming soon" aria-label="Delete property">
+                <i className="ti ti-trash" style={UI2.btnIcon} aria-hidden="true" /> Delete
+              </button>
+              <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={() => navigate(`/pm-portal/properties/${id}/edit`)}>
+                <i className="ti ti-pencil" style={UI2.btnIcon} aria-hidden="true" /> Edit
+              </button>
+            </div>
+          )}
+          meta={loading ? null : (address || null)}
+          aside={
+            <StatGroup items={[
+              { icon: 'ti-building', label: 'Total units', accent: ACCENT2.blue,
+                value: loading ? '—' : `${units.length} ${units.length === 1 ? 'Unit' : 'Units'}` },
+              // Occupancy / Collection: tinted icon + 5-month trend bars + % (StatSpark) — same as the Landlord property page
+              { icon: 'ti-home-check', label: 'Occupancy', accent: ACCENT2.teal,
+                value: loading ? '—' : <StatSpark value={occ} trend={statTrend(PROPERTY_DEMO.occupancy_trend, occ)} accent={ACCENT2.teal} label="Occupancy" /> },
+              { icon: 'ti-receipt', label: 'Collection', accent: ACCENT2.violet,
+                value: loading ? '—' : <StatSpark value={SAMPLE.collection} trend={statTrend(PROPERTY_DEMO.collection_trend, SAMPLE.collection)} accent={ACCENT2.violet} label="Collection" /> },
+              { icon: 'ti-check', label: 'Maintenance', accent: ACCENT2.teal, value: 'Clear', valueColor: C2.successStrong },
+            ]} />
+          }
+        />
+
+        {/* ── GALLERY ── */}
+        <PhotoBento
+          main={bentoMain}
+          tiles={bentoTiles}
+          badge={heroIsVideo ? 'Video Tour' : undefined}
+          add={{ label: uploadingImage ? 'Uploading…' : 'Add images', busy: uploadingImage, onClick: () => imageInputRef.current?.click() }}
+        />
+        <input
+          ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={V.hidden}
+          onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) handleAddImageFile(f); }}
+        />
+        {imageUploadError && <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {imageUploadError}</div>}
+
+        {/* ── OVERVIEW │ PROPERTY TYPE │ FINANCIAL PERFORMANCE — one panel, divided columns ── */}
+        <SectionCard as="section" style={V.infoPanel}>
+          <div className="un2-cols" style={{ '--un2-cols': 3 }}>
+            {overviewCol}
+            {typeCol}
+            {financeCol}
+          </div>
+        </SectionCard>
+
+        {unitsCard}
+
+        <Grid layout="wideLeft">{ownerCard}{bankCard}</Grid>
+
+        {/* ── Promotions ── */}
+        <Grid layout="two">
+          <InsightCard tone={TONES2.primary} icon="ti-shield-check" title="Get Verified Elite Status" actionLabel="Apply Now">
+            Verified Elite PMs receive 3× more landlord inquiries and priority listing placement across UrbanNest.
+          </InsightCard>
+          <InsightCard tone={TONES2.success} icon="ti-credit-card" title="Automate Rent Collection" actionLabel="Set Up">
+            Set up auto-collection and never chase a late payment again.
+          </InsightCard>
+        </Grid>
+
+        <PageFooter />
+      </PMPageShell>
+
+      {lightboxIdx !== null && lightboxItems.length > 0 && (
+        <GalleryLightbox items={lightboxItems} index={lightboxIdx} onClose={() => setLightboxIdx(null)} onNav={setLightboxIdx} />
+      )}
+      {showUnitSelection && (
+        <PMUnitSelection propId={id} onClose={() => setShowUnitSelection(false)} />
+      )}
+    </>
   );
 }
