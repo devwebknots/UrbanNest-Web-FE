@@ -12,6 +12,8 @@ import {
 } from '../../constants';
 import heroImage from '../../assets/landlord/portfolio-hero-banner.png';   // full banner art (navy → sky, building right) — Downloads/urbannest_banner_transparent 1.png
 import propertyPlaceholder from '../../assets/landlord/property-placeholder.jpg';
+// one picture per property in the list, no repeats (shared with the PM portfolio page)
+import { SAMPLE_PROPERTY_PHOTOS, uniquePropertyPhotos } from './propertyDemoData';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -211,6 +213,8 @@ export default function LandlordPortfolioPage() {
   // the API sends it, else the portfolio's; earlier months stay sample data (no monthly rent API yet).
   // ONE selected property: the first one on load; a row click or the picker changes it, and the right-side
   // overview (Property Insight + Recent Unit Activities) always shows that property.
+  const photos = uniquePropertyPhotos(allProps);   // one picture per property, no repeats down the list
+  const imgOf = p => photos[p.id] || p.main_image_url || SAMPLE_PROPERTY_PHOTOS[0];
   const insightProp = filteredProps.find(p => p.id === selectedPropId) || allProps.find(p => p.id === selectedPropId) || filteredProps[0] || allProps[0] || null;
   const insightRent = Number(insightProp?.rent_this_month ?? insightProp?.monthly_rent ?? rentThisMonth) || 0;
   const insightOptions = allProps.map(p => ({ value: p.id, label: p.name || `Property #${p.id}` }));
@@ -347,7 +351,7 @@ export default function LandlordPortfolioPage() {
                     first={i === 0}
                     selected={insightProp?.id === prop.id}
                     onSelect={() => setSelectedPropId(prop.id)}
-                    image={prop.main_image_url}
+                    image={imgOf(prop)}
                     fallbackImage={propertyPlaceholder}
                     name={prop.name}
                     status={PROP_STATUS[prop.status] || (prop.status ? { tone: TONES2.neutral, label: prop.status } : null)}
@@ -383,7 +387,7 @@ export default function LandlordPortfolioPage() {
                 showAll={false} matchWidth triggerStyle={S.picker}
                 trigger={open => (
                   <>
-                    <img src={insightProp.main_image_url || propertyPlaceholder} alt="" style={S.pickThumb}
+                    <img src={imgOf(insightProp)} alt="" style={S.pickThumb}
                       onError={e => { e.currentTarget.src = propertyPlaceholder; }} />
                     <span style={{ ...UI2.minWidth0, flex: 1 }}>
                       <span style={{ ...S.pickName, display: 'block' }}>{insightProp.name}</span>

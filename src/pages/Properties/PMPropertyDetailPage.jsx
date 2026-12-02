@@ -36,8 +36,8 @@ const STATUS_CFG = {
   ACTIVE:                       { label: 'Active',                     tone: TONES2.success },
   DRAFT:                        { label: 'Draft',                      tone: TONES2.neutral },
   PENDING:                      { label: 'Pending',                    tone: TONES2.purple },
-  PENDING_OWNER_VERIFICATION:   { label: 'Pending Owner Verification', tone: TONES2.purple },
-  PENDING_OWNERSHIP_SUBMISSION: { label: 'Pending Submission',         tone: TONES2.purple },
+  PENDING_OWNER_VERIFICATION:   { label: 'Pending',                    tone: TONES2.purple },   // every PENDING_* status reads just 'Pending'
+  PENDING_OWNERSHIP_SUBMISSION: { label: 'Pending',                    tone: TONES2.purple },
   SUBMITTED:                    { label: 'Submitted',                  tone: TONES2.primary },
   INACTIVE:                     { label: 'Inactive',                   tone: TONES2.neutral },
   UNDER_REVIEW:                 { label: 'Under Review',               tone: TONES2.purple },
@@ -353,7 +353,7 @@ export default function PMPropertyDetailPage() {
   // ── Stats (header) ──
   const occupiedCount = units.filter(u => u.status === 'OCCUPIED').length;
   const occ = units.length ? Math.round((occupiedCount / units.length) * 100) : SAMPLE.occupancy;
-  const status = STATUS_CFG[prop.status] || (prop.status ? { label: titleCase(prop.status), tone: TONES2.neutral } : null);
+  const status = STATUS_CFG[prop.status] || (prop.status ? (prop.status.startsWith('PENDING') ? { label: 'Pending', tone: TONES2.purple } : { label: titleCase(prop.status), tone: TONES2.neutral }) : null);
   const address = [prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ');
 
   // ── Overview + Special Features ──
@@ -522,7 +522,7 @@ export default function PMPropertyDetailPage() {
             name={`Unit ${u.unit_number}`}
             spread
             address={[u.unit_type ? titleCase(u.unit_type) : null, `${fmtCurrency(rent)}/mo`].filter(Boolean).join(' · ')}
-            status={{ tone: UNIT_STATUS[u.status] || TONES2.neutral, label: u.status ? titleCase(u.status) : '—' }}
+            status={{ tone: UNIT_STATUS[u.status] || TONES2.neutral, label: !u.status ? '—' : u.status.startsWith('PENDING') ? 'Pending' : titleCase(u.status) }}   // any PENDING_* (ownership submission / verification) → 'Pending'
             metrics={[
               { label: 'Monthly rent', value: fmtCurrency(rent) },
               { label: 'Bedrooms',     value: u.total_rooms ?? s.rooms },

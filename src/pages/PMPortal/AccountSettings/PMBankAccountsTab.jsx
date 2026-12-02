@@ -139,6 +139,9 @@ const S = {
   logoImg:   { width: '100%', height: '100%', objectFit: 'contain' },
   bankIcon:  UI2.iconBox(SZ2.icon.md, TONES2.primary),
   bankIconLg:UI2.iconBox(SZ2.icon.lg, TONES2.primary),   // account rows (same size as the logos)
+  // properties list photo: icon-box size (SZ2.icon.md), corners + shadow = the standard small property photo in a row
+  // (PropertyRow: R2.md · SH2.md · surfaceMuted while loading)
+  propPhoto: { width: SZ2.icon.md, height: SZ2.icon.md, flexShrink: 0, display: 'block', objectFit: 'cover', borderRadius: R2.md, background: C2.surfaceMuted, boxShadow: SH2.md },
   titleRow:  { ...UI2.row(SP2.sm), minWidth: 0 },
   defPill:   UI2.pill(TONES2.success),
   rowActs:   UI2.row(SP2.sm),
@@ -159,6 +162,9 @@ const S = {
   detailTop: { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap', marginBottom: SP2.lg },
   detailHead:{ ...UI2.row(SP2.md), minWidth: 0 },
   modCount:  UI2.pill(TONES2.primary),
+  // Property Owner modules (option D): the group's name sits in its table's header band in place of 'Module' (same header
+  // style as the other column names); groups SP2.xl apart
+  groupGap:  { marginTop: SP2.xl },
   modCell:   UI2.row(SP2.md),
   modIcon:   UI2.iconBox(SZ2.icon.sm, TONES2.neutral),
   ownerPill: UI2.statusPill(TONES2.neutral),
@@ -167,6 +173,17 @@ const S = {
   defaultBox:{ ...UI2.tintRow, background: C2.primarySoft },
   modalText: { ...T2.body, margin: 0 },
 };
+
+// Properties list (Property / Unit Owners): sample property photos in place of the building icon, until the API sends a
+// property photo — one per row, by position
+const PROPERTY_PHOTOS = [
+  'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=160&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=160&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=160&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=160&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=160&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=160&auto=format&fit=crop',
+];
 
 // Module → icon (Property Owner modules table). Unknown modules fall back to the bank icon.
 const MODULE_ICONS = {
@@ -515,7 +532,7 @@ function BankAccountsTab({ orgMode }) {
   }, {}));
 
   // ── Shared master–detail (design images 179 / 180): properties list card │ selected property card ──
-  const renderMasterDetail = ({ kind, loading, error, retry, rows, emptyIcon, emptyTitle, emptyText, listMeta, count, columns, tableRows, bulkItems }) => {
+  const renderMasterDetail = ({ kind, loading, error, retry, rows, emptyIcon, emptyTitle, emptyText, listMeta, count, columns, tableRows, bulkItems, groupOf, groupOrder }) => {
     if (loading) return skeleton;
     if (error) return errorBox(error, retry);
     if (rows.length === 0) {
@@ -552,13 +569,13 @@ function BankAccountsTab({ orgMode }) {
           <div style={UI2.stack(SP2.xs)}>
             {listed.length === 0
               ? <div style={UI2.emptyInline}>No properties match.</div>
-              : listed.map(gr => (
+              : listed.map((gr, gi) => (
                 <ListRow
                   key={gr.id}
                   variant="hover"
                   onClick={() => setSelectedGroup(p => ({ ...p, [kind]: gr.id }))}
                   style={gr.id === current.id ? S.rowSel : undefined}
-                  leading={<span style={S.bankIcon} aria-hidden="true"><i className="ti ti-building" /></span>}
+                  leading={<img src={gr.rows[0]?.property_image || PROPERTY_PHOTOS[gi % PROPERTY_PHOTOS.length]} alt="" style={S.propPhoto} />}
                   title={gr.name}
                   meta={listMeta(gr)}
                   trailing={<i className="ti ti-chevron-right" style={UI2.chevron} aria-hidden="true" />}
@@ -582,8 +599,20 @@ function BankAccountsTab({ orgMode }) {
               </button>
             )}
           </div>
-          <DataTable columns={columns} rows={tableRows(current)} rowKey={r => r.id}
-            empty={<EmptyState icon="ti-building-bank" text="Nothing to show for this property." />} />
+          {groupOf ? (() => {
+            // option D: each group = its own table; the header band names the group in place of 'Module' (no separate label).
+            // Empty groups left out, API order kept
+            const shown = groupOrder.map(title => ({ title, rows: tableRows(current).filter(r => groupOf(r) === title) })).filter(g => g.rows.length > 0);
+            if (shown.length === 0) return <EmptyState icon="ti-building-bank" text="Nothing to show for this property." />;
+            return shown.map((g, gi) => (
+              <div key={g.title} style={gi === 0 ? undefined : S.groupGap}>
+                <DataTable columns={columns.map((c, ci) => (ci === 0 ? { ...c, label: g.title } : c))} rows={g.rows} rowKey={r => r.id} />
+              </div>
+            ));
+          })() : (
+            <DataTable columns={columns} rows={tableRows(current)} rowKey={r => r.id}
+              empty={<EmptyState icon="ti-building-bank" text="Nothing to show for this property." />} />
+          )}
         </section>
       </Grid>
     );
@@ -767,6 +796,12 @@ function BankAccountsTab({ orgMode }) {
         count: gr => `${gr.rows.length} Modules`,
         columns: PROPERTY_COLUMNS,
         tableRows: gr => gr.rows,
+        // sub-headings: Reserve → Reserve Account · Owner Settlement → Owner Settlement · every other module → PM Operating
+        groupOrder: ['PM Operating', 'Reserve Account', 'Owner Settlement'],
+        groupOf: r => {
+          const m = (r.module_display || '').toLowerCase();
+          return m.includes('settlement') ? 'Owner Settlement' : m.includes('reserve') ? 'Reserve Account' : 'PM Operating';
+        },
         bulkItems: gr => gr.rows.filter(r => r.editable).map(r => ({ id: r.id, label: r.module_display, current: r.account_display })),
       })}
 

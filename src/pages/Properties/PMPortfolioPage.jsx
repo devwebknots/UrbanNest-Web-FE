@@ -28,6 +28,8 @@ import {
 } from '../../constants';
 import heroImage from '../../assets/landlord/portfolio-hero-banner.png';
 import propertyPlaceholder from '../../assets/landlord/property-placeholder.jpg';
+// one picture per property in the list, no repeats (shared with the Landlord portfolio page)
+import { SAMPLE_PROPERTY_PHOTOS, uniquePropertyPhotos } from '../Landlord/propertyDemoData';
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
 
@@ -99,7 +101,6 @@ const occOf   = p => p.occupancy_pct ?? SAMPLE_OCC[sampleIdx(p.id)];
 const unitsOf = p => p.unit_count ?? p.total_units ?? 0;
 const upOf    = p => p.renewals_30d ?? SAMPLE_UP[sampleIdx(p.id)];
 const addrOf  = p => p.address || p.city || SAMPLE_CITY[sampleIdx(p.id)];
-const imgOf   = p => p.main_image_url || p.primary_image || null;
 
 // ─── Page-specific layout (tokens only) — same as the Landlord Property List ─
 const S = {
@@ -218,6 +219,8 @@ export default function PMPortfolioPage() {
   }
 
   // ── Selected property (first on the page by default) → Property Insight + Unit Activities ──
+  const photos = uniquePropertyPhotos(filteredProperties);   // one picture per property, no repeats down the list
+  const imgOf = p => photos[p.id] || p.main_image_url || p.primary_image || SAMPLE_PROPERTY_PHOTOS[0];
   const insightProp = filteredProperties.find(p => p.id === selectedPropId) || pagedProperties[0] || null;
   const insightOptions = filteredProperties.map(p => ({ value: p.id, label: p.name || `Property #${p.id}` }));
 

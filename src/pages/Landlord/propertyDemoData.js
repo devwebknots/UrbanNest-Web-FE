@@ -99,3 +99,30 @@ export const UNIT_DEMO = {
     { id: 'demo-a4', name: 'Gated Community' }, { id: 'demo-a5', name: 'Parking' }, { id: 'demo-a6', name: 'Dishwasher' },
   ],
 };
+
+// ── Property photos for property LISTS (Landlord + PM portfolio pages — one source) ──
+// The real photo the FIRST time it appears; a property with no photo, or whose photo an earlier property already shows
+// (several properties often share one uploaded image), gets the next sample photo not yet on screen — so no two rows show
+// the same picture (until every sample is in use).
+//   const photos = uniquePropertyPhotos(list);   <img src={photos[p.id]} />
+export const SAMPLE_PROPERTY_PHOTOS = [
+  'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1484154218962-a197022b5858?w=400&auto=format&fit=crop',
+];
+export const uniquePropertyPhotos = list => {
+  const used = new Set(); const map = {}; let k = 0;
+  list.forEach(p => {
+    const real = p.main_image_url || p.primary_image;
+    if (real && !used.has(real)) { map[p.id] = real; used.add(real); return; }
+    const free = SAMPLE_PROPERTY_PHOTOS.filter(u => !used.has(u));
+    const pick = free.length ? free[0] : SAMPLE_PROPERTY_PHOTOS[k++ % SAMPLE_PROPERTY_PHOTOS.length];
+    map[p.id] = pick; used.add(pick);
+  });
+  return map;
+};
