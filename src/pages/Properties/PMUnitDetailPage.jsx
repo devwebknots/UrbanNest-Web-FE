@@ -187,7 +187,6 @@ const V = {
   seeAll:    { marginTop: SP2.md },
   tabs:      { ...UI2.row(LAYOUT2.inlineGap) },
   btnRow:    { ...UI2.row(LAYOUT2.inlineGap), flexWrap: 'nowrap' },
-  hug:       { alignSelf: 'start' },   // card grows with its content only — never stretched to the taller card beside it
   stack:     { ...UI2.stack(LAYOUT2.gridGap) },
   finNote:   { ...UI2.context, margin: `${SP2.md}px 0` },
   bankGrid:  { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: SP2.lg, rowGap: SP2.sm, paddingBottom: SP2.md },
@@ -196,6 +195,10 @@ const V = {
   kvVal:     { ...UI2.text.label, color: C2.textPrimary, marginTop: SP2.xxs },
   firstSub:  { marginTop: 0 },
   moreRow:   { display: 'flex', justifyContent: 'flex-end', paddingBottom: SP2.md },
+  // Owner · Tenant │ Bank: cards fill their column, so both columns end on the same line
+  fillCard:  { ...UI2.cardFill, flex: 1 },
+  // Owner / Tenant tables: constant height, rows scroll inside it with the thin indicator (.un2-scroll-thin)
+  tableScroll: { maxHeight: SZ2.tableScrollMax },
   eyeBtn:    UI2.btn.rowIcon(TONES2.primary, true),
   roomGrid:  { columnGap: SP2.lg, rowGap: SP2.lg },
   notWired:  { cursor: 'not-allowed' },   // v1 buttons with no action yet: full look, no fade
@@ -531,32 +534,34 @@ export default function PMUnitDetailPage() {
   // ════ Owner Details │ Bank Accounts ════
   const ownerCard = (
     <SectionCard
-      style={V.hug} title="Owner Details"
+      style={V.fillCard} title="Owner Details"
       badge={samplePill(ownersAreSample, 'Sample rows until the unit has more ownership records')}
       action={tabChips(ownerH)}
     >
-      <DataTable
-        size="sm"   // mini table (= PM property Owner Details)
-        columns={[
-          { key: 'uid',   label: 'User ID',    type: 'secondary', fit: true, render: o => `#${o.owner_display_id || o.id}` },
-          { key: 'name',  label: 'Owner Name', type: 'primary',   width: 1.4, render: o => <span style={UI2.tableClip} title={o.owner_name}>{o.owner_name || '—'}</span> },
-          { key: 'role',  label: 'Role',       type: 'text',      render: o => <span style={UI2.tableClip} title={titleCase(o.ownership_role)}>{titleCase(o.ownership_role) || '—'}</span> },
-          { key: 'stake', label: 'Stake',      type: 'text',      fit: true, render: o => fmtPct(o.equity_percentage) },
-          { key: 'start', label: 'Start DT',   type: 'secondary', fit: true, render: o => fmtDate(o.start_date) },
-          { key: 'end',   label: 'End DT',     type: 'secondary', fit: true, render: o => (o.end_date ? fmtDate(o.end_date) : '—') },
-        ]}
-        rows={ownerH.busy && ownerH.tab === 'historical' ? [] : ownerRows}
-        rowKey={(o, i) => `${o.id}-${i}`}
-        empty={<div style={UI2.emptyInline}>
-          {ownerH.busy && ownerH.tab === 'historical' ? 'Loading…' : ownerH.tab === 'current' ? 'No current owners on record.' : 'No ownership history found.'}
-        </div>}
-      />
+      <div className="un2-scroll-thin" style={V.tableScroll}>
+        <DataTable
+          size="sm"   // mini table (= PM property Owner Details)
+          columns={[
+            { key: 'uid',   label: 'User ID',    type: 'secondary', fit: true, render: o => `#${o.owner_display_id || o.id}` },
+            { key: 'name',  label: 'Owner Name', type: 'primary',   width: 1.4, render: o => <span style={UI2.tableClip} title={o.owner_name}>{o.owner_name || '—'}</span> },
+            { key: 'role',  label: 'Role',       type: 'text',      render: o => <span style={UI2.tableClip} title={titleCase(o.ownership_role)}>{titleCase(o.ownership_role) || '—'}</span> },
+            { key: 'stake', label: 'Stake',      type: 'text',      fit: true, render: o => fmtPct(o.equity_percentage) },
+            { key: 'start', label: 'Start DT',   type: 'secondary', fit: true, render: o => fmtDate(o.start_date) },
+            { key: 'end',   label: 'End DT',     type: 'secondary', fit: true, render: o => (o.end_date ? fmtDate(o.end_date) : '—') },
+          ]}
+          rows={ownerH.busy && ownerH.tab === 'historical' ? [] : ownerRows}
+          rowKey={(o, i) => `${o.id}-${i}`}
+          empty={<div style={UI2.emptyInline}>
+            {ownerH.busy && ownerH.tab === 'historical' ? 'Loading…' : ownerH.tab === 'current' ? 'No current owners on record.' : 'No ownership history found.'}
+          </div>}
+        />
+      </div>
     </SectionCard>
   );
 
   const bankCard = (
     <SectionCard
-      style={V.hug} title="Bank Accounts"
+      style={V.fillCard} title="Bank Accounts"
       badge={samplePill(banksAreSample, 'Sample accounts / details fill the gaps until the unit has full bank account data')}
     >
       {!ready && <div style={UI2.emptyInline}>{loading ? '…' : 'No bank accounts configured.'}</div>}
@@ -601,7 +606,7 @@ export default function PMUnitDetailPage() {
         </div>
       )}
       <div style={UI2.cardFoot}>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, width: '100%', ...V.notWired }} title="Coming soon">
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, width: '100%', ...V.notWired }} title="Coming soon">
           <i className="ti ti-settings" style={UI2.btnIcon} aria-hidden="true" /> Manage Credentials
         </button>
       </div>
@@ -638,29 +643,31 @@ export default function PMUnitDetailPage() {
   const studentHousing = !!u.student_housing;
   const tenantCard = (
     <SectionCard
-      style={V.hug} title="Tenant Details"
+      style={V.fillCard} title="Tenant Details"
       badge={samplePill(tenantsAreSample, 'Sample rows until the unit has tenant records')}
       action={tabChips(tenantH)}
     >
-      <DataTable
-        size="sm"
-        columns={[
-          ...(studentHousing ? [
-            { key: 'room', label: 'Room', type: 'primary', fit: true, render: t => t.room || '—' },
-            { key: 'bed',  label: 'Bed',  type: 'text',    fit: true, render: t => t.bed || '—' },
-          ] : []),
-          { key: 'tid',   label: 'Tenant ID',   type: 'secondary', fit: true, render: t => `#${t.id}` },
-          { key: 'name',  label: 'Tenant Name', type: 'primary',   width: 1.4, render: t => <span style={UI2.tableClip} title={t.tenant_name}>{t.tenant_name || '—'}</span> },
-          { key: 'lease', label: 'Lease ID',    type: 'secondary', fit: true, render: t => t.lease_id || '—' },
-          { key: 'start', label: 'LS Start DT', type: 'secondary', fit: true, render: t => fmtDate(t.lease_start) },
-          { key: 'end',   label: 'LS End DT',   type: 'secondary', fit: true, render: t => fmtDate(t.lease_end) },
-        ]}
-        rows={tenantH.busy && tenantH.tab === 'historical' ? [] : tenantRows}
-        rowKey={(t, i) => `${t.id}-${i}`}
-        empty={<div style={UI2.emptyInline}>
-          {tenantH.busy && tenantH.tab === 'historical' ? 'Loading…' : tenantH.tab === 'current' ? 'No current tenants.' : 'No tenant history found.'}
-        </div>}
-      />
+      <div className="un2-scroll-thin" style={V.tableScroll}>
+        <DataTable
+          size="sm"
+          columns={[
+            ...(studentHousing ? [
+              { key: 'room', label: 'Room', type: 'primary', fit: true, render: t => t.room || '—' },
+              { key: 'bed',  label: 'Bed',  type: 'text',    fit: true, render: t => t.bed || '—' },
+            ] : []),
+            { key: 'tid',   label: 'Tenant ID',   type: 'secondary', fit: true, render: t => `#${t.id}` },
+            { key: 'name',  label: 'Tenant Name', type: 'primary',   width: 1.4, render: t => <span style={UI2.tableClip} title={t.tenant_name}>{t.tenant_name || '—'}</span> },
+            { key: 'lease', label: 'Lease ID',    type: 'secondary', fit: true, render: t => t.lease_id || '—' },
+            { key: 'start', label: 'LS Start DT', type: 'secondary', fit: true, render: t => fmtDate(t.lease_start) },
+            { key: 'end',   label: 'LS End DT',   type: 'secondary', fit: true, render: t => fmtDate(t.lease_end) },
+          ]}
+          rows={tenantH.busy && tenantH.tab === 'historical' ? [] : tenantRows}
+          rowKey={(t, i) => `${t.id}-${i}`}
+          empty={<div style={UI2.emptyInline}>
+            {tenantH.busy && tenantH.tab === 'historical' ? 'Loading…' : tenantH.tab === 'current' ? 'No current tenants.' : 'No tenant history found.'}
+          </div>}
+        />
+      </div>
     </SectionCard>
   );
 
@@ -705,18 +712,27 @@ export default function PMUnitDetailPage() {
 
         <Grid layout="wideLeft">{overviewCard}{financialCard}</Grid>
         <Grid layout="two">{featuresCard}{servicesCard}</Grid>
-        <Grid layout="wideLeft">{ownerCard}{bankCard}</Grid>
-        {studentHousing && roomBedCard}
+        {/* Two stacked columns, so a short card never leaves a hole beside a tall one:
+            left = Owner Details · Room-Bed (student housing) · Tenant Details │ right = Bank Accounts */}
         <Grid layout="wideLeft">
-          {tenantCard}
           <div style={V.stack}>
-            <InsightCard tone={TONES2.primary} icon="ti-shield-check" title="Get Verified Elite Status" actionLabel="Apply Now">
-              Verified Elite PMs receive 3× more landlord inquiries and priority listing placement.
-            </InsightCard>
-            <InsightCard tone={TONES2.success} icon="ti-credit-card" title="Automate Rent Collection" actionLabel="Set Up">
-              Set up auto-collection and never chase a late payment again.
-            </InsightCard>
+            {ownerCard}
+            {studentHousing && roomBedCard}
+            {tenantCard}
           </div>
+          <div style={V.stack}>
+            {bankCard}
+          </div>
+        </Grid>
+
+        {/* ── Promotions — side by side, full width (= PM property page) ── */}
+        <Grid layout="two">
+          <InsightCard tone={TONES2.primary} icon="ti-shield-check" title="Get Verified Elite Status" actionLabel="Apply Now">
+            Verified Elite PMs receive 3× more landlord inquiries and priority listing placement.
+          </InsightCard>
+          <InsightCard tone={TONES2.success} icon="ti-credit-card" title="Automate Rent Collection" actionLabel="Set Up">
+            Set up auto-collection and never chase a late payment again.
+          </InsightCard>
         </Grid>
 
         <PageFooter />

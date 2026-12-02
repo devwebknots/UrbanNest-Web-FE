@@ -110,6 +110,13 @@
 .un2-scroll-hidden { scrollbar-width: none; }
 .un2-scroll-hidden::-webkit-scrollbar { display: none; }
 
+/* Thin scroll — a small, quiet scroll indicator (4px, light grey thumb, no track) for a scrolling box inside a card
+   (PM Unit Detail: Owner / Tenant tables, height SZ2.tableScrollMax) */
+.un2-scroll-thin { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--un2-card-border) transparent; }
+.un2-scroll-thin::-webkit-scrollbar { width: 4px; height: 4px; }
+.un2-scroll-thin::-webkit-scrollbar-track { background: transparent; }
+.un2-scroll-thin::-webkit-scrollbar-thumb { background: var(--un2-card-border); border-radius: 999px; }
+
 /* ── Card-width (container) rules ────────────────────────────────────────────
    Content adapts to the width of its own card/tile, not the screen, so cards can
    stay side by side on small laptops without wrapping or cutting text off.

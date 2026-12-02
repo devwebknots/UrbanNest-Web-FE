@@ -639,7 +639,7 @@ export default function PMPropertyDetailPage() {
       )}
 
       <div style={UI2.cardFoot}>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, width: '100%', ...V.notWired }} title="Coming soon">
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, width: '100%', ...V.notWired }} title="Coming soon">
           <i className="ti ti-settings" style={UI2.btnIcon} aria-hidden="true" /> Manage Credentials
         </button>
       </div>

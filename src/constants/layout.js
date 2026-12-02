@@ -67,6 +67,7 @@ export const SZ2 = {
   tableMin: 560,                                // DataTable min width before it scrolls sideways
   tableMinCompact: 320,                         // DataTable with few columns (ledger) — fits a half-width card in a main column
   tableCellMax:   96,                           // DataTable text cell that may be long (a name, a role): wider text ends in "…" (UI2.tableClip) — PM property Owner Details
+  tableScrollMax: 200,                          // DataTable that scrolls inside its card (header + ~4 rows), thin indicator (.un2-scroll-thin) — PM Unit Detail Owner / Tenant
   tableFitCol: 64,                              // DataTable 'fit' column (amounts) — never narrower than this, same in every row
   gauge: 168,                                   // Gauge chart diameter
   heroThumb: { w: 88, h: 64 },                  // PropertyHero photo strip tiles
