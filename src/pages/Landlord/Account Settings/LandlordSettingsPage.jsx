@@ -56,6 +56,7 @@ import LandlordSettingsFrame, { LandlordSettingsNav } from './LandlordSettingsFr
 import LandlordSettingsServices, { LandlordServicesStats, ServiceDetailModal } from './LandlordSettingsServices';
 import LandlordSettingsTransactions from './LandlordSettingsTransactions';
 import LandlordSettingsIntegrations from './LandlordSettingsIntegrations';
+import LandlordSettingsProfile from './LandlordSettingsProfile';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -184,16 +185,6 @@ const PROMO_CARD_VISUALS = [
   { bg: `linear-gradient(135deg, #a15c07 0%, ${C.amber} 100%)`, icon: 'ti-star' },
 ];
 const promoVisualFor = (index) => PROMO_CARD_VISUALS[Math.max(0, index) % PROMO_CARD_VISUALS.length];
-
-// My Profile tab's Preferences card — none of these four have a real
-// per-user preference model in this codebase (LandlordProfile has no
-// timezone/language/date-format/currency fields), so every dropdown here
-// is disabled, single-option, and pre-filled with the reviewer's own given
-// values rather than left blank or guessed at.
-const PROF_LANGUAGE_OPTIONS  = [{ value: 'en-US', label: 'English' }];
-const PROF_TIMEZONE_OPTIONS  = [{ value: 'America/Chicago', label: 'America/Chicago' }];
-const PROF_DATEFMT_OPTIONS   = [{ value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' }];
-const PROF_CURRENCY_OPTIONS  = [{ value: 'USD', label: 'USD' }];
 
 // image.url from the backend is host-relative (e.g. "/media/services/x.png")
 // — resolve it against the API's origin, not API_BASE (which includes /api).
@@ -794,61 +785,6 @@ const S = {
   // Plan" / "Add-Ons for Your Plan" / Listing Promotion / external-marketing
   // sections below, per the reviewer's 5-point restructure. ServiceDetailModal
   // (unchanged) is still how "View Details" opens from the new card grids.)
-
-  // ─── "My Profile" tab (new this round) ──────────────────────────────────
-  // Figma's own sidebar/topbar chrome (dark nav, search bar, breadcrumb,
-  // per-page H1) is treated as mockup context, same precedent as every
-  // earlier tab on this page — NavF/the shared topbar/pageHdrRow are reused
-  // as-is; only the two-column content below is new. Card headers reuse
-  // this page's own figmaCard/figmaCardHdr/figmaCardTitle/figmaCardSub/
-  // figmaDivider convention rather than the Figma's literal "SECTION 01"
-  // eyebrow, for consistency with every other card on this page.
-  profLayout: { display: 'grid', gridTemplateColumns: '1fr 360px', gap: 18, alignItems: 'flex-start' },
-
-  profAvatarRow: { display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 },
-  profAvatarCircle: { width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', background: C.navBg, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 },
-  profAvatarBtnCol: { display: 'flex', flexDirection: 'column', gap: 8 },
-  profAvatarBtnRow: { display: 'flex', alignItems: 'center', gap: 14 },
-  profRemoveLink: { background: 'none', border: 'none', padding: 0, color: C.red, fontSize: 12.5, fontWeight: 600, cursor: 'not-allowed', fontFamily: F.sans },
-  profAvatarHint: { fontSize: 11, color: C.txtMuted },
-
-  profFormActions: { display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 16, marginTop: 6 },
-  profSaveMsg: (ok) => ({ fontSize: 12, fontWeight: 600, color: ok ? C.greenDark : C.red, marginRight: 'auto' }),
-  profDiscardBtn: { background: 'none', border: 'none', padding: 0, color: C.txtSec, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: F.sans },
-
-  profPersonaGrid: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 16 },
-  profPersonaTile: (variant) => ({
-    border: `1px solid ${variant === 'active' ? C.navBg : C.cardBdr}`,
-    borderRadius: 10, padding: '12px 14px',
-    background: variant === 'active' ? C.navBg : '#fff',
-    color: variant === 'active' ? '#fff' : C.txtMuted,
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    fontSize: 12, fontWeight: 700, cursor: 'not-allowed', opacity: variant === 'locked' ? 0.6 : 1,
-  }),
-  profPersonaActivePill: { background: C.heroBadgeBg, color: C.heroBadgeTx, fontSize: 8, fontWeight: 700, letterSpacing: 0.3, padding: '2px 6px', borderRadius: 20, textTransform: 'uppercase' },
-
-  profIdentifierRow: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 },
-  profVerifyPill: (tone) => ({
-    display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 700,
-    padding: '3px 9px', borderRadius: 20,
-    background: tone === 'green' ? C.greenLight : tone === 'amber' ? C.amberLight : tone === 'red' ? C.redLight : C.stdBg,
-    color:      tone === 'green' ? C.greenDark : tone === 'amber' ? C.amber     : tone === 'red' ? C.red      : C.stdTx,
-  }),
-
-  profSecRow: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
-  profSecRowLabel: { fontSize: 12.5, fontWeight: 700, color: C.txtPrimary, display: 'flex', alignItems: 'center', gap: 6 },
-  profSecRowSub: { fontSize: 11, color: C.txtMuted, marginTop: 2 },
-  profSecStatusPill: (ok) => ({ fontSize: 9.5, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: ok ? C.greenLight : C.amberLight, color: ok ? C.greenDark : C.amber, flexShrink: 0 }),
-  profSecBtnGhost: { background: C.stdBg, border: 'none', borderRadius: 7, padding: '7px 12px', fontSize: 11, fontWeight: 600, color: C.txtSec, cursor: 'not-allowed', fontFamily: F.sans, flexShrink: 0 },
-
-  profSessionCard: { background: C.navBg, color: '#fff', borderRadius: 10, padding: '14px 16px', marginTop: 4 },
-  profSessionTag: { fontSize: 9.5, fontWeight: 700, letterSpacing: 0.4, color: C.heroSubTx, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 },
-  profSessionTitle: { fontSize: 13, fontWeight: 700, marginBottom: 4 },
-  profSessionMeta: { fontSize: 11, color: C.heroSubTx, marginBottom: 12, lineHeight: 1.5 },
-  profSessionBtn: { width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', borderRadius: 7, padding: '8px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'not-allowed', fontFamily: F.sans },
-
-  profSampleTag: { fontSize: 8.5, fontWeight: 700, letterSpacing: 0.3, color: C.txtMuted, background: C.stdBg, padding: '2px 7px', borderRadius: 20, textTransform: 'uppercase' },
-
 
 };
 
@@ -1687,6 +1623,24 @@ export default function LandlordSettingsPage() {
       </LandlordSettingsFrame>
     );
   }
+  if (activeTab === 'profile') {
+    return (
+      <LandlordSettingsFrame
+        {...v2Frame}
+        title="My Profile"
+        subtitle="Manage your personal details, account persona, security, and preferences."
+        action={<AccountCartButton onClick={() => setCartOpen(true)} />}
+        overlays={cartOpen && <PMCartModal onClose={() => setCartOpen(false)} onConfirm={handleConfirmPurchase} />}
+      >
+        <LandlordSettingsProfile
+          profileSource={profileSource} profileDraft={profileDraft} setProfileDraft={setProfileDraft}
+          profileDirty={profileDirty} profileSaving={profileSaving} profileSaveMsg={profileSaveMsg}
+          onDiscard={discardProfileChanges} onSave={saveProfileChanges}
+          landlordAddress={landlordAddress} verifyMeta={profileVerifyMeta}
+        />
+      </LandlordSettingsFrame>
+    );
+  }
 
   return (
     <div style={S.shell}>
@@ -1713,261 +1667,6 @@ export default function LandlordSettingsPage() {
               theme={{ txtPrimary: C.txtPrimary, cardBdr: C.cardBdr, font: F.sans }}
             />
           </div>
-
-          {/* ─── MY PROFILE TAB (new this round) ───────────────────────────── */}
-          {activeTab === 'profile' && (
-            <div style={S.profLayout}>
-              <div>
-                {/* Personal Information */}
-                <div style={S.figmaCard}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Personal Information</div>
-                      <div style={S.figmaCardSub}>Update your primary identity and contact details.</div>
-                    </div>
-                  </div>
-                  <div style={S.figmaDivider} />
-
-                  <div style={S.profAvatarRow}>
-                    {profileSource.photoUrl
-                      ? <img src={profileSource.photoUrl} alt="" style={S.profAvatarCircle} />
-                      : <div style={S.profAvatarCircle}>{initials(`${profileDraft.firstName} ${profileDraft.lastName}`.trim() || userLabel || 'L')}</div>}
-                    <div style={S.profAvatarBtnCol}>
-                      <div style={S.profAvatarBtnRow}>
-                        <button style={{ ...S.btnPrimary, cursor: 'not-allowed', opacity: 0.7 }} disabled title="Avatar upload isn't wired up yet">
-                          <i className="ti ti-upload" aria-hidden="true" style={{ marginRight: 6 }} />Change Avatar
-                        </button>
-                        <button style={S.profRemoveLink} disabled title="Avatar upload isn't wired up yet">Remove photo</button>
-                      </div>
-                      <div style={S.profAvatarHint}>Accepted files: PNG, JPG, or WEBP up to 5MB. 400x400px recommended.</div>
-                    </div>
-                  </div>
-
-                  <div style={S.fieldRow}>
-                    <div style={{ ...S.field, flex: 1 }}>
-                      <label style={S.fieldLbl}>First Name</label>
-                      <input style={S.fieldInput} type="text" value={profileDraft.firstName} onChange={e => setProfileDraft(d => ({ ...d, firstName: e.target.value }))} />
-                    </div>
-                    <div style={{ ...S.field, flex: 1 }}>
-                      <label style={S.fieldLbl}>Last Name</label>
-                      <input style={S.fieldInput} type="text" value={profileDraft.lastName} onChange={e => setProfileDraft(d => ({ ...d, lastName: e.target.value }))} />
-                    </div>
-                  </div>
-                  <div style={S.fieldRow}>
-                    <div style={{ ...S.field, flex: 1 }}>
-                      <label style={S.fieldLbl}>Email Address <span style={{ color: C.greenDark, fontWeight: 700, fontSize: 10.5 }}>✓ Verified Internal</span></label>
-                      <input style={{ ...S.fieldInput, background: C.stdBg, color: C.txtMuted }} type="text" value={profileSource.email} disabled title="Sign-in email changes aren't available from this form yet" />
-                    </div>
-                    <div style={{ ...S.field, flex: 1 }}>
-                      <label style={S.fieldLbl}>Phone Number</label>
-                      <input style={S.fieldInput} type="text" value={profileDraft.phone} onChange={e => setProfileDraft(d => ({ ...d, phone: e.target.value }))} />
-                    </div>
-                  </div>
-
-                  <div style={S.profFormActions}>
-                    {profileSaveMsg && <span style={S.profSaveMsg(profileSaveMsg.ok)}>{profileSaveMsg.text}</span>}
-                    <button style={S.profDiscardBtn} onClick={discardProfileChanges} disabled={!profileDirty || profileSaving}>Discard</button>
-                    <button
-                      style={{ ...S.btnPrimary, opacity: (!profileDirty || profileSaving) ? 0.6 : 1, cursor: (!profileDirty || profileSaving) ? 'default' : 'pointer' }}
-                      onClick={saveProfileChanges}
-                      disabled={!profileDirty || profileSaving}
-                    >
-                      {profileSaving ? 'Saving…' : 'Save Changes'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Account Persona & Organization — gradient added per
-                    reviewer's Oct 4 "try it" ask, originally scoped to this
-                    card plus Permanent Address and Security & Credentials;
-                    Permanent Address's gradient was removed again on
-                    follow-up, so now just this card and Security &
-                    Credentials carry it. Uses the same soft two-tone
-                    diagonal already established elsewhere on this page for
-                    full-card bodies (curPlanCardBody, acCard, bbCard,
-                    lpCard, txDetailCard) rather than a new formula, just
-                    with its own light-token pairing. Inline override on
-                    figmaCard (shared across 7 call sites on this page) so
-                    only these 2 pick up the tint; the base style is
-                    untouched. */}
-                <div style={{ ...S.figmaCard, background: `linear-gradient(160deg, #ffffff 0%, ${C.blueLight}45 55%, ${C.greenLight}45 100%)` }}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Account Persona</div>
-                      <div style={S.figmaCardSub}>This portal's persona is fixed — Landlord accounts don't switch between tiers here.</div>
-                    </div>
-                  </div>
-                  <div style={S.figmaDivider} />
-
-                  <div style={S.profPersonaGrid}>
-                    <div style={S.profPersonaTile('active')}>
-                      <span><i className="ti ti-home" aria-hidden="true" style={{ marginRight: 6 }} />Landlord</span>
-                      <span style={S.profPersonaActivePill}>Active</span>
-                    </div>
-                    <div style={S.profPersonaTile('locked')} title="Not available from the Landlord portal">
-                      <span><i className="ti ti-user" aria-hidden="true" style={{ marginRight: 6 }} />Independent PM</span>
-                      <i className="ti ti-lock" aria-hidden="true" />
-                    </div>
-                    <div style={S.profPersonaTile('locked')} title="Switching portals isn't available from here yet">
-                      <span><i className="ti ti-building" aria-hidden="true" style={{ marginRight: 6 }} />Organizational PM</span>
-                      <i className="ti ti-external-link" aria-hidden="true" />
-                    </div>
-                  </div>
-
-                  <div style={S.fieldRow}>
-                    <div style={{ ...S.field, flex: 1 }}>
-                      <label style={S.fieldLbl}>Account Identifier</label>
-                      <div style={S.profIdentifierRow}>
-                        <span style={S.pmEntityRowValue}>{profileSource.accountNumber || '—'}</span>
-                        {profileSource.accountNumber && (
-                          <button
-                            style={S.iconBtnSm}
-                            onClick={() => navigator.clipboard && navigator.clipboard.writeText(profileSource.accountNumber)}
-                            title="Copy account identifier"
-                            aria-label="Copy account identifier"
-                          >
-                            <i className="ti ti-copy" aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <div style={{ ...S.field, flex: 1 }}>
-                      <label style={S.fieldLbl}>Registry Verification</label>
-                      <div style={{ marginTop: 4 }}>
-                        <span style={S.profVerifyPill(profileVerifyMeta(profileSource.registrationStatus).tone)}>
-                          <i className="ti ti-circle-check" aria-hidden="true" />{profileVerifyMeta(profileSource.registrationStatus).label}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Permanent Address — replaces the Figma's "Organization
-                    Specifications" per this round's explicit ask: a Landlord
-                    has no organization/license concept in this codebase (no
-                    such fields on LandlordProfile) — a permanent address is
-                    the real equivalent that does exist, and is already
-                    fetched on this page (landlordAddress, reused as-is from
-                    the Commercial Entity Information section on the
-                    Subscription & Billing tab). Display-only — editing the
-                    address isn't wired to a save flow this round. Had the
-                    same gradient as Account Persona/Security & Credentials
-                    for a round, removed again per reviewer's follow-up —
-                    this card stays plain. */}
-                <div style={S.figmaCard}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Permanent Address</div>
-                      <div style={S.figmaCardSub}>Your real, on-file address — the same one used for Commercial Entity Information under Subscription & Billing.</div>
-                    </div>
-                  </div>
-                  <div style={S.figmaDivider} />
-                  {landlordAddress ? (
-                    <div style={S.bankGrid}>
-                      <div style={S.field}>
-                        <label style={S.fieldLbl}>Street Address</label>
-                        <input style={{ ...S.fieldInput, background: C.stdBg, color: C.txtMuted }} type="text" value={[landlordAddress.street_address_1, landlordAddress.street_address_2].filter(Boolean).join(', ') || '—'} disabled />
-                      </div>
-                      <div style={S.field}>
-                        <label style={S.fieldLbl}>Landmark</label>
-                        <input style={{ ...S.fieldInput, background: C.stdBg, color: C.txtMuted }} type="text" value={landlordAddress.landmark || '—'} disabled />
-                      </div>
-                      <div style={S.field}>
-                        <label style={S.fieldLbl}>City / State</label>
-                        <input style={{ ...S.fieldInput, background: C.stdBg, color: C.txtMuted }} type="text" value={[landlordAddress.city, landlordAddress.state].filter(Boolean).join(', ') || '—'} disabled />
-                      </div>
-                      <div style={S.field}>
-                        <label style={S.fieldLbl}>ZIP / Country</label>
-                        <input style={{ ...S.fieldInput, background: C.stdBg, color: C.txtMuted }} type="text" value={[landlordAddress.zip_code, landlordAddress.country].filter(Boolean).join(', ') || '—'} disabled />
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={S.emptyState}>No address on file yet.</div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                {/* Security & Credentials — entirely sample: no 2FA, session-
-                    tracking, or password-change-timestamp model exists
-                    anywhere in this codebase, so nothing here is live. Tagged
-                    "Sample" rather than presented as real, and every action
-                    stays disabled with a tooltip (ARCH_017), consistent with
-                    this document's standing posture on unreal data/actions.
-                    Gradient added per reviewer's Oct 4 "try it" ask — same
-                    established two-tone formula, paired with amberLight
-                    instead of green so this card reads distinctly from the
-                    other two. */}
-                <div style={{ ...S.figmaCard, background: `linear-gradient(160deg, #ffffff 0%, ${C.blueLight}45 55%, ${C.amberLight}45 100%)` }}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Security & Credentials</div>
-                      <div style={S.figmaCardSub}>Authentication standards compliant with Institutional SOC-2 property protocols.</div>
-                    </div>
-                    <span style={S.profSampleTag}>Sample</span>
-                  </div>
-                  <div style={S.figmaDivider} />
-
-                  <div style={S.profSecRow}>
-                    <div>
-                      <div style={S.profSecRowLabel}><i className="ti ti-key" aria-hidden="true" />Password</div>
-                      <div style={S.profSecRowSub}>Change history isn't tracked yet</div>
-                    </div>
-                    <button style={S.profSecBtnGhost} disabled title="Password management isn't wired up yet">Update Password</button>
-                  </div>
-                  <div style={S.profSecRow}>
-                    <div>
-                      <div style={S.profSecRowLabel}><i className="ti ti-shield-lock" aria-hidden="true" />Two-Factor (2FA)</div>
-                      <div style={S.profSecRowSub}>Not available on this account yet</div>
-                    </div>
-                    <button style={S.profSecBtnGhost} disabled title="2FA isn't wired up yet">Manage</button>
-                  </div>
-
-                  <div style={S.profSessionCard}>
-                    <div style={S.profSessionTag}><i className="ti ti-device-laptop" aria-hidden="true" />Sample Session</div>
-                    <div style={S.profSessionTitle}>Chrome on this device</div>
-                    <div style={S.profSessionMeta}>Session/device tracking isn't built yet — this card is illustrative only.</div>
-                    <button style={S.profSessionBtn} disabled title="Session management isn't wired up yet">Terminate All Other Sessions</button>
-                  </div>
-                </div>
-
-                {/* Preferences — replaces the Portfolio Scope card from the
-                    Figma per this round's explicit ask. None of these four
-                    have a real per-user preference model in this codebase
-                    (no timezone/language/date-format/currency fields on
-                    LandlordProfile), so every dropdown is disabled and
-                    pre-filled with the exact values given, rather than left
-                    blank or guessed at. */}
-                <div style={S.figmaCard}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Preferences</div>
-                      <div style={S.figmaCardSub}>Display and formatting preferences for this account.</div>
-                    </div>
-                    <span style={S.profSampleTag}>Sample</span>
-                  </div>
-                  <div style={S.figmaDivider} />
-
-                  <div style={S.field}>
-                    <label style={S.fieldLbl}>Language</label>
-                    <CustomDropdown options={PROF_LANGUAGE_OPTIONS} value="en-US" onChange={() => {}} placeholder="English" disabled />
-                  </div>
-                  <div style={S.field}>
-                    <label style={S.fieldLbl}>Time Zone</label>
-                    <CustomDropdown options={PROF_TIMEZONE_OPTIONS} value="America/Chicago" onChange={() => {}} placeholder="America/Chicago" disabled />
-                  </div>
-                  <div style={S.field}>
-                    <label style={S.fieldLbl}>Date Format</label>
-                    <CustomDropdown options={PROF_DATEFMT_OPTIONS} value="MM/DD/YYYY" onChange={() => {}} placeholder="MM/DD/YYYY" disabled />
-                  </div>
-                  <div style={{ ...S.field, marginBottom: 0 }}>
-                    <label style={S.fieldLbl}>Currency</label>
-                    <CustomDropdown options={PROF_CURRENCY_OPTIONS} value="USD" onChange={() => {}} placeholder="USD" disabled />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* ─── SUBSCRIPTION & BILLING TAB (Phase 3, Session 49) ─── */}
           {activeTab === 'subscription' && subLoading && (
