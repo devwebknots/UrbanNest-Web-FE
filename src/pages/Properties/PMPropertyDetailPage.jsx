@@ -477,7 +477,7 @@ export default function PMPropertyDetailPage() {
         ))}
       </div>
       <div style={V.finNote}><i className="ti ti-info-circle" aria-hidden="true" /> Sample figures until billing is set up</div>
-      <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, width: '100%', ...V.notWired }} title="Available after billing setup">
+      <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, width: '100%', ...V.notWired }} title="Available after billing setup">
         <i className="ti ti-download" style={UI2.btnIcon} aria-hidden="true" /> Download PDF Report
       </button>
     </div>
