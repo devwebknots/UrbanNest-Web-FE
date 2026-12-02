@@ -31,7 +31,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C, F } from '../landlordTokens';
-import { CustomDropdown } from '../../../components/ui';
+// import { CustomDropdown } from '../../../components/ui';   // no longer used — v1 tab markup replaced by the v2 tab components
 import { usePaymentCart } from '../../Payment/PaymentCartContext';
 import PaymentCartTrigger from '../../Payment/PaymentCartTrigger';
 
@@ -58,6 +58,7 @@ import LandlordSettingsTransactions from './LandlordSettingsTransactions';
 import LandlordSettingsIntegrations from './LandlordSettingsIntegrations';
 import LandlordSettingsProfile from './LandlordSettingsProfile';
 import LandlordSettingsBank, { BankAccountModal, RemoveBankModal, BankHeaderAction } from './LandlordSettingsBank';
+import LandlordSettingsSubscription from './LandlordSettingsSubscription';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 
@@ -194,14 +195,6 @@ const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
 const formatPrice = price => {
   const n = Number(price) || 0;
   return `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-};
-
-// e.g. 30 -> "30th", 1 -> "1st" — used for "billed on the Nth" against a real
-// next_billing_date, not a fabricated day.
-const ordinalDay = n => {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 };
 
 function normalizeService(s) {
@@ -1316,10 +1309,6 @@ export default function LandlordSettingsPage() {
     return { tone: 'muted', label: 'Not Yet Submitted' };
   };
 
-  // Scroll target for "Upgrade Plan"/"Change Plan"/"Explore Higher-Tier Plans" —
-  // all three are real actions (they jump to the real Available Plans catalog
-  // below, where subscribing actually happens), not dead buttons.
-  const availablePlansRef = React.useRef(null);
 
   const ownedServices = services.filter(s => s.owned);
   const availableServices = services.filter(s => !s.owned);
@@ -1516,6 +1505,60 @@ export default function LandlordSettingsPage() {
       </LandlordSettingsFrame>
     );
   }
+  if (activeTab === 'subscription') {
+    // same derivations as the v1 tab (real subscription · plan catalog · portfolio), handed to the v2 twin of PM's body
+    const sub = subscription?.subscription || null;
+    const currentPlanObj = subPlans.find(p => p.id === sub?.plan) || null;
+    const monthlyPrice = sub ? (Number(sub.monthly_price) || 0) : 0;
+    let daysRemaining = null, periodStart = null, progressPct = null;
+    if (sub?.next_billing_date) {
+      const nextDate = new Date(sub.next_billing_date);
+      daysRemaining = Math.max(0, Math.ceil((nextDate.getTime() - Date.now()) / 86400000));
+      const cycleDays = (sub.billing_cycle || '').toUpperCase().startsWith('ANN') ? 365 : 30;
+      periodStart = new Date(nextDate.getTime() - cycleDays * 86400000);
+      progressPct = Math.min(100, Math.max(0, ((Date.now() - periodStart.getTime()) / (cycleDays * 86400000)) * 100));
+    }
+    const addonsList = subscription?.addons || [];
+    const addonsTotal = addonsList.reduce((sum, a) => sum + (Number(a.price_paid) || 0), 0);
+    const capMax = currentPlanObj?.unit_limit_max ?? null;
+    const unitsUsed = portfolio?.total_units ?? null;
+    const capPct = (capMax && unitsUsed != null) ? Math.min(100, (unitsUsed / capMax) * 100) : null;
+    return (
+      <LandlordSettingsFrame
+        {...v2Frame}
+        title="Subscription & Billing"
+        subtitle="Manage your Landlord plan, buy add-on services, and promote your listings."
+        action={<AccountCartButton onClick={() => setCartOpen(true)} />}
+        overlays={<>
+          {cartOpen && <PMCartModal onClose={() => setCartOpen(false)} onConfirm={handleConfirmPurchase} />}
+          {promoModals}
+        </>}
+      >
+        {subLoading && (
+          <div style={UI2.stack(SP2.md)}>{[0, 1, 2].map(i => <div key={i} className="un2-skel" style={UI2.skeleton('100%', SZ2.field * 3)} />)}</div>
+        )}
+        {!subLoading && subError && (
+          <div style={UI2.errorBanner} role="alert">
+            <i className="ti ti-alert-circle" aria-hidden="true" /> {subError} —{' '}
+            <button type="button" style={UI2.btn.link} onClick={fetchSubscriptionData}>Retry</button>
+          </div>
+        )}
+        {!subLoading && !subError && (
+          <LandlordSettingsSubscription
+            plans={subPlans} sub={sub} currentPlan={currentPlanObj} includedServices={subscription?.included_services || []}
+            monthlyPrice={monthlyPrice} addonsList={addonsList} addonsTotal={addonsTotal} totalMonthlySpend={monthlyPrice + addonsTotal}
+            progressPct={progressPct} daysRemaining={daysRemaining} periodStart={periodStart}
+            unitsUsed={unitsUsed} totalProperties={portfolio?.total_properties ?? null} activeTenants={portfolio?.active_tenants ?? null}
+            capMax={capMax} capPct={capPct} subIncludedCount={includedCount} subAddonCount={addonCount}
+            activePromoSub={activePromoSub} onOpenPromo={openPromoCatalog}
+            cartItems={cartItems} onSubscribe={handlePlanAddToCart}
+            userLabel={(userLabel || 'Landlord Account').toUpperCase()} email={currentUser?.email} country={country}
+            address={landlordAddress} banks={bankAccountsLoading ? null : bankAccounts} onManageBanks={() => setActiveTab('bank')}
+          />
+        )}
+      </LandlordSettingsFrame>
+    );
+  }
   if (activeTab === 'bank') {
     const defaultAcct = bankAccounts.find(b => b.is_default) || bankAccounts[0] || null;
     const selectedAccount = bankAccounts.find(a => a.id === selectedBankId) || defaultAcct;
@@ -1618,651 +1661,6 @@ export default function LandlordSettingsPage() {
             />
           </div>
 
-          {/* ─── SUBSCRIPTION & BILLING TAB (Phase 3, Session 49) ─── */}
-          {activeTab === 'subscription' && subLoading && (
-            <div style={{ fontSize: 12.5, color: C.txtMuted, padding: '24px 0' }}>Loading your subscription…</div>
-          )}
-          {activeTab === 'subscription' && !subLoading && subError && (
-            <div style={{ ...S.emptyState, marginBottom: 20 }}>
-              <p style={S.emptyP}>{subError}</p>
-              <button style={S.btnPrimary} onClick={fetchSubscriptionData}>Retry</button>
-            </div>
-          )}
-          {activeTab === 'subscription' && !subLoading && !subError && (() => {
-            const sub = subscription?.subscription;
-            const monthlyPrice = sub ? (Number(sub.monthly_price) || 0) : 0;
-            let daysRemaining = null;
-            if (sub?.next_billing_date) {
-              const diffMs = new Date(sub.next_billing_date).getTime() - Date.now();
-              daysRemaining = Math.max(0, Math.ceil(diffMs / 86400000));
-            }
-            // Real "portfolio capacity" against the subscribed plan's own unit range —
-            // not a fabricated seat/automation metric. currentPlanObj comes from the
-            // same subPlans list already rendered below; portfolio comes from the
-            // real GET /api/landlord/dashboard/ fetch above.
-            const currentPlanObj = subPlans.find(p => p.id === sub?.plan);
-            const capMax = currentPlanObj?.unit_limit_max ?? null;
-            const unitsUsed = portfolio?.total_units ?? null;
-            const capPct = (capMax && unitsUsed != null) ? Math.min(100, (unitsUsed / capMax) * 100) : null;
-            const ringR = 38;
-            const ringC = 2 * Math.PI * ringR;
-            const ringOffset = capPct != null ? ringC * (1 - capPct / 100) : ringC;
-
-            // Billing Breakdown — real add-on spend, summed from each
-            // UNSubscriptionAddon's own price_paid (subscription.addons,
-            // already fetched above for the included/addon chips further
-            // down) — not estimated or re-derived from the plan catalog.
-            const addonsList = subscription?.addons || [];
-            const addonsTotal = addonsList.reduce((sum, a) => sum + (Number(a.price_paid) || 0), 0);
-            const totalMonthlySpend = monthlyPrice + addonsTotal;
-
-            // Commercial Entity Information's permanent address (round 6 ask
-            // #5) — real LandlordProfile fields (street_address_1/2, landmark,
-            // city, state, zip_code, country), now returned by this page's
-            // existing GET /landlord/dashboard/ fetch as landlord.address
-            // (added this round — the view already loaded the profile row
-            // for landlord_name, it just wasn't sent to the FE before).
-            const addrLine1 = landlordAddress
-              ? [landlordAddress.street_address_1, landlordAddress.street_address_2].filter(Boolean).join(', ')
-              : null;
-            const addrLine2 = landlordAddress
-              ? [landlordAddress.landmark, landlordAddress.city, landlordAddress.state, landlordAddress.zip_code].filter(Boolean).join(', ')
-              : null;
-            const addrCountry = landlordAddress?.country || null;
-
-            // Billing-period progress bar — derived from the real next_billing_date
-            // and billing_cycle (no stored "period start" field exists, so the start
-            // is back-computed as next_billing_date minus one cycle length).
-            const cycleDays = (sub?.billing_cycle || '').toUpperCase().startsWith('ANN') ? 365 : 30;
-            let periodStart = null, progressPct = null, billingDayLabel = null;
-            if (sub?.next_billing_date) {
-              const nextDate = new Date(sub.next_billing_date);
-              periodStart = new Date(nextDate.getTime() - cycleDays * 86400000);
-              const elapsedMs = Date.now() - periodStart.getTime();
-              progressPct = Math.min(100, Math.max(0, (elapsedMs / (cycleDays * 86400000)) * 100));
-              billingDayLabel = ordinalDay(nextDate.getDate());
-            }
-
-            return (
-              <>
-                {/* Tier 1 (equal-height, grid alignItems:'stretch'): Current
-                    Plan (40%) | Billing Breakdown + Enterprise Expansion (30%)
-                    | Allocated Capacity + Listing Promotion (30%). Tier 2,
-                    auto-placed back into column 1 by plain grid-auto-flow:
-                    Available Plans, at the same 40% width as Current Plan but
-                    NOT height-matched to it (that comparison was always just
-                    Current Plan vs. the two side stacks — see the subGrid
-                    comment above). */}
-                <div style={S.subGrid}>
-                  <div style={S.subLeftCol}>
-                    {sub ? (
-                      <div style={S.curPlanCard}>
-                        {/* Plan image — same UNPlan.image_url field the Available Plans
-                            cards use below, gradient-faded into the card body. */}
-                        <div style={S.curPlanImgBanner}>
-                          {currentPlanObj?.image_url ? (
-                            <img src={currentPlanObj.image_url} alt={sub.plan_name} style={S.curPlanImgBannerImg} />
-                          ) : (
-                            <div style={S.curPlanImgBannerPlaceholder}><i className="ti ti-stack-2" aria-hidden="true" /></div>
-                          )}
-                          <div style={S.curPlanImgBannerFade} />
-                        </div>
-                        <div style={S.curPlanCardBody}>
-                        <div style={S.curPlanTopRow}>
-                          <div>
-                            <div style={S.curPlanTierRow}>
-                              <span style={S.curPlanTierLabel}>Active Tier</span>
-                              <span style={S.pillActive}>● {sub.status || 'Active'}</span>
-                              <span style={S.curPlanPersonaPill}>Landlord</span>
-                            </div>
-                            <div style={S.curPlanTitle}>{sub.plan_name}</div>
-                            {sub.created_at && (
-                              <div style={S.curPlanDateRange}>
-                                <i className="ti ti-calendar-event" aria-hidden="true" />
-                                Active {new Date(sub.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                                {sub.next_billing_date ? ` – ${new Date(sub.next_billing_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ' – ongoing'}
-                              </div>
-                            )}
-                          </div>
-                          <div>
-                            <div style={S.curPlanPriceBig}>${monthlyPrice.toFixed(2)}</div>
-                            <div style={S.curPlanPriceSub}>
-                              {sub.billing_cycle || 'Monthly'}{billingDayLabel ? ` (billed on the ${billingDayLabel})` : ''}
-                            </div>
-                          </div>
-                        </div>
-
-                        {currentPlanObj?.long_description && (
-                          <p style={S.curPlanDesc}>{currentPlanObj.long_description}</p>
-                        )}
-
-                        <div style={S.curPlanDivider} />
-
-                        <div style={S.curPlanTilesRow}>
-                          <div style={S.curPlanTile}>
-                            <span style={S.curPlanTileIcon}><i className="ti ti-shield-check" aria-hidden="true" /></span>
-                            <div>
-                              <div style={S.curPlanTileLabel}>Entitlement</div>
-                              <div style={S.curPlanTileValue}>{includedCount} included · {addonCount} add-on{addonCount === 1 ? '' : 's'}</div>
-                              <div style={S.curPlanTileSub}>Billed {sub.billing_cycle || 'monthly'} · {sub.country}</div>
-                            </div>
-                          </div>
-                          <div style={S.curPlanTile}>
-                            <span style={S.curPlanTileIcon}><i className="ti ti-calendar-event" aria-hidden="true" /></span>
-                            <div>
-                              <div style={S.curPlanTileLabel}>Next Charge Scheduled</div>
-                              <div style={S.curPlanTileValue}>
-                                {sub.next_billing_date ? new Date(sub.next_billing_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Not scheduled'}
-                              </div>
-                              <div style={S.curPlanTileSub}>Automatic charge of ${monthlyPrice.toFixed(2)} {sub.monthly_price_currency || 'USD'}</div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {progressPct !== null && (
-                          <div style={S.curPlanProgressWrap}>
-                            <div style={S.curPlanProgressLabelRow}>
-                              <span style={S.curPlanProgressLabel}>Billing Period Progress</span>
-                              <span style={S.curPlanProgressRemaining}>{daysRemaining !== null ? `${daysRemaining} days remaining` : ''}</span>
-                            </div>
-                            <div style={S.curPlanProgressOuter}><div style={S.curPlanProgressInner(progressPct)} /></div>
-                            <div style={S.curPlanProgressDates}>
-                              <span>{periodStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                              <span>{new Date(sub.next_billing_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                            </div>
-                          </div>
-                        )}
-
-                        {(subscription.included_services?.length > 0 || subscription.addons?.length > 0) && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 10 }}>
-                            {subscription.included_services?.map(s => (
-                              <span key={`inc-${s.id || s.service_name}`} style={S.chipIncluded}>✓ {s.service_name}</span>
-                            ))}
-                            {subscription.addons?.map(a => (
-                              <span key={`add-${a.id || a.service_name}`} style={S.chipAddon}>+ {a.service_name} (add-on)</span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div style={S.curPlanActionsRow}>
-                          <button style={S.btnPrimary} onClick={() => availablePlansRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                            Upgrade Plan
-                          </button>
-                          <button style={S.btnSecondary} onClick={() => availablePlansRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                            Change Plan
-                          </button>
-                          <button style={S.curPlanBtnCancel} disabled title="Cancellation isn't wired up yet">
-                            <i className="ti ti-x" aria-hidden="true" /> Cancel Subscription
-                          </button>
-                        </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div style={S.curPlanCard}>
-                        <div style={S.curPlanCardBody}>
-                        <div style={S.curPlanEmpty}>
-                          <p style={{ fontSize: 13, color: C.txtSec, marginBottom: 14 }}>
-                            You don't have an active plan yet for <strong>{country}</strong>. Subscribe to a plan below to unlock Buy Service for add-on services.
-                          </p>
-                          <button style={S.btnPrimary} onClick={() => availablePlansRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                            Browse Available Plans
-                          </button>
-                        </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={S.subMidCol}>
-                    {/* Billing Breakdown — replaces round 4's "Portfolio Health"
-                        (flagged as dashboard content with no tie to billing).
-                        Real base-plan + add-on spend, summed above. */}
-                    <div style={S.bbCard}>
-                      <div style={S.bbHeaderRow}>
-                        <div style={S.bbTitle}>Billing Breakdown</div>
-                        <span style={S.bbIcon}><i className="ti ti-receipt" aria-hidden="true" /></span>
-                      </div>
-                      {sub ? (
-                        <div style={S.bbRows}>
-                          <div style={S.bbRow}>
-                            <div>
-                              <div style={S.bbRowLabel}>Base Plan</div>
-                              <div style={S.bbRowSub}>{sub.plan_name}</div>
-                            </div>
-                            <span style={S.bbRowValue}>${monthlyPrice.toFixed(2)}</span>
-                          </div>
-                          <div style={S.bbRow}>
-                            <div>
-                              <div style={S.bbRowLabel}>Add-ons</div>
-                              <div style={S.bbRowSub}>{addonsList.length} active</div>
-                            </div>
-                            <span style={S.bbRowValue}>${addonsTotal.toFixed(2)}</span>
-                          </div>
-                          <div style={S.bbDivider} />
-                          <div style={S.bbTotalRow}>
-                            <span style={S.bbTotalLabel}>Total Monthly</span>
-                            <span style={S.bbTotalValue}>${totalMonthlySpend.toFixed(2)}</span>
-                          </div>
-                          <div style={S.bbTotalSub}>{sub.currency || sub.monthly_price_currency || 'USD'} · billed {sub.billing_cycle || 'monthly'}</div>
-                        </div>
-                      ) : (
-                        <div style={S.lpEmpty}>Subscribe to a plan to see your monthly billing breakdown here.</div>
-                      )}
-                    </div>
-
-                    <div style={S.eeCard}>
-                      <div style={S.eeLabel}>Expand Your Plan</div>
-                      <div style={S.eeTitle}>
-                        {capMax != null ? `Managing more than ${capMax} units?` : 'Growing your portfolio?'}
-                      </div>
-                      <div style={S.eeBody}>
-                        Higher-tier plans widen your unit range and bundle more included services — browse the full catalog below.
-                      </div>
-                      <button style={S.eeCta} onClick={() => availablePlansRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                        Explore Higher-Tier Plans <i className="ti ti-arrow-right" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div style={S.subRightCol}>
-                    {/* Allocated Capacity — real portfolio data (GET /api/landlord/dashboard/)
-                        measured against the subscribed plan's own unit_limit_max. Replaces
-                        the Figma's Org-PM-shaped "Admin Seats/Automation Rules/API
-                        Integrations" metrics, which aren't real for Landlord, with real
-                        portfolio metrics, per reviewer instruction. */}
-                    <div style={S.acCard}>
-                      <div style={S.acHeaderRow}>
-                        <div style={S.acTitle}>Allocated Capacity</div>
-                        <span style={S.acIcon}><i className="ti ti-chart-donut" aria-hidden="true" /></span>
-                      </div>
-                      <div style={S.acRingRow}>
-                        <div style={S.acRingWrap}>
-                          <svg viewBox="0 0 84 84" width="84" height="84">
-                            <circle cx="42" cy="42" r={ringR} fill="none" stroke={C.stdBg} strokeWidth="8" />
-                            {capPct !== null && (
-                              <circle
-                                cx="42" cy="42" r={ringR} fill="none" stroke={C.green} strokeWidth="8"
-                                strokeDasharray={ringC} strokeDashoffset={ringOffset} strokeLinecap="round"
-                                transform="rotate(-90 42 42)"
-                              />
-                            )}
-                          </svg>
-                          <div style={S.acRingCenter}>
-                            <span style={S.acRingValue}>{unitsUsed ?? '—'}</span>
-                            {capMax != null && <span style={S.acRingOf}>OF {capMax}</span>}
-                          </div>
-                        </div>
-                        <div>
-                          <div style={S.acRingLabel}>Active Units Managed</div>
-                          <div style={S.acRingSub}>
-                            {capPct !== null
-                              ? `${Math.round(capPct)}% of plan's unit range utilized`
-                              : (unitsUsed != null ? 'No unit cap on current plan' : 'Loading your portfolio…')}
-                          </div>
-                          {capMax != null && unitsUsed != null && (
-                            <div style={S.acRingPct}>{Math.max(0, capMax - unitsUsed)} units remaining in range</div>
-                          )}
-                        </div>
-                      </div>
-                      <div style={S.acDivider} />
-                      <div style={S.acMetricRow}>
-                        <span style={S.acMetricLabel}>Total Properties</span>
-                        <span style={S.acMetricValue}>{portfolio?.total_properties ?? '—'}</span>
-                      </div>
-                      <div style={S.acMetricRow}>
-                        <span style={S.acMetricLabel}>Active Tenants</span>
-                        <span style={S.acMetricValue}>{portfolio?.active_tenants ?? '—'}</span>
-                      </div>
-                      <div style={S.acMetricRow}>
-                        <span style={S.acMetricLabel}>Services Active</span>
-                        <span style={S.acMetricValue}>{includedCount + addonCount}</span>
-                      </div>
-                    </div>
-
-                    {/* Listing Promotion — replaces round 4's "Portfolio Growth"
-                        (rent-collection trend, same dashboard-content objection).
-                        Surfaces the account's OTHER real purchase — the standing
-                        ListingPromotionSubscription entitlement (Phase 4) — here
-                        on Subscription & Billing for the first time, reusing the
-                        same promoSubs/activePromoSub state already fetched for
-                        My Services' Services tab. Nothing new fetched. */}
-                    <div style={S.lpCard}>
-                      <div style={S.lpHeaderRow}>
-                        <div style={S.lpTitle}>Listing Promotion</div>
-                        <span style={S.lpIcon}><i className="ti ti-ad-2" aria-hidden="true" /></span>
-                      </div>
-                      <div style={S.lpBody}>
-                        {activePromoSub ? (
-                          <>
-                            <div style={S.lpPlanName}>{activePromoSub.plan_detail?.name || 'Plan'}</div>
-                            <div style={S.lpStatusRow}><span style={S.pillActive}>● Active</span></div>
-                            <div style={S.lpMetricRow}>
-                              <span style={S.lpMetricLabel}>Price Paid</span>
-                              <span style={S.lpMetricValue}>${Number(activePromoSub.price_paid || 0).toFixed(2)} {activePromoSub.price_paid_currency || ''}</span>
-                            </div>
-                            <div style={S.lpMetricRow}>
-                              <span style={S.lpMetricLabel}>Valid Through</span>
-                              <span style={S.lpMetricValue}>{new Date(activePromoSub.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div style={S.lpEmpty}>No standing Listing Promotion plan purchased yet — pre-buy one to skip paying again at your next listing's Step 3.</div>
-                            <button style={S.lpCta} onClick={openPromoCatalog}>
-                              Explore Plans <i className="ti ti-arrow-right" aria-hidden="true" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Available Plans — tier 2 of the grid above, auto-placed back
-                      into column 1 by plain grid-auto-flow (it's the 4th direct
-                      child of a 3-column grid, so it starts a new row in the
-                      first column) — same 40% width as Current Plan, card height
-                      still reduced ~40% per the earlier round's instruction. Kept
-                      OUT of tier 1's equal-height stretch deliberately: the
-                      "same vertical height" instruction was about Current Plan
-                      vs. the two side stacks, not about Available Plans. */}
-                  <div style={S.subAvailablePlansBlock}>
-                  <div ref={availablePlansRef} style={S.sectionHdr}>
-                    <div style={S.sectionH2}>Available Plans</div>
-                    <span style={S.sectionCount}>{subPlans.length} plan(s) available for Landlord · {country}</span>
-                  </div>
-                  <div style={S.planGrid}>
-                    {subPlans.map(p => {
-                      const isCurrent = sub && sub.plan === p.id;
-                      const monthly = Number(p.monthly_price) || 0;
-                      const annual = p.annual_price != null ? Number(p.annual_price) : null;
-                      const unitLabel = p.unit_limit_max != null
-                        ? `${p.unit_limit_min} – ${p.unit_limit_max} units`
-                        : `${p.unit_limit_min}+ units`;
-                      const includedCount2 = p.included_services?.length || 0;
-                      const addonCount2 = p.addon_services?.length || 0;
-                      return (
-                        <div key={p.id} style={S.planCardV2(isCurrent)}>
-                          <div style={S.planCardImgWrap}>
-                            {p.image_url ? (
-                              <img src={p.image_url} alt={p.name} style={S.planCardImg} />
-                            ) : (
-                              <div style={S.planCardImgPlaceholder}><i className="ti ti-stack-2" aria-hidden="true" /></div>
-                            )}
-                            <div style={S.planCardGradient} />
-                            <span style={S.planCardStatusPill}>{isCurrent ? '● Active' : 'Active'}</span>
-                            <span style={S.planCardCurrencyPill}>{p.monthly_price_currency}</span>
-                            <div style={S.planCardImgName}>{p.name}</div>
-                          </div>
-                          <div style={S.planCardBodyV2}>
-                            <span style={S.planCardUnitChip}>{unitLabel}</span>
-                            <div>
-                              <span style={S.planCardPriceV2}>${monthly.toFixed(0)}</span>
-                              <span style={S.planCardPriceUnit}> / mo</span>
-                            </div>
-                            {annual !== null && (
-                              <div style={S.planCardAnnual}>(${annual.toLocaleString()} / yr)</div>
-                            )}
-                            <p style={S.planCardDescV2}>{p.short_description}</p>
-                            {includedCount2 > 0 && (
-                              <div style={{ ...S.planCardMetaLine, ...S.planCardMetaIncluded }}>
-                                <i className="ti ti-check" aria-hidden="true" /> {includedCount2} service{includedCount2 === 1 ? '' : 's'} included
-                              </div>
-                            )}
-                            {addonCount2 > 0 && (
-                              <div style={{ ...S.planCardMetaLine, ...S.planCardMetaAddon }}>
-                                <i className="ti ti-plus" aria-hidden="true" /> {addonCount2} add-on{addonCount2 === 1 ? '' : 's'} available
-                              </div>
-                            )}
-                            <button
-                              style={{
-                                ...S.planCardBtnPill,
-                                ...(isCurrent ? S.planCardBtnPillOutline : isInCart(`plan-${p.id}`) ? S.svcBtnInCart : S.planCardBtnPillSolid),
-                              }}
-                              disabled={isCurrent}
-                              onClick={() => handlePlanAddToCart(p)}
-                              title={isInCart(`plan-${p.id}`) ? 'In your cart — click to review and confirm' : undefined}
-                            >
-                              {isCurrent ? 'Current Plan' : isInCart(`plan-${p.id}`) ? '✓ In Cart — Review' : 'Subscribe'}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                </div>
-
-                {/* Payment Methods & Details — rebuilt to replicate the Figma's exact
-                    visual language (card visual, entity-info panel, tax banner), per
-                    reviewer instruction, and restructured this round (ask #5) into a
-                    40/30/30 three-column layout: Active Payment Instrument | Commercial
-                    Entity Information | Linked Bank Accounts. No payment gateway exists
-                    for Landlord in this codebase, so the card/EIN fields below are
-                    still sample data. Linked Bank Accounts is the one exception — it
-                    now reads the same real bankAccounts state as the Bank Accounts tab
-                    (OwnerBankAccount, wired this round), so it's no longer "Sample"
-                    watermarked. Cardholder name, invoicing email, and the entity's
-                    address are the real signed-in user's data wherever this app has
-                    it. Every action that isn't wired to a real backend stays disabled
-                    with a tooltip explaining why; "Manage in Bank Accounts" is a real,
-                    working action (it switches this page's own tab state, same pattern
-                    already used by the Services tab's "Go to Subscription & Billing"
-                    button). */}
-                <div style={S.figmaCard}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Payment Methods &amp; Details</div>
-                      <div style={S.figmaCardSub}>Primary settlement instruments, commercial billing entity identification, and linked settlement accounts.</div>
-                    </div>
-                    <button style={S.figmaOutlineBtn} disabled title="Payment gateway not yet integrated">
-                      <i className="ti ti-plus" aria-hidden="true" /> Add New Card
-                    </button>
-                  </div>
-                  <div style={S.figmaDivider} />
-
-                  <div style={S.pmThreeCol}>
-                    <div style={S.pmCol}>
-                      <div style={S.pmColLabelRow}>
-                        <span style={S.pmColLabel}>Active Payment Instrument</span>
-                        <span style={S.pillDefault}>Default</span>
-                      </div>
-                      <div style={S.pmCreditCard}>
-                        <div style={S.pmCardLogoWrap}>
-                          <div style={S.pmCardLogoCircles}>
-                            <span style={S.pmCardCircleRed} />
-                            <span style={S.pmCardCircleOrange} />
-                          </div>
-                          <div style={S.pmCardBrand}>Mastercard</div>
-                        </div>
-                        <div style={S.pmCardType}>Corporate Card</div>
-                        <div style={S.pmCardNumber}>•••• •••• •••• 4242</div>
-                        <div style={S.pmCardMetaRow}>
-                          <div>
-                            <div style={S.pmCardMetaLabel}>Card Holder</div>
-                            <div style={S.pmCardMetaValue}>{(userLabel || 'Landlord Account').toUpperCase()}</div>
-                          </div>
-                          <div>
-                            <div style={S.pmCardMetaLabel}>Expires</div>
-                            <div style={S.pmCardMetaValue}>08/28</div>
-                          </div>
-                        </div>
-                      </div>
-                      <div style={S.pmBelowCard}>
-                        <span style={S.pmAutoDebit}><i className="ti ti-refresh" aria-hidden="true" /> Auto-debit enabled for scheduled billings</span>
-                        <button style={S.figmaLinkBtn} disabled title="Payment gateway not yet integrated">Change Default</button>
-                      </div>
-                    </div>
-
-                    <div style={S.pmCol}>
-                      <div style={S.pmColLabelRow}>
-                        <span style={S.pmColLabel}>Commercial Entity Information</span>
-                        <button style={S.figmaLinkBtn} disabled title="Billing entity management isn't wired up yet">
-                          <i className="ti ti-pencil" aria-hidden="true" /> Edit Billing Info
-                        </button>
-                      </div>
-                      <div style={S.pmEntityBox}>
-                        <div style={S.pmEntityHead}>
-                          <span style={S.pmEntityIcon}><i className="ti ti-building" aria-hidden="true" /></span>
-                          <div>
-                            <div style={S.pmEntityName}>Apex Horizon Realty Partners</div>
-                            {/* Permanent address (round 6 ask #5) — real LandlordProfile
-                                fields via landlord.address on the dashboard fetch above;
-                                falls back to the old sample line only if no profile row
-                                exists yet for this account/country. */}
-                            {addrLine1 ? (
-                              <div style={S.pmEntityAddr}>
-                                {addrLine1}
-                                {addrLine2 ? <><br />{addrLine2}</> : null}
-                                {addrCountry ? <><br />{addrCountry}</> : null}
-                              </div>
-                            ) : (
-                              <div style={S.pmEntityAddr}>450 Lexington Ave<br />New York, NY 10017, United States</div>
-                            )}
-                          </div>
-                        </div>
-                        <div style={S.pmEntityDivider} />
-                        <div style={S.pmEntityRow}>
-                          <span style={S.pmEntityIcon}><i className="ti ti-briefcase" aria-hidden="true" /></span>
-                          <div>
-                            <div style={S.pmEntityRowLabel}>Federal Tax ID / EIN</div>
-                            <div style={S.pmEntityRowValue}>US-EIN-98-7654321</div>
-                          </div>
-                        </div>
-                        <div style={S.pmEntityRow}>
-                          <span style={S.pmEntityIcon}><i className="ti ti-mail" aria-hidden="true" /></span>
-                          <div>
-                            <div style={S.pmEntityRowLabel}>Invoicing Email</div>
-                            <div style={S.pmEntityRowValue}>{currentUser?.email || 'billing@apexhorizonrealty.com'}</div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Linked Bank Accounts — new third subsection (round 6 ask #5,
-                        Claude's suggestion for the "relevant to Bank accounts/card etc."
-                        column). Reuses the same bankAccounts state already powering the
-                        Bank Accounts tab — no new data invented. Was "Sample" watermarked
-                        (OwnerBankAccount had no real backend yet); now real, since Bank
-                        Accounts was wired to GET/POST/PATCH/DELETE
-                        /landlord/bank-accounts/ this round — tag removed. */}
-                    <div style={S.pmCol}>
-                      <div style={S.pmColLabelRow}>
-                        <span style={S.pmColLabel}>Linked Bank Accounts</span>
-                      </div>
-                      {bankAccounts.length > 0 ? (
-                        <div style={S.pmEntityBox}>
-                          {(() => {
-                            const defaultAcct = bankAccounts.find(b => b.is_default) || bankAccounts[0];
-                            return (
-                              <div style={S.pmEntityHead}>
-                                <span style={S.pmEntityIcon}><i className="ti ti-building-bank" aria-hidden="true" /></span>
-                                <div>
-                                  <div style={S.pmEntityName}>{defaultAcct.bank_name}</div>
-                                  <div style={S.pmEntityAddr}>•••• {defaultAcct.account_last4} · {defaultAcct.currency}{defaultAcct.is_default ? ' · Default' : ''}</div>
-                                </div>
-                              </div>
-                            );
-                          })()}
-                          <div style={S.pmEntityDivider} />
-                          <div style={S.pmEntityRow}>
-                            <span style={S.pmEntityIcon}><i className="ti ti-list" aria-hidden="true" /></span>
-                            <div>
-                              <div style={S.pmEntityRowLabel}>Total Linked Accounts</div>
-                              <div style={S.pmEntityRowValue}>{bankAccounts.length}</div>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={S.pmEntityBox}>
-                          <div style={{ fontSize: 12, color: C.txtMuted, lineHeight: 1.6 }}>No bank accounts linked yet.</div>
-                        </div>
-                      )}
-                      <div style={S.pmBelowCard}>
-                        <span style={{ fontSize: 11, color: C.txtMuted }}>Used for rent &amp; service payouts</span>
-                        <button style={S.figmaLinkBtn} onClick={() => setActiveTab('bank')}>
-                          Manage <i className="ti ti-arrow-right" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={S.pmTaxBanner}>
-                    <i className="ti ti-shield-check" style={{ fontSize: 16, flexShrink: 0 }} aria-hidden="true" />
-                    Entity registered for tax exemption under NY State Commercial Realty Statute.
-                  </div>
-                </div>
-
-                {/* Billing History & Invoices — same rebuild rationale as above. No
-                    invoice-read endpoint exists for Landlord yet, so the rows are
-                    sample data; search/export/pagination are disabled with tooltips. */}
-                <div style={S.figmaCard}>
-                  <div style={S.figmaCardHdr}>
-                    <div>
-                      <div style={S.figmaCardTitle}>Billing History &amp; Invoices</div>
-                      <div style={S.figmaCardSub}>Historical statements, reconciliation vouchers, and official tax receipts.</div>
-                    </div>
-                    <div style={S.bhToolbarRow}>
-                      <div style={S.bhSearchWrap}>
-                        <i className="ti ti-search" style={S.bhSearchIcon} aria-hidden="true" />
-                        <input style={S.bhSearchInput} placeholder="Search by invoice ID..." disabled title="Invoice search isn't wired up yet" />
-                      </div>
-                      <div style={S.bhYearDropdownWrap} title="Invoice filtering isn't wired up yet">
-                        <CustomDropdown options={[{ value: '2026', label: '2026' }]} value="2026" onChange={() => {}} placeholder="2026" disabled />
-                      </div>
-                    </div>
-                  </div>
-                  <div style={S.figmaDivider} />
-
-                  <button style={{ ...S.figmaOutlineBtn, marginBottom: 14 }} disabled title="Invoice export isn't wired up yet">
-                    <i className="ti ti-download" aria-hidden="true" /> Export CSV
-                  </button>
-
-                  <table style={S.bhTable}>
-                    <thead>
-                      <tr>
-                        <th style={S.bhTh}>Invoice Number</th>
-                        <th style={S.bhTh}>Billing Date</th>
-                        <th style={S.bhTh}>Description</th>
-                        <th style={S.bhTh}>Amount</th>
-                        <th style={S.bhTh}>Status</th>
-                        <th style={S.bhTh}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        { inv: 'INV-2026-009', date: 'Sep 30, 2026' },
-                        { inv: 'INV-2026-008', date: 'Aug 31, 2026' },
-                        { inv: 'INV-2026-007', date: 'Jul 31, 2026' },
-                        { inv: 'INV-2026-006', date: 'Jun 30, 2026' },
-                      ].map(row => (
-                        <tr key={row.inv}>
-                          <td style={S.bhTd}>{row.inv}</td>
-                          <td style={S.bhTd}>{row.date}</td>
-                          <td style={S.bhTd}>Professional PMS Suite — Monthly Subscription</td>
-                          <td style={S.bhTd}>$149.00 USD</td>
-                          <td style={S.bhTd}><span style={S.bhPaidPill}>● Paid</span></td>
-                          <td style={S.bhTd}>
-                            <button style={S.bhDownloadBtn} disabled title="Invoice downloads aren't wired up yet">
-                              <i className="ti ti-download" aria-hidden="true" /> Download PDF
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-
-                  <div style={S.bhFooterRow}>
-                    <span>Showing 4 of 4 generated receipts for current fiscal period</span>
-                    <div style={S.bhPagination}>
-                      <button style={S.bhPageBtn} disabled title="Pagination isn't wired up yet"><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-                      <button style={{ ...S.bhPageBtn, ...S.bhPageBtnActive }} disabled>1</button>
-                      <button style={S.bhPageBtn} disabled title="Pagination isn't wired up yet"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-                    </div>
-                  </div>
-                </div>
-              </>
-            );
-          })()}
 
           <div style={S.footer}>© 2023 UrbanNest Property Management. All Rights Reserved.</div>
         </main>
