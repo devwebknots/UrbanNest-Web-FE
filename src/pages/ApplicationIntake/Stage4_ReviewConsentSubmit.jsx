@@ -25,13 +25,9 @@ import { C, F } from './applicationIntakeTokens';
 import { SampleCard, SAMPLE_ESIGN, SAMPLE_FEE_LEDGER } from './sampleInstitutionalContent';
 import { currencySymbol } from './applicationIntakeOptions';
 import { useIntakeReferences } from './useIntakeReferences';
+import { CONSENTS } from './consents';
 
-const CONSENTS = [
-  { type: 'ACCURACY_ATTESTATION', label: 'Truth & Accuracy Attestation', text: 'I declare that all statements, disclosures, and uploaded documents provided in this application are true, accurate, and complete.', required: true },
-  { type: 'BACKGROUND_SCREENING_AUTH', label: 'Background & Credit Screening Authorization', text: 'I authorize the applicable landlord/property manager to conduct background and credit screening as permitted by law.', required: true },
-  { type: 'PRIVACY_CONSENT', label: 'Privacy & Data Processing Consent', text: 'I consent to UrbanNest processing my personal information for the purpose of this rental application.', required: true },
-  { type: 'ELECTRONIC_COMMUNICATION_CONSENT', label: 'Electronic Communication Consent', text: 'I agree to receive application-related communications electronically.', required: false },
-];
+
 
 function ReviewRow({ label, value }) {
   return (

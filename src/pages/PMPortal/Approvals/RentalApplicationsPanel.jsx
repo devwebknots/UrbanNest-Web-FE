@@ -87,13 +87,20 @@ function Detail({ appId, onClose, sourceLabel }) {
         {!data && !error && <p style={{ fontSize: 13, color: C.textSec }}>Loading…</p>}
         {data && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13, color: C.textPrimary }}>
-            <div><strong>Status:</strong> {data.statusLabel}</div>
+            <div><strong>Status:</strong> {[data.statusLabel, data.subStatusLabel].filter(Boolean).join(' · ')}</div>
+            {data.subStatusDescription && <div style={{ color: C.textSec }}>{data.subStatusDescription}</div>}
             <div><strong>Source:</strong> {sourceLabel(data)}</div>
             <div><strong>Property:</strong> {data.listingSummary?.propertyName} · {data.listingSummary?.unitLabel}</div>
             <div><strong>Address:</strong> {data.listingSummary?.address}</div>
-            <div><strong>Desired move-in:</strong> {fmtDate(data.desiredMoveInDate)}</div>
             <div><strong>Submitted:</strong> {fmtDate(data.submittedAt)}</div>
-            <div><strong>Occupants:</strong> {data.occupantCount}</div>
+            {/* Owner of a PM-managed property: the API sends high-level progress only (Dec 2026). */}
+            {data.restricted && (
+              <div style={{ color: C.textSec }} data-testid="restricted-application">
+                Your property manager handles this application. Applicant details, documents and screening are not shared with owners.
+              </div>
+            )}
+            {!data.restricted && <div><strong>Desired move-in:</strong> {fmtDate(data.desiredMoveInDate)}</div>}
+            {!data.restricted && <div><strong>Occupants:</strong> {data.occupantCount}</div>}
             {(data.applicants || []).map(a => (
               <div key={a.id} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: 12 }}>
                 <div style={{ fontWeight: 700 }}>{[a.legalFirstName, a.legalLastName].filter(Boolean).join(' ') || a.email} <Badge>{a.roleLabel}</Badge></div>
@@ -333,7 +340,7 @@ export default function RentalApplicationsPanel({ onCount }) {
                 <td style={td}>{r.primaryApplicantName || '—'}{r.coApplicants?.length ? <span style={{ color: C.textSec }}> +{r.coApplicants.length}</span> : null}</td>
                 <td style={td}>{r.listingSummary?.propertyName}<div style={{ color: C.textSec, fontSize: 12 }}>{r.listingSummary?.unitLabel}</div></td>
                 <td style={td}><Badge strong={Boolean(r.websiteId)}>{sourceLabel(r)}</Badge></td>
-                <td style={td}>{r.statusLabel}</td>
+                <td style={td}>{r.statusLabel}{r.subStatusLabel && <div style={{ color: C.textSec, fontSize: 12 }}>{r.subStatusLabel}</div>}</td>
                 <td style={td}>{fmtDate(r.submittedAt)}</td>
                 <td style={td}><ScreeningCell row={screeningByApp[r.id]} /></td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>

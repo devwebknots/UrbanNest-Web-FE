@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, LS2, T2, SP2, SZ2, MOTION2, pad, UI2 } from '../../constants';
@@ -70,10 +70,13 @@ const NAV_STRUCTURE = [
       { id: 'leasing', label: 'Leasing', icon: 'ti-file-text',
         children: [
           { id: 'prospects',     label: 'Prospects & Leads', route: '/pm-portal/leasing/prospects' },
-          { id: 'applicants',    label: 'Applicants',        route: '/pm-portal/leasing/applicants' },
+          // Applications redesign: rental applications live here (moved from Approvals → Overview); applicants are
+          // managed inside their application, so there is no separate Applicants item.
+          { id: 'applications',  label: 'Applications',      route: '/pm-portal/leasing/applications' },
           { id: 'screening',     label: 'Screening',         route: '/pm-portal/leasing/screening' },
+          // Lease Generation handoff (placeholder): applications whose applicant accepted the approval offer.
+          { id: 'gen-lease',     label: 'Lease Generation',  route: '/pm-portal/leasing/generate' },
           { id: 'active-leases', label: 'Active Leases',     route: '/pm-portal/leasing/active' },
-          { id: 'gen-lease',     label: 'Generate Lease',    route: '/pm-portal/leasing/generate' },
           { id: 'renewals',      label: 'Renewals',          route: '/pm-portal/leasing/renewals' },
           { id: 'terminations',  label: 'Terminations',      route: '/pm-portal/leasing/terminations' },
         ],
@@ -306,6 +309,37 @@ const S = {
   }),
 };
 
+// Application Intake depends on the Lease Management module (backend: GET
+// /marketplace/application/received/availability/ — Lease Management enabled on
+// a property the user operates). Without it, Applications and the Lease
+// Generation handoff are hidden; the backend enforces the same rule. Fetched
+// once per page load; unknown (loading / request failed) keeps the items shown,
+// the pages and APIs still refuse what isn't available.
+const INTAKE_DEPENDENT_IDS = new Set(['applications', 'gen-lease']);
+let intakeAvailableCache = null;
+
+function useIntakeAvailability(enabled) {
+  const [available, setAvailable] = useState(intakeAvailableCache);
+  useEffect(() => {
+    if (!enabled || intakeAvailableCache !== null || typeof fetch !== 'function') return undefined;
+    let alive = true;
+    const base = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
+    fetch(`${base}/marketplace/application/received/availability/`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (body && typeof body.applicationIntakeEnabled === 'boolean') {
+          intakeAvailableCache = body.applicationIntakeEnabled;
+          if (alive) setAvailable(intakeAvailableCache);
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [enabled]);
+  return available;
+}
+
 function LogoMark() {
   return <img src={brandLogo} alt="" aria-hidden="true" style={S.logoMark} />;
 }
@@ -327,6 +361,7 @@ export default function NavPM({ activeId = 'my-dashboard', menu, brandSub = 'Est
   const { hasAccess } = useAuth();
   const [expandedId, setExpandedId] = useState(() => findDefaultExpanded(activeId));
   const [hovered, setHovered] = useState(null);
+  const intakeAvailable = useIntakeAvailability(!menu);
   const toggle = id => setExpandedId(prev => (prev === id ? null : id));
 
   const isVisible = (itemId) => {
@@ -340,7 +375,7 @@ export default function NavPM({ activeId = 'my-dashboard', menu, brandSub = 'Est
   const renderChildren = (item) => (
     <div style={S.children}>
       {item.subHeader && <div style={S.subHeader}>{item.subHeader}</div>}
-      {item.children.map(child => {
+      {item.children.filter(child => !(intakeAvailable === false && INTAKE_DEPENDENT_IDS.has(child.id))).map(child => {
         const active = child.id === activeId;
         return (
           <button

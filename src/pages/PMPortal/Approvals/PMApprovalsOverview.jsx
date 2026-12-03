@@ -23,7 +23,6 @@ import {
   C2, TONES2, ACCENT2, STATUS2, accentTone, FS2, FW2, R2, SP2, SZ2, T2, UI2, pad,
 } from '../../../constants';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as Create Listing)
-import RentalApplicationsPanel from './RentalApplicationsPanel';
 // TEMP SAMPLE profile pictures (UI preview only) — square placeholder headshots (randomuser.me, saved locally in
 // assets/avatars). A real photo from the API (avatar_url / photo_url) always wins; remove SAMPLE_FACES + these
 // files once applicants have photos.
@@ -53,8 +52,7 @@ const SAMPLE_FACES = [faceA, faceB, faceC, faceD];
 const TABS = [
   { id: 'all',         label: 'All' },
   { id: 'ownership',   label: 'Ownership' },
-  // Phase 3 Stage 3.5 — submitted rental applications (Marketplace and PM Website).
-  { id: 'applications', label: 'Rental Applications' },
+  // Rental applications moved to Leasing → Applications (Applications redesign) — no second entry point here.
   { id: 'onboarding',  label: 'Onboarding',  future: true },
   { id: 'maintenance', label: 'Maintenance', future: true },
   { id: 'financial',   label: 'Financial',   future: true },
@@ -453,13 +451,11 @@ export default function PMApprovalsOverview() {
   // Pop-up state
   const [panelRecord,  setPanelRecord]  = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
-  const [appCount,     setAppCount]     = useState(0);
 
   const token   = localStorage.getItem('access_token');
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
   const fetchApprovals = useCallback(async () => {
-    if (activeTab === 'applications') return;   // own panel, own endpoint (received/)
     setLoading(true); setError(null);
     try {
       const params = new URLSearchParams();
@@ -583,7 +579,6 @@ export default function PMApprovalsOverview() {
   const tabCounts = {
     all:       approvals.length,
     ownership: approvals.filter(a => a.category === 'ownership').length,
-    applications: appCount,
   };
 
   const filteredRows = approvals.filter(row => {
@@ -693,11 +688,9 @@ export default function PMApprovalsOverview() {
           />
         </div>
 
-        {activeTab !== 'applications' && <HeroStats stats={KPIS} style={S.stats} />}
+        <HeroStats stats={KPIS} style={S.stats} />
       </section>
 
-      {/* Rental Applications tab = its own panel (Phase 3 Stage 3.5); every other tab = the approvals view below */}
-      {activeTab === 'applications' ? <RentalApplicationsPanel onCount={setAppCount} /> : (<>
       {error && (
         <div style={UI2.errorBanner}>
           <i className="ti ti-alert-circle" aria-hidden="true" /> {error} —{' '}
@@ -852,7 +845,6 @@ export default function PMApprovalsOverview() {
         )}
         </div>
       </section>
-      </>)}
 
       <PageFooter />
 

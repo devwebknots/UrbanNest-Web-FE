@@ -109,6 +109,9 @@ import { useParams } from 'react-router-dom';
 // PM-Portal/Approvals
 import PMApprovalsOverview  from './pages/PMPortal/Approvals/PMApprovalsOverview';
 import PMApprovalsOwnership from './pages/PMPortal/Approvals/PMApprovalsOwnership';
+// Leasing → Applications (moved from Approvals → Overview → Rental Applications)
+import LeasingApplicationsPage from './pages/PMPortal/Leasing/Applications/LeasingApplicationsPage';
+import LeaseGenerationPage from './pages/PMPortal/Leasing/Applications/LeaseGenerationPage';
 
 // PM-Portal/RBAC
 import PMRolesPage    from './pages/PMPortal/RBAC/PMRolesPage';
@@ -340,6 +343,12 @@ function AppRoutes() {
       {/* ── PM Portal/ Approvals ─────────────────────────────────────────────────────── */}
       <Route path="/pm-portal/approvals"           element={<PermissionGuard module="APPROVALS"><PMApprovalsOverview /></PermissionGuard>} />
       <Route path="/pm-portal/approvals/ownership" element={<PermissionGuard module="APPROVALS"><PMApprovalsOwnership /></PermissionGuard>} />
+
+      {/* ── PM Portal/ Leasing → Applications ───────────────────────────────────────── */}
+      <Route path="/pm-portal/leasing/applications"               element={<PermissionGuard module="LEASING"><LeasingApplicationsPage /></PermissionGuard>} />
+      <Route path="/pm-portal/leasing/applications/units/:unitId" element={<PermissionGuard module="LEASING"><LeasingApplicationsPage /></PermissionGuard>} />
+      {/* Application lifecycle: Lease Generation handoff placeholder (accepted approval offers). */}
+      <Route path="/pm-portal/leasing/generate"                   element={<PermissionGuard module="LEASING"><LeaseGenerationPage /></PermissionGuard>} />
 
       {/* ── PM Portal/ Marketing ─────────────────────────────────────────────────────── */}
       <Route path="/pm-portal/marketing/listings" element={<PermissionGuard module="MARKETING"><PMListingsOverview /></PermissionGuard>} />

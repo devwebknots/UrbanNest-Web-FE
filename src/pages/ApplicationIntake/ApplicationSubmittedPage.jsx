@@ -3,22 +3,103 @@
 // Figma screen 5 ("Application Submitted & Underwriting Initiated").
 // Real content: application ref, household status, co-applicant list and
 // statuses, submitted timestamp (approach doc §7 — Primary Applicant
-// Dashboard / Co-Applicant Tracking). Sample content: the "Live
-// Underwriting Track" stage tracker, audit hash, and cryptographic-seal
-// framing — there is no live underwriting pipeline behind this (see
-// sampleInstitutionalContent.js).
+// Dashboard / Co-Applicant Tracking).
+//
+// Application lifecycle (Dec 2026): the status shown is the renter's
+// persona label + description of the application's sub-status (from the
+// API). The applicant's outstanding actions come from `openActions`: the
+// approval offer / waitlist invitation (primary applicant: Accept / Decline
+// before the deadline) and their own Additional Information Requests (text
+// and documents, before the deadline). The former hardcoded "Live
+// Underwriting Track" sample (fixed, misleading progress) is removed.
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import * as api from './applicationIntakeApi';
 import { C, F, RADIUS, SHADOW } from './applicationIntakeTokens';
-import { SampleCard } from './sampleInstitutionalContent';
 import { ListingAgentCard } from './ApplicationIntakeShell';
 import { useIntakeReferences } from './useIntakeReferences';
 
 // Session 55 — status labels and descriptions come from the UN Reference
 // tables (statusLabel / statusDescription on the application, or
 // useIntakeReferences when only the code is known). Nothing hardcoded.
+
+const fmtWhen = (d) => (d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const card = { background: C.cardBg, border: `1px solid ${C.cardBorder}`, borderRadius: RADIUS.md, padding: 18, marginBottom: 16, boxShadow: SHADOW.card };
+const cardTitle = { fontFamily: F.body, fontSize: 13, fontWeight: 800, color: C.textPrimary, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.03em' };
+const btn = (primary) => ({ border: primary ? 'none' : `1px solid ${C.cardBorder}`, background: primary ? C.navy : C.white, color: primary ? C.white : C.textPrimary,
+  borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: F.body, fontSize: 13, fontWeight: 700 });
+
+// Approval offer / waitlist invitation — primary applicant only (the API sends `response` only to them).
+function ResponseCard({ applicationId, response, application, onUpdated }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const answer = async (accept) => {
+    setBusy(true); setError(null);
+    try {
+      const call = response.kind === 'OFFER' ? api.apiRespondToOffer : api.apiRespondToWaitlist;
+      onUpdated(await call(applicationId, accept));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const offer = response.kind === 'OFFER';
+  return (
+    <div style={{ ...card, borderColor: C.navy }} data-testid="renter-response-card">
+      <div style={cardTitle}>{application?.subStatusLabel}</div>
+      <div style={{ fontFamily: F.body, fontSize: 13, color: C.textSecondary, marginBottom: 6 }}>{application?.subStatusDescription}</div>
+      {response.deadline && (
+        <div style={{ fontFamily: F.body, fontSize: 13, fontWeight: 700, color: C.textPrimary, marginBottom: 12 }}>
+          Respond by {fmtWhen(response.deadline)}
+        </div>
+      )}
+      {error && <div role="alert" style={{ color: C.danger, fontSize: 13, marginBottom: 8 }}>{error}</div>}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <button type="button" style={btn(true)} disabled={busy} onClick={() => answer(true)}>{offer ? 'Accept offer' : 'Accept waitlist'}</button>
+        <button type="button" style={btn(false)} disabled={busy} onClick={() => answer(false)}>{offer ? 'Decline offer' : 'Decline waitlist'}</button>
+      </div>
+    </div>
+  );
+}
+
+// One Additional Information Request: what is needed, the deadline, and the response form.
+function InfoRequestItem({ applicationId, request, onUpdated }) {
+  const [text, setText] = useState('');
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const send = async () => {
+    setBusy(true); setError(null);
+    try {
+      onUpdated(await api.apiRespondToInfoRequest(applicationId, request.id, text.trim(), files));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div style={{ padding: '12px 0', borderTop: `1px dashed ${C.cardBorder}` }} data-testid={`renter-info-request-${request.id}`}>
+      <div style={{ fontFamily: F.body, fontSize: 13.5, fontWeight: 700, color: C.textPrimary }}>{request.checkName} · {request.statusLabel}</div>
+      <div style={{ fontFamily: F.body, fontSize: 13, color: C.textPrimary, margin: '6px 0' }}>{request.requestText}</div>
+      <div style={{ fontFamily: F.body, fontSize: 12.5, color: C.textSecondary }}>
+        {request.respondedAt ? `Responded ${fmtWhen(request.respondedAt)}` : `Respond by ${fmtWhen(request.deadline)}`}
+      </div>
+      {request.canRespond && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+          <textarea aria-label={`Response for ${request.checkName}`} value={text} onChange={(e) => setText(e.target.value)}
+            style={{ minHeight: 70, borderRadius: 8, border: `1px solid ${C.cardBorder}`, padding: 10, fontFamily: F.body, fontSize: 13 }} />
+          <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" aria-label={`Supporting documents for ${request.checkName}`}
+            onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+          {error && <div role="alert" style={{ color: C.danger, fontSize: 13 }}>{error}</div>}
+          <div><button type="button" style={btn(true)} disabled={busy || (!text.trim() && files.length === 0)} onClick={send}>Send response</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ApplicationSubmittedPage() {
   const { applicationId } = useParams();
@@ -29,14 +110,21 @@ export default function ApplicationSubmittedPage() {
   const [applicant, setApplicant] = useState(location.state?.applicant || null);
   const [listingSummaryState] = useState(location.state?.listingSummary || null);
   const [loading, setLoading] = useState(!location.state?.application);
+  const [openActions, setOpenActions] = useState(null);
+
+  // Any envelope response (GET or an action) refreshes the page state.
+  const applyEnvelope = (data) => {
+    if (!data) return;
+    if (data.household_application) setApplication(data.household_application);
+    if (data.applicant) setApplicant(data.applicant);
+    setOpenActions(data.openActions || null);
+  };
 
   useEffect(() => {
-    if (application || applicationId === 'draft') { setLoading(false); return; }
+    if (applicationId === 'draft') { setLoading(false); return; }
+    // Always fetched (also when arriving with navigation state) so the status and open actions are current.
     api.apiGetApplication(applicationId)
-      .then((data) => {
-        setApplication(data.household_application);
-        if (data.applicant) setApplicant(data.applicant);
-      })
+      .then(applyEnvelope)
       .catch(() => { /* backend not available — fall back to whatever we have */ })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,12 +170,24 @@ export default function ApplicationSubmittedPage() {
           </div>
         </div>
 
+        {openActions?.response && application?.id && (
+          <ResponseCard applicationId={application.id} response={openActions.response} application={application} onUpdated={applyEnvelope} />
+        )}
+        {(openActions?.infoRequests || []).length > 0 && application?.id && (
+          <div style={card} data-testid="renter-info-requests">
+            <div style={cardTitle}>Information requested</div>
+            {openActions.infoRequests.map((r) => (
+              <InfoRequestItem key={r.id} applicationId={application.id} request={r} onUpdated={applyEnvelope} />
+            ))}
+          </div>
+        )}
+
         <div style={{ background: C.cardBg, border: `1px solid ${C.cardBorder}`, borderRadius: RADIUS.md, padding: 18, marginBottom: 16, boxShadow: SHADOW.card }}>
           <div style={{ fontFamily: F.body, fontSize: 13, fontWeight: 800, color: C.textPrimary, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
             Household Application Status
           </div>
-          <div style={{ fontFamily: F.body, fontSize: 14, fontWeight: 700, color: C.navy, marginBottom: 4 }}>{application?.statusLabel || refs.statusLabel('STATUS', status)}</div>
-          <div style={{ fontFamily: F.body, fontSize: 12.5, color: C.textSecondary }}>{application?.statusDescription || refs.statusDescription('STATUS', status)}</div>
+          <div style={{ fontFamily: F.body, fontSize: 14, fontWeight: 700, color: C.navy, marginBottom: 4 }}>{application?.subStatusLabel || application?.statusLabel || refs.statusLabel('STATUS', status)}</div>
+          <div style={{ fontFamily: F.body, fontSize: 12.5, color: C.textSecondary }}>{application?.subStatusDescription || application?.statusDescription || refs.statusDescription('STATUS', status)}</div>
 
           {coApplicants.length > 0 && (
             <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px dashed ${C.cardBorder}` }}>
@@ -104,35 +204,6 @@ export default function ApplicationSubmittedPage() {
           )}
         </div>
 
-        <SampleCard tagLabel="Sample — no live underwriting pipeline exists">
-          <div style={{ background: C.cardBg, border: `1px solid ${C.cardBorder}`, borderRadius: RADIUS.md, padding: 18, marginBottom: 16, boxShadow: SHADOW.card }}>
-            <div style={{ fontFamily: F.body, fontSize: 13, fontWeight: 800, color: C.textPrimary, marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-              Live Underwriting Track
-            </div>
-            {[
-              { label: 'Application Intake Received', done: true },
-              { label: 'Verification Engine & Background Pipeline', done: false, active: true },
-              { label: 'Property Underwriting Review', done: false },
-              { label: 'Formal Decision', done: false },
-            ].map((stage, i) => (
-              <div key={stage.label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0' }}>
-                <div style={{
-                  width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                  background: stage.done ? C.success : stage.active ? C.navy : C.inputBg,
-                  color: stage.done || stage.active ? C.white : C.textTertiary, fontSize: 11, fontWeight: 700,
-                }}>
-                  {stage.done ? <i className="ti ti-check" /> : i + 1}
-                </div>
-                <span style={{ fontFamily: F.body, fontSize: 12.5, color: stage.done || stage.active ? C.textPrimary : C.textTertiary, fontWeight: stage.active ? 700 : 500 }}>
-                  {stage.label}
-                </span>
-              </div>
-            ))}
-            <div style={{ fontFamily: F.body, fontSize: 10.5, color: C.textTertiary, marginTop: 10, paddingTop: 10, borderTop: `1px dashed ${C.cardBorder}` }}>
-              Screening in this build is manual and landlord-driven — this tracker is a sample illustration of what a future automated pipeline could show. Real status above ("Household Application Status") reflects this application's actual state.
-            </div>
-          </div>
-        </SampleCard>
 
         <div style={{ maxWidth: 360 }}>
           <ListingAgentCard listingAgent={listingSummary?.listingAgent} listingKind={listingSummary?.kind} listingId={listingSummary?.listingId} />

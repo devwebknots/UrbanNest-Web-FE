@@ -250,6 +250,12 @@ export function ApplicationIntakeProvider({ kind, listingId, unitListingId, site
           });
           return;
         }
+        // Application lifecycle (Dec 2026): Application Intake needs the property's Lease Management module.
+        // A refused start is final — never continue in local-draft mode for an application that can't be made.
+        if (e?.body?.code === 'leasing_not_enabled' || e?.body?.code === 'leasing_not_configured') {
+          setFatalError({ status: e.status || null, code: e.body.code, message: e.message, unavailable: true });
+          return;
+        }
         console.warn('[ApplicationIntake] backend not available — continuing in local-draft mode', e);
         if (!applicationRef.current) {
           commit({ id: null, status: 'DRAFT', listingKind: kind, listingId, unitListingId, listingSummary }, undefined);

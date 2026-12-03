@@ -361,3 +361,40 @@ export function apiContinuePMInvite(token) {
 export function apiAcceptPMInvite(token) {
   return post(`${BASE}/pm-invite/${encodeURIComponent(token)}/accept/`, {});
 }
+
+// ─── Application lifecycle (Dec 2026) ───────────────────────────────────────
+// The application envelope (GET <id>/) carries `openActions`: { response:
+// {kind: 'OFFER'|'WAITLIST', deadline} | null, infoRequests: [{id, checkName,
+// requestText, deadline, status, statusLabel, canRespond, respondedAt,
+// responseText}] }. Responses after a deadline are refused by the backend.
+
+// Primary applicant accepts / declines the approval offer.
+export function apiRespondToOffer(applicationId, accept) {
+  return post(`${BASE}/${applicationId}/offer/respond/`, { accept: !!accept });
+}
+
+// Primary applicant accepts / declines the waitlist invitation.
+export function apiRespondToWaitlist(applicationId, accept) {
+  return post(`${BASE}/${applicationId}/waitlist/respond/`, { accept: !!accept });
+}
+
+// Answer one Additional Information Request: text and/or documents (multipart).
+export async function apiRespondToInfoRequest(applicationId, requestId, text, files) {
+  const form = new FormData();
+  if (text) form.append('text', text);
+  (files || []).forEach((f) => form.append('files', f));
+  const res = await fetch(`${API_BASE}${BASE}/${applicationId}/info-requests/${requestId}/respond/`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` },
+    body: form,
+  });
+  let body = null;
+  try { body = await res.json(); } catch { /* empty */ }
+  if (!res.ok) {
+    const err = new Error(extractErrorMessage(body) || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.body = body;
+    throw err;
+  }
+  return body;
+}

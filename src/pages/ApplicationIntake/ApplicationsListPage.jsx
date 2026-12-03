@@ -63,9 +63,11 @@ function readLocalApplications() {
 }
 
 function ApplicationCard({ row, refs, onClick }) {
-  const { application, applicant } = row;
+  const { application, applicant, openActions } = row;
   const listingSummary = application?.listingSummary;
   const draftStatus = refs.rules.draftStatus;
+  // Application lifecycle: an offer / waitlist response or an information request waiting for this renter.
+  const actionNeeded = !!openActions?.response || (openActions?.infoRequests || []).some((r) => r.canRespond);
   const status = application?.status || draftStatus;
   const isSubmitted = !!status && status !== draftStatus;
   const closed = (refs.rules.closedApplicationStatuses || []).includes(status);
@@ -73,10 +75,11 @@ function ApplicationCard({ row, refs, onClick }) {
   // been submitted by the primary applicant — show *their* status then.
   const isCoApplicant = !!applicant?.role && applicant.role !== refs.rules.primaryApplicantType;
   const mySectionOpen = isCoApplicant && !applicant?.submittedAt && isSubmitted && !closed;
-  const statusLabel = application?.statusLabel || refs.statusLabel('STATUS', status);
+  // The renter's persona label / description of the sub-status (API), else the main status text.
+  const statusLabel = application?.subStatusLabel || application?.statusLabel || refs.statusLabel('STATUS', status);
   const statusCopy = mySectionOpen
     ? `${refs.statusLabel('APPLICANT_STATUS', applicant.status)} — ${refs.statusDescription('APPLICANT_STATUS', applicant.status)}`
-    : (application?.statusDescription || refs.statusDescription('STATUS', status));
+    : (application?.subStatusDescription || application?.statusDescription || refs.statusDescription('STATUS', status));
 
   return (
     <div
@@ -122,7 +125,7 @@ function ApplicationCard({ row, refs, onClick }) {
       <div style={{ textAlign: 'right', flexShrink: 0 }}>
         <div style={{
           fontFamily: F.body, fontSize: 10.5, fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase',
-          color: isSubmitted && !mySectionOpen ? C.navy : C.warning, marginBottom: 4,
+          color: isSubmitted && !mySectionOpen && !actionNeeded ? C.navy : C.warning, marginBottom: 4,
         }}>
           {statusLabel}
         </div>
@@ -130,7 +133,7 @@ function ApplicationCard({ row, refs, onClick }) {
           {statusCopy}
         </div>
         <div style={{ fontFamily: F.body, fontSize: 11, color: C.navy, fontWeight: 700, marginTop: 6 }}>
-          {isSubmitted && !mySectionOpen ? 'View details →' : 'Continue application →'}
+          {actionNeeded ? 'Respond →' : (isSubmitted && !mySectionOpen ? 'View details →' : 'Continue application →')}
         </div>
       </div>
     </div>
@@ -165,6 +168,7 @@ export default function ApplicationsListPage() {
           key: r.household_application.id,
           application: r.household_application,
           applicant: r.myApplicant,
+          openActions: r.openActions || null,
           savedAt: Date.parse(r.household_application.updatedAt) || 0,
         })));
       })
@@ -182,7 +186,8 @@ export default function ApplicationsListPage() {
     const status = application?.status || refs.rules.draftStatus;
     const isSubmitted = !!status && status !== refs.rules.draftStatus;
 
-    if (applicant?.role && applicant.role !== refs.rules.primaryApplicantType && !applicant?.submittedAt) {
+    const hasRequest = (row.openActions?.infoRequests || []).some((r) => r.canRespond);
+    if (applicant?.role && applicant.role !== refs.rules.primaryApplicantType && !applicant?.submittedAt && !hasRequest) {
       // Co-applicants continue through their invitation link (the apply
       // route would start a brand-new application of their own).
       return;

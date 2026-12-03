@@ -229,7 +229,22 @@ function SaveErrorBanner() {
 export function ApplicationIntakeShell({ activeStage, children, sidebarExtra }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { listingSummary, application, applicant } = useApplicationIntake();
+  const { listingSummary, application, applicant, fatalError } = useApplicationIntake();
+
+  // Application Intake not available for this property (Lease Management) — the backend's message, no form.
+  if (fatalError?.unavailable) {
+    return (
+      <div style={{ minHeight: '100vh', background: C.pageBg, fontFamily: F.body, padding: '60px 20px' }} data-testid="intake-unavailable">
+        <div style={{ maxWidth: 560, margin: '0 auto', background: C.cardBg, border: `1px solid ${C.cardBorder}`, borderRadius: RADIUS.md, padding: 24 }}>
+          <div style={{ fontFamily: F.serif, fontSize: 20, fontWeight: 700, color: C.textPrimary, marginBottom: 8 }}>Applications unavailable</div>
+          <div style={{ fontSize: 13.5, color: C.textSecondary, marginBottom: 16 }}>{fatalError.message}</div>
+          <button type="button" onClick={() => navigate(-1)} style={{ color: C.navy, background: 'none', border: 'none', fontWeight: 700, cursor: 'pointer', fontFamily: F.body, padding: 0 }}>
+            ← Back
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ height: '100vh', overflowY: 'auto', background: C.pageBg, fontFamily: F.body }}>

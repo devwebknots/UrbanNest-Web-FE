@@ -34,3 +34,8 @@ export const apiInitiateApplication = (applicationId) => post(`/applications/${a
 export const apiVerifyCheck = (checkId, data) => post(`/checks/${checkId}/verify/`, data);
 export const apiDispositionCheck = (checkId, data) => post(`/checks/${checkId}/disposition/`, data);
 export const apiDecideApplication = (applicationId, data) => post(`/applications/${applicationId}/decision/`, data);
+// Application lifecycle (Dec 2026)
+export const apiRequestInfo = (checkId, text) => post(`/checks/${checkId}/info-request/`, { text });
+export const apiWithdrawOffer = (applicationId, reason) => post(`/applications/${applicationId}/offer/withdraw/`, { reason });
+// body: { action: 'PROCEED' | 'CLOSE', reason, confirmed }
+export const apiCoApplicantExpiry = (applicationId, body) => post(`/applications/${applicationId}/co-applicant-expiry/`, body);
