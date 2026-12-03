@@ -28,16 +28,27 @@ export function useGeocode(address) {
   const [coords, setCoords] = useState(null);
   const [loading, setLoading] = useState(false);
   const timer = useRef(null);
+  const seq = useRef(0);   // only the LATEST lookup may set the map
+  // Fix (user 2026-12-03, map showed the picked address, then went blank):
+  //  · an older lookup (sent while typing) that answered late overwrote the newer one → answers of older lookups are ignored
+  //  · Nominatim often finds nothing for an exact street line ("36 Mill Street Northwest, …") → if the full address has no
+  //    match, try again without the street (city, state, country) so the map still shows the area instead of going blank
   const geocode = useCallback(async q => {
-    if (!q || q.length < 5) { setCoords(null); return; }
+    const id = ++seq.current;
+    if (!q || q.length < 5) { setCoords(null); setLoading(false); return; }
     setLoading(true);
-    try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, { headers: { 'Accept-Language': 'en' } });
+    const find = async query => {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`, { headers: { 'Accept-Language': 'en' } });
       const d = await r.json();
-      if (d?.[0]) setCoords({ lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon) });
-      else setCoords(null);
+      return d?.[0] ? { lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon) } : null;
+    };
+    try {
+      let hit = await find(q);
+      const parts = q.split(', ');
+      if (!hit && parts.length > 2 && id === seq.current) hit = await find(parts.slice(1).join(', '));
+      if (id === seq.current) setCoords(hit);
     } catch {}
-    setLoading(false);
+    if (id === seq.current) setLoading(false);
   }, []);
   useEffect(() => { clearTimeout(timer.current); timer.current = setTimeout(() => geocode(address), 900); return () => clearTimeout(timer.current); }, [address, geocode]);
   const src = coords ? `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lon - 0.012},${coords.lat - 0.012},${coords.lon + 0.012},${coords.lat + 0.012}&layer=mapnik&marker=${coords.lat},${coords.lon}` : null;

@@ -21,9 +21,15 @@
  *   />
  *
  * Place at: src/components/common/OwnershipDeclarationModal.jsx
+ *
+ * v2 (opt-in prop, default false — the v1 look below is unchanged): the same fetch / checkbox / accept logic shown in the
+ * standard pop-up (PanelModal 'photo': picture + logo │ title · declaration text · checkbox · Cancel / Accept & Submit).
+ * Used by the v2 Add Property page (Landlord route).
  */
 
 import React, { useState, useEffect } from 'react';
+import { PanelModal, PanelSection, Checkbox } from '../ui';
+import { SP2, SZ2, UI2 } from '../../constants';
 
 // ─── Local tokens — mirror AddNewProperty.jsx's platform tokens ──────────────
 // Intentionally does NOT import landlordTokens.js — this modal renders
@@ -49,7 +55,13 @@ const F = {
 const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api';
 const MESSAGE_CODE = 'LANDLORD_OWNERSHIP_DISCLAIMER';
 
-export default function OwnershipDeclarationModal({ open, onAccept, onCancel, submitting = false }) {
+// v2 look — shared styles only: declaration text in the recessed inset panel (scrolls when long), standard Checkbox, footer buttons
+const V2 = {
+  text:  { ...UI2.inset, ...UI2.popup.text, maxHeight: SZ2.declarationMax, overflowY: 'auto', whiteSpace: 'pre-line' },
+  stack: UI2.stack(SP2.lg),
+};
+
+export default function OwnershipDeclarationModal({ open, onAccept, onCancel, submitting = false, v2 = false }) {
   const [text, setText]       = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -87,6 +99,32 @@ export default function OwnershipDeclarationModal({ open, onAccept, onCancel, su
   if (!open) return null;
 
   const canAccept = checked && !loading && !error && !submitting;
+
+  if (v2) {
+    return (
+      <PanelModal layout="photo" icon="ti-shield-check" title="Ownership Declaration" subtitle="Read and accept the declaration to submit."
+        onClose={() => { if (!submitting) onCancel(); }} note={!loading && error ? error : undefined}
+        footer={<>
+          <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...(submitting ? { cursor: 'not-allowed' } : {}) }}
+            onClick={() => { if (!submitting) onCancel(); }} aria-disabled={submitting}>Cancel</button>
+          <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...(canAccept ? {} : { cursor: 'not-allowed' }) }}
+            onClick={() => canAccept && onAccept(text)} aria-disabled={!canAccept}
+            title={canAccept ? undefined : 'Tick "I have read and accept this declaration" first'}>
+            {submitting ? 'Submitting…' : 'Accept & Submit'}
+          </button>
+        </>}>
+        <PanelSection>
+          {loading && <p style={UI2.popup.text}>Loading declaration…</p>}
+          {!loading && !error && (
+            <div style={V2.stack}>
+              <div style={V2.text}>{text}</div>
+              <Checkbox label="I have read and accept this declaration." checked={checked} onChange={() => setChecked(c => !c)} />
+            </div>
+          )}
+        </PanelSection>
+      </PanelModal>
+    );
+  }
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>

@@ -29,7 +29,7 @@ import OwnershipDeclarationModal from '../../../components/common/OwnershipDecla
 import { C as LC, F as LF } from '../../Landlord/landlordTokens'; // Session 39 — aliased, this file has its own C/F below
 // Design System v2 look (PM personas only — the Landlord route keeps the v1 look below). Rendering only:
 // every state, validation, API call and navigation stays in this file.
-import { PMPageShell, ImageBackdrop } from '../../../components/layout';
+import { PMPageShell, PageShell, ImageBackdrop } from '../../../components/layout';
 import { AddPropertyHeader, PrimaryInfoV2, AmenitiesV2, OwnershipV2, BankAccountV2, SavePropertyV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as the other PM v2 headers)
 
@@ -2323,8 +2323,10 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
   setPendingNewUnit(null);
   }
 
-  // Design System v2 look for the PM personas (design Downloads/image 46.png); the Landlord route keeps the v1 look.
-  const v2 = !isLandlord;
+  // Design System v2 look (design Downloads/image 46.png) — PM AND Landlord routes (user 2026-12-03: Landlord = exactly the PM v2
+  // page). Same tabs, components and rules; the Landlord frame = its own v2 PageShell (NavF sidebar), PM = PMPageShell.
+  // The v1 branches below are kept unused as the old look.
+  const v2 = true;
 
   const globalStyle = (
     <style>{`
@@ -2735,6 +2737,7 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
 
     {/* Session 39 — gates every landlord Property/Unit submission */}
     <OwnershipDeclarationModal
+      v2={v2}
       open={showDeclaration}
       submitting={saving}
       onCancel={() => setShowDeclaration(false)}
@@ -2764,10 +2767,16 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
   );
 
   if (v2) {
+    // same page inside each portal's own v2 frame: Landlord = PageShell (NavF · Landlord top bar), PM = PMPageShell
+    const Shell = isLandlord ? PageShell : PMPageShell;
+    const shellProps = isLandlord
+      ? { activePage: 'properties', title: 'UrbanNest Landlord', searchPlaceholder: 'Search properties, units, tenants…',
+          avatarText: (userName || 'U').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2), avatarLabel: `Profile: ${userName || 'Landlord'}` }
+      : { activeId: 'add-new', userName, userRole, searchPlaceholder: 'Search properties, units, tenants, work orders…' };
     return (
       <>
         {globalStyle}
-        <PMPageShell activeId="add-new" userName={userName} userRole={userRole} animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search properties, units, tenants, work orders…">
+        <Shell {...shellProps} animate backdrop={<ImageBackdrop image={backdropArt} />}>
           <AddPropertyHeader
             subtitle={meta.sub}
             mainTab={mainTab}
@@ -2781,7 +2790,7 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
           />
           <div style={FOOT.area}>{tabContent}</div>
           {footer}
-        </PMPageShell>
+        </Shell>
         {modals}
       </>
     );

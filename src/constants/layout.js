@@ -58,6 +58,7 @@ export const SZ2 = {
   thumbXl: { w: 144, h: 104 },                  // photo tiles (MediaListItem)
   thumbFeature: { w: 216, h: 120 },             // featured photo tile (MediaListItem size="lg", unit carousel)
   planPhoto: 146,                               // photo across the top of the current-plan card (PM Subscription) — + 16 under it = the old plain head, so the card never grows
+  declarationMax: 220,                          // Ownership Declaration pop-up: declaration text box max height (scrolls inside when longer)
   bankList: 352,                                // Add Property · Bank Account: account list column (fits the longest account name + note on one line)
   incPhoto: 320,                                // selected service's photo, minimum height (PM Services → Included with Your Plan)
   incMax: 440,                                  // same section: tallest the service rows get before they scroll
