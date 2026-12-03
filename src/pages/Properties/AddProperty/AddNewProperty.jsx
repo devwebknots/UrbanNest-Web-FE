@@ -24,6 +24,7 @@ import NavF from '../../../components/layout/NavF'; // Session 39
 import Header from '../../../components/layout/Header';
 import { CustomDropdown } from '../../../components/ui';
 import UnitTabContent, { UnitSwitcher, emptyUnit } from './UnitTabs';
+import UnitTabContentV2 from './UnitTabsV2';   // PM look (v2); Landlord keeps UnitTabContent
 import OwnershipDeclarationModal from '../../../components/common/OwnershipDeclarationModal'; // Session 39
 import { C as LC, F as LF } from '../../Landlord/landlordTokens'; // Session 39 — aliased, this file has its own C/F below
 // Design System v2 look (PM personas only — the Landlord route keeps the v1 look below). Rendering only:
@@ -2437,24 +2438,11 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                 </div>
               )}
 
-              {mainTab === 'unit' && activeUnit && (
-                <UnitTabContent
-                  subTab={subTab}
-                  unit={activeUnit}
-                  onChange={updateActiveUnit}
-                  propName={propName}
-                  propType={propType}
-                  units={units}
-                  activeUnitId={activeUnitId}
-                  onSwitchUnit={handleSwitchUnit}
-                  onAddUnit={handleAddUnit}
-                  propOwners={owners}
-                  propSelfOwner={selfOwner}
-                  selfUser={selfUser}
-                  unitAmenities={unitAmenities}
-                  isLandlord={isLandlord}
-                />
-              )}  
+              {mainTab === 'unit' && activeUnit && React.createElement(v2 ? UnitTabContentV2 : UnitTabContent, {
+                  subTab, unit: activeUnit, onChange: updateActiveUnit, propName, propType, units, activeUnitId,
+                  onSwitchUnit: handleSwitchUnit, onAddUnit: handleAddUnit, propOwners: owners, propSelfOwner: selfOwner,
+                  selfUser, unitAmenities, isLandlord,
+                })}  
             
     </>
   );

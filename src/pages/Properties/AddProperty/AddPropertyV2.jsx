@@ -112,9 +112,10 @@ const S = {
   galArrow:   (side) => ({ ...UI2.carouselArrow(false), position: 'absolute', top: '50%', [side]: SP2.sm, transform: 'translateY(-50%)', zIndex: 2 }),
   galTags:    { position: 'absolute', left: SP2.sm, right: SP2.sm, bottom: SP2.sm, ...UI2.rowBetween(SP2.sm), pointerEvents: 'none' },
   galHidden:  { opacity: 0, pointerEvents: 'none' },   // preview images not selected: kept loaded, just not shown
-  galThumbs:  { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: SP2.sm, marginTop: SP2.md },
-  galThumb:   (on) => ({ ...UI2.photoTile, aspectRatio: '1 / 1', borderRadius: R2.lg, padding: 0, border: 'none', cursor: 'pointer', ...(on ? { boxShadow: SH2.thumbSelected } : {}) }),
-  galAdd:     { ...UI2.addTile(false), aspectRatio: '1 / 1', height: 'auto', borderRadius: R2.lg },
+  // thumb row (user 2026-12-03): 4:3 thumbs (square ones were too big) · SP2.md gap so the selected ring (SH2.thumbSelected) never touches a neighbour
+  galThumbs:  { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: SP2.md, marginTop: SP2.md },
+  galThumb:   (on) => ({ ...UI2.photoTile, aspectRatio: '4 / 3', borderRadius: R2.lg, padding: 0, border: 'none', cursor: 'pointer', ...(on ? { boxShadow: SH2.thumbSelected } : {}) }),
+  galAdd:     { ...UI2.addTile(false), aspectRatio: '4 / 3', height: 'auto', borderRadius: R2.lg },
   galHint:    { ...UI2.text.meta, marginTop: SP2.md },
 
   // Location Preview — live map (or a note until the address is filled) + navy GPS band
@@ -171,7 +172,7 @@ export function AddPropertyHeader({ subtitle, mainTab, onMainTab, unitLocked, un
 
 // ── Upload slot: empty = dashed add tile (click or drop) · picked = photo / video tile + remove ──
 // onFile(file) = one file (video) · onFiles(files) = image slots: several picked / dropped at once → AddNewProperty spreads them over the free slots
-function UploadSlot({ onFile, onFiles, onRemove, preview, height, isVideo = false, isThumb = false, title, hint }) {
+function UploadSlot({ onFile, onFiles, onRemove, preview, height, isVideo = false, isThumb = false, title, hint, accept, icon }) {
   const ref = useRef();
   const [drag, setDrag] = useState(false);
   const pick = () => ref.current.click();
@@ -181,7 +182,7 @@ function UploadSlot({ onFile, onFiles, onRemove, preview, height, isVideo = fals
     if (onFiles) onFiles(files); else onFile(files[0]);
   };
   const input = (
-    <input ref={ref} type="file" accept={isVideo ? 'video/mp4,video/quicktime' : 'image/jpeg,image/png'} style={S.hidden}
+    <input ref={ref} type="file" accept={accept || (isVideo ? 'video/mp4,video/quicktime' : 'image/jpeg,image/png')} style={S.hidden}
       multiple={!!onFiles} onChange={e => { take(e.target.files); e.target.value = ''; }} />
   );
   const dropProps = {
@@ -214,7 +215,7 @@ function UploadSlot({ onFile, onFiles, onRemove, preview, height, isVideo = fals
           <i className="ti ti-photo-plus" style={S.thumbIcon} aria-hidden="true" />
         ) : (
           <>
-            <i className={`ti ${isVideo ? 'ti-video' : 'ti-cloud-upload'}`} style={S.slotIcon} aria-hidden="true" />
+            <i className={`ti ${icon || (isVideo ? 'ti-video' : 'ti-cloud-upload')}`} style={S.slotIcon} aria-hidden="true" />
             <span style={S.slotTitle}>{title}</span>
             <span style={S.slotHint}>{hint}</span>
           </>
@@ -225,12 +226,32 @@ function UploadSlot({ onFile, onFiles, onRemove, preview, height, isVideo = fals
 }
 
 // ── Image gallery (design option E) ──────────────────────────────────────────
+// Two sizes, same parts + behaviour:
+//   'md' (default) — Property "Upload Property Image": 4:3 preview, standard round arrows, gaps SP2.sm / SP2.md
+//   'sm' (mini)    — narrow side columns (Unit "Floor Plan", user 2026-12-03): shorter 16:10 preview, one radius step down,
+//                    arrows = the small white round button of the photo × (UI2.photoRemove). Thumb row keeps the SAME gaps +
+//                    radius as 'md' — tighter gaps made the selected ring touch its neighbours ("tiles stick to each other")
+const GAL = {
+  md: { preview: S.galPreview, empty: S.galEmpty, arrow: S.galArrow, thumbs: S.galThumbs, thumb: S.galThumb, add: S.galAdd, hint: S.galHint },
+  sm: {
+    preview: { ...S.galPreview, aspectRatio: '16 / 10', borderRadius: R2.lg },
+    empty:   (drag) => ({ ...S.galEmpty(drag), aspectRatio: '16 / 10', borderRadius: R2.lg }),
+    arrow:   (side) => ({ ...UI2.photoRemove, top: '50%', right: 'auto', [side]: SP2.xs, transform: 'translateY(-50%)', zIndex: 2 }),
+    thumbs:  S.galThumbs,
+    thumb:   S.galThumb,
+    add:     S.galAdd,
+    hint:    S.galHint,
+  },
+};
 // The 4 image slots AddNewProperty keeps (main = cover, thumb 1–3) shown as one gallery: the selected image large (4:3)
 // with ‹ › arrows, Cover + 1 / N tags and ×; the images as square thumbs underneath (click = show it) + an add tile while
 // there is room. Click the large image = replace it (several files: the rest go into the empty slots); drop = add.
 const IMAGE_SLOTS = 4;
 // memo: redraws only when its images change — not on every keystroke in the form (actions are stable, from AddNewProperty)
-const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions }) {
+// optional texts / file types (Unit floor plan reuses it): title · hint · note (line under the thumbs) · accept · coverLabel
+const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions, title = 'Upload Main Image', hint = 'Select up to 4 images · JPG, PNG (Max 5MB)',
+  note = 'JPG, PNG (Max 5MB)', accept = 'image/jpeg,image/png', coverLabel = 'Cover', size = 'md' }) {
+  const G = GAL[size] || GAL.md;
   const prevs = [mainPrev, ...thumbPrevs];
   const filled = prevs.map((p, i) => (p ? i : null)).filter(i => i !== null);
   const [sel, setSel] = useState(0);
@@ -252,7 +273,7 @@ const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions 
   });
 
   const input = (
-    <input ref={ref} type="file" multiple accept="image/jpeg,image/png" style={S.hidden}
+    <input ref={ref} type="file" multiple accept={accept} style={S.hidden}
       onChange={e => { take(target.current, e.target.files); e.target.value = ''; }} />
   );
 
@@ -260,10 +281,10 @@ const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions 
     return (
       <>
         {input}
-        <button type="button" className="un2-raise" style={S.galEmpty(drag)} onClick={() => open(0)} aria-label="Upload images" {...dropProps(0)}>
+        <button type="button" className="un2-raise" style={G.empty(drag)} onClick={() => open(0)} aria-label="Upload images" {...dropProps(0)}>
           <i className="ti ti-cloud-upload" style={S.slotIcon} aria-hidden="true" />
-          <span style={S.slotTitle}>Upload Main Image</span>
-          <span style={S.slotHint}>Select up to 4 images · JPG, PNG (Max 5MB)</span>
+          <span style={S.slotTitle}>{title}</span>
+          <span style={S.slotHint}>{hint}</span>
         </button>
       </>
     );
@@ -273,7 +294,7 @@ const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions 
     <>
       {input}
       <div style={S.slotWrap}>
-        <div className="un2-zoom" style={S.galPreview} onClick={() => open(cur)} title="Replace" {...dropProps(firstEmpty >= 0 ? firstEmpty : cur)}>
+        <div className="un2-zoom" style={G.preview} onClick={() => open(cur)} title="Replace" {...dropProps(firstEmpty >= 0 ? firstEmpty : cur)}>
           {/* every picked image stays mounted (decoded once) and only the selected one is visible → switching is
               instant; swapping one <img src> made the browser re-decode a full-size camera photo on every click */}
           {filled.map(i => (
@@ -283,31 +304,31 @@ const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions 
         </div>
         {filled.length > 1 && (
           <>
-            <button type="button" style={S.galArrow('left')} onClick={() => step(-1)} aria-label="Previous image"><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-            <button type="button" style={S.galArrow('right')} onClick={() => step(1)} aria-label="Next image"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
+            <button type="button" style={G.arrow('left')} onClick={() => step(-1)} aria-label="Previous image"><i className="ti ti-chevron-left" aria-hidden="true" /></button>
+            <button type="button" style={G.arrow('right')} onClick={() => step(1)} aria-label="Next image"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
           </>
         )}
         <div style={S.galTags}>
-          {cur === 0 ? <span style={UI2.photoTagGlass}>Cover</span> : <span />}
+          {cur === 0 ? <span style={UI2.photoTagGlass}>{coverLabel}</span> : <span />}
           <span style={UI2.photoTagGlass}>{pos + 1} / {filled.length}</span>
         </div>
         <button type="button" style={S.remove} onClick={() => remove(cur)} title="Remove" aria-label="Remove image">
           <i className="ti ti-x" aria-hidden="true" />
         </button>
       </div>
-      <div style={S.galThumbs}>
+      <div style={G.thumbs}>
         {filled.map(i => (
-          <button key={i} type="button" style={S.galThumb(i === cur)} onClick={() => setSel(i)} aria-label={`Show image ${filled.indexOf(i) + 1}`} aria-pressed={i === cur}>
+          <button key={i} type="button" style={G.thumb(i === cur)} onClick={() => setSel(i)} aria-label={`Show image ${filled.indexOf(i) + 1}`} aria-pressed={i === cur}>
             <img src={prevs[i]} alt="" style={UI2.photoMedia} />
           </button>
         ))}
         {firstEmpty >= 0 && (
-          <button type="button" className="un2-raise" style={S.galAdd} onClick={() => open(firstEmpty)} aria-label="Add images" {...dropProps(firstEmpty)}>
+          <button type="button" className="un2-raise" style={G.add} onClick={() => open(firstEmpty)} aria-label="Add images" {...dropProps(firstEmpty)}>
             <i className="ti ti-plus" style={S.thumbIcon} aria-hidden="true" />
           </button>
         )}
       </div>
-      <p style={S.galHint}>{filled.length} of {IMAGE_SLOTS} images · JPG, PNG (Max 5MB)</p>
+      <p style={G.hint}>{filled.length} of {IMAGE_SLOTS} images · {note}</p>
     </>
   );
 });
@@ -1144,7 +1165,7 @@ function BankExisting({ existingId, onChange, bank }) {
   );
 }
 
-function BankNew({ data, onChange, bank }) {
+function BankNew({ data, onChange, bank, nicknamePlaceholder = 'e.g. Main Op Account' }) {
   const upd = patch => onChange({ ...data, ...patch });
   const text = (key, label, placeholder, type = 'text') => (
     <FormField label={label}>
@@ -1154,7 +1175,7 @@ function BankNew({ data, onChange, bank }) {
   return (
     <Grid layout="two" as="div" style={BK.fields}>
       {text('bankName', 'Bank Name *', 'e.g. Chase Manhattan')}
-      {text('nickname', 'Account Nickname *', 'e.g. Main Op Account')}
+      {text('nickname', 'Account Nickname *', nicknamePlaceholder)}
       {text('accountNumber', 'Account Number *', 'Enter account number', 'password')}
       {text('routing', 'Routing / IFSC Number *', 'e.g. 021000021')}
       <FormField label="Account Type">
@@ -1332,3 +1353,6 @@ export function SavePropertyV2({ propName, onAddUnit, onNoUnits, isLandlord }) {
     </PanelModal>
   );
 }
+
+// ── Shared with the Unit tab (UnitTabsV2.jsx): the SAME styles + pieces, so unit and property look identical ──
+export { S as ADD_S, AM, OW, BK, UploadSlot, ImageGallery, OwnerFields, BankVoidedCheck, BankExisting, BankNew, OWNER_STATUS, BANK_MODES, BANK_STATUS, BANK_ICON_FIX };

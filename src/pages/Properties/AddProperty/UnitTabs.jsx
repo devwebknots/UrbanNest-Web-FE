@@ -2077,3 +2077,11 @@ export default function UnitTabContent({ subTab, unit, onChange, propName, propT
     </div>
   );
 }
+
+// Shared with the v2 Unit tab (UnitTabsV2.jsx) — the same option lists / defaults, one source.
+export {
+  UNIT_TYPE_OPTIONS, OWNERSHIP_TYPE_OPTIONS as UNIT_OWNERSHIP_TYPE_OPTIONS, LEASE_TYPE_OPTIONS, MANAGEMENT_MODEL_OPTIONS,
+  ROOM_TYPE_OPTIONS, BATH_TYPE_OPTIONS, UNIT_SERVICES, MOCK_EXISTING_ACCOUNTS as UNIT_EXISTING_ACCOUNTS,
+  ACCOUNT_TYPE_OPTIONS as UNIT_ACCOUNT_TYPE_OPTIONS, UNIT_ACCOUNT_CATEGORIES, MAX_UNIT_IMAGES, MAX_UNIT_VIDEOS,
+  emptyUnitAccountState, emptyUnitReserveExtras,
+};
