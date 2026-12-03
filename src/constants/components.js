@@ -593,6 +593,48 @@ UI2.stepForm = {
 // long step lists (5+): the step column scrolls by itself; xs inset so the current step's halo isn't clipped
 UI2.stepForm.stepsScroll = { ...UI2.stepForm.steps, minHeight: 0, overflowY: 'auto', paddingLeft: SP2.xs, marginLeft: -SP2.xs, paddingBottom: LAYOUT2.pageBottom };
 
+// Navy sidebar brand block (house logo · "UrbanNest" · caps sub line) — NavF, NavPM, Verify Ownership side column
+//   <div style={UI2.sidebarBrand.logo}><img style={UI2.sidebarBrand.mark} /><div><div style={UI2.sidebarBrand.name}>UrbanNest</div>
+//     <div style={UI2.sidebarBrand.sub}>Landlord Portal</div></div></div>
+UI2.sidebarBrand = {
+  logo: { ...UI2.row(SP2.sm), padding: pad(SP2.xl, SP2.lg), cursor: 'pointer', flexShrink: 0 },
+  mark: { height: SZ2.icon.md, width: 'auto', aspectRatio: SZ2.brandLogoRatio, flexShrink: 0, display: 'block' },
+  name: { ...T2.brandTitle, lineHeight: LH2.tight, letterSpacing: LS2.snug },
+  sub:  { ...T2.eyebrow, color: C2.sidebarTextMuted, marginTop: SP2.xs },
+};
+
+// Navy sidebar promo at the bottom — building photo bleeding up behind the column (masked) + frosted copy panel.
+// NavF, NavPM, Verify Ownership side column. Pass the photo: UI2.sidebarPromo.photo(sidebarBuilding)
+//   <div style={UI2.sidebarPromo.wrap}>
+//     <div style={UI2.sidebarPromo.photo(img)} aria-hidden="true" />
+//     <div style={UI2.sidebarPromo.copy}><div style={UI2.sidebarPromo.glass} aria-hidden="true" />
+//       <div style={UI2.sidebarPromo.title}>…</div><div style={UI2.sidebarPromo.text}>…</div></div>
+//   </div>
+UI2.sidebarPromo = {
+  wrap:  { position: 'relative', flexShrink: 0, display: 'flex', flexDirection: 'column' },
+  photo: (img) => ({
+    width: '100%', aspectRatio: SZ2.promoPhotoRatio, flexShrink: 0,
+    marginTop: -SZ2.promoBleed, marginBottom: -SZ2.promoOverlap,
+    backgroundImage: `${G2.sidebarPromoPhotoScrim}, url(${img})`,
+    backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat',
+    WebkitMaskImage: G2.sidebarPromoPhotoMask, maskImage: G2.sidebarPromoPhotoMask,
+    pointerEvents: 'none',
+  }),
+  copy:  { position: 'relative', padding: pad(SP2.xl, SP2.lg, SP2.xl) },
+  glass: {
+    ...UI2.darkGlass,
+    position: 'absolute', left: 0, right: 0, top: -SZ2.promoGlassBleed, bottom: 0,
+    WebkitMaskImage: G2.sidebarPromoGlassMask, maskImage: G2.sidebarPromoGlassMask,
+    pointerEvents: 'none',
+  },
+  title: {
+    position: 'relative',
+    fontFamily: F2.heading, fontSize: FS2.xl, fontWeight: FW2.semibold, color: C2.white,
+    lineHeight: LH2.tight, letterSpacing: LS2.snug, marginBottom: SP2.sm,
+  },
+  text:  { position: 'relative', fontSize: FS2.sm, lineHeight: LH2.body, color: C2.onDark.textMuted, marginBottom: SP2.xl },
+};
+
 // ── POP-UP CONTENT (PanelModal — the standard pop-up, user 2026-12-01) — one source for the text + spacing of every pop-up:
 //   heading 18 (the sheet) → 16 → content · sections: 20 + hairline + 20 · section heading 16 → 16 → content ·
 //   rows / paragraphs 12 apart · row title 14 semibold → 4 → description 12 grey

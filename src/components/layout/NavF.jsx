@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, LS2, T2, SP2, SZ2, MOTION2, pad, UI2 } from '../../constants';
+import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, T2, SP2, SZ2, MOTION2, pad, UI2 } from '../../constants';
 import sidebarBuilding from '../../assets/landlord/sidebar-building.jpg';
 import brandLogo from '../../assets/brand/urban-nest-logo.png';
 
@@ -52,10 +52,10 @@ const S = {
     display: 'flex', flexDirection: 'column', background: G2.sidebar, fontFamily: F2.body,
     overflowY: 'auto', overflowX: 'hidden',
   },
-  logo:     { ...UI2.row(SP2.sm), padding: pad(SP2.xl, SP2.lg), cursor: 'pointer', flexShrink: 0 },
-  logoMark: { height: SZ2.icon.md, width: 'auto', aspectRatio: SZ2.brandLogoRatio, flexShrink: 0, display: 'block' },
-  logoName: { ...T2.brandTitle, lineHeight: LH2.tight, letterSpacing: LS2.snug },
-  logoSub:  { ...T2.eyebrow, color: C2.sidebarTextMuted, marginTop: SP2.xs },
+  logo:     UI2.sidebarBrand.logo,   // shared brand block (constants/components.js)
+  logoMark: UI2.sidebarBrand.mark,
+  logoName: UI2.sidebarBrand.name,
+  logoSub:  UI2.sidebarBrand.sub,
   // position + zIndex keep nav items above the promo photo, which bleeds up behind them
   list:     { position: 'relative', zIndex: 1, padding: pad(0, SP2.md), display: 'flex', flexDirection: 'column', gap: SP2.xxs },
   item: (active, hovered) => ({
@@ -105,28 +105,13 @@ const S = {
   // Promo: the photo is shown whole at its natural aspect (full sidebar width, no zoom).
   // It bleeds up behind the nav (masked to transparent → no seam) and its base slides under
   // the copy, which sits on a frosted glass panel whose blur fades in.
-  promo: { position: 'relative', flexShrink: 0, display: 'flex', flexDirection: 'column' },
-  promoPhoto: {
-    width: '100%', aspectRatio: SZ2.promoPhotoRatio, flexShrink: 0,
-    marginTop: -SZ2.promoBleed, marginBottom: -SZ2.promoOverlap,
-    backgroundImage: `${G2.sidebarPromoPhotoScrim}, url(${sidebarBuilding})`,
-    backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat',
-    WebkitMaskImage: G2.sidebarPromoPhotoMask, maskImage: G2.sidebarPromoPhotoMask,
-    pointerEvents: 'none',
-  },
-  promoCopy: { position: 'relative', padding: pad(SP2.xl, SP2.lg, SP2.xl) },
-  promoGlass: {
-    ...UI2.darkGlass,
-    position: 'absolute', left: 0, right: 0, top: -SZ2.promoGlassBleed, bottom: 0,
-    WebkitMaskImage: G2.sidebarPromoGlassMask, maskImage: G2.sidebarPromoGlassMask,
-    pointerEvents: 'none',
-  },
-  promoTitle: {
-    position: 'relative',
-    fontFamily: F2.heading, fontSize: FS2.xl, fontWeight: FW2.semibold, color: C2.white,
-    lineHeight: LH2.tight, letterSpacing: LS2.snug, marginBottom: SP2.sm,
-  },
-  promoText:  { position: 'relative', fontSize: FS2.sm, lineHeight: LH2.body, color: C2.onDark.textMuted, marginBottom: SP2.xl },
+  // Promo — shared building photo + frosted copy panel (UI2.sidebarPromo, constants/components.js)
+  promo:      UI2.sidebarPromo.wrap,
+  promoPhoto: UI2.sidebarPromo.photo(sidebarBuilding),
+  promoCopy:  UI2.sidebarPromo.copy,
+  promoGlass: UI2.sidebarPromo.glass,
+  promoTitle: UI2.sidebarPromo.title,
+  promoText:  UI2.sidebarPromo.text,
   addBtn:     { ...UI2.btn.primary, position: 'relative', width: '100%', minHeight: SZ2.control.lg, borderRadius: R2.pill },   // type comes from the shared button style
 };
 

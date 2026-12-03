@@ -129,6 +129,8 @@ export const SZ2 = {
   authFormWide: 520,                            // form column on the wider form side (layout wideRight — sign-up)
   authHeroMin: 480,
   authFit: { w: 0.78, h: 0.72 },               // the card never takes more than 78% of the window's width / 72% of its height — larger → scaled down as a whole (sizes inside unchanged)
+  inviteCard: { w: '75vw', max: 1000, maxH: '90vh', side: 300 },   // Verify Ownership card — same size as the v1 page: 75% of the window, 1000 max, 90% high max · 300 side column
+  otpCell: { w: 44, h: 52 },                   // one digit box of the 6-digit code input (OtpInput)
   authFitTall: { w: 0.78, h: 0.84 },           // same for a tall form (sign-up): a bit more of the height (still a clear margin top + bottom), so it isn't scaled down as hard
   // Persona Select (photo cards): card width · height · thumbnail in the fanned "Add a role" stack · selected-role thumb in the action bar
   personaCard: { w: 168, h: 220, fan: 40, barThumb: 36 },   // barThumb = selected-role photo in the action row

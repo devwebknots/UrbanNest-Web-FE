@@ -27,6 +27,15 @@ export const TEST_VARIABLES = {
   // Step 5 (Additional Services) is optional already — nothing to bypass
   BYPASS_ORG_STEP_6_PAYMENT:     false,   // card details + save             → Step 7
   BYPASS_ORG_STEP_7_SUBMIT:      false,   // real submit                     → "submitted" screen only (nothing is sent)
+
+  // Verify Ownership invite page  (/verify-ownership?token=…)
+  // true = the invite-link check is skipped (any token, or none, works) and sample invite data is shown;
+  //        Submit / OTP / Resend send nothing and just move to the next screen (OTP: no code needed).
+  BYPASS_VERIFY_OWNERSHIP: true,
+  // only used while the switch above is true:
+  VERIFY_OWNERSHIP_TEST_SCENARIO: 'NEW_USER',  // 'NEW_USER' | 'EXISTING_USER' | 'PENDING_LANDLORD' | 'EXISTING_LANDLORD'
+  VERIFY_OWNERSHIP_TEST_SCREEN:   'FORM',      // 'FORM' | 'OTP' (NEW_USER only) | 'DONE' | 'LOADING'
+                                               // | 'TOKEN_INVALID' | 'TOKEN_EXPIRED' | 'TOKEN_ALREADY_USED'
 };
 
 // master switch → the switches it covers (by name prefix)
@@ -41,4 +50,10 @@ export function bypass(name) {
   }
   if (TEST_VARIABLES[name] === true) return true;
   return Object.keys(MASTERS).some(m => TEST_VARIABLES[m] === true && name.startsWith(MASTERS[m]));
+}
+
+// For non-true/false test settings (e.g. which sample scenario to show). Development only, like bypass().
+export function testValue(name) {
+  if (process.env.NODE_ENV !== 'development') return undefined;
+  return TEST_VARIABLES[name];
 }

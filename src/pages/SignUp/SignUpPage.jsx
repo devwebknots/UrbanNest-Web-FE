@@ -9,8 +9,8 @@
 
 import { useState } from "react";
 import { Grid, AuthShell, AUTH, AUTH_INTRO, introAt, formIntro, GoogleLogo, AppleLogo } from '../../components/layout';
-import { FormField, IconField, FIELD2, TextLink, Checkbox } from '../../components/ui';
-import { C2, G2, TONES2, FS2, FW2, LH2, SP2, SZ2, T2, UI2 } from '../../constants';
+import { FormField, IconField, FIELD2, TextLink, Checkbox, PasswordMeter } from '../../components/ui';
+import { C2, TONES2, FS2, FW2, LH2, SP2, SZ2, T2, UI2 } from '../../constants';
 import heroArt from '../../assets/landlord/signup-hero.jpg';   // night-blue sky over a lit house + trees (Downloads/image 123.png, resized to 1600px)
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
@@ -22,7 +22,6 @@ const PERKS = [
 ];
 const FOOT_LINKS = ['Privacy Policy', 'Security', 'Terms of Service'];
 const FORM_GAP = SP2.md;   // row gap inside the form
-const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Good', 'Strong'];
 // The photo: framed on the house (55% across); the leaves fall from its two tree crowns (fractions of the photo)
 const HERO_POSITION = '55% center';
 const LEAF_SOURCE = {
@@ -35,11 +34,6 @@ const LEAF_SOURCE = {
 };
 
 const S = {
-  // photo side — perks: plain rows under the subtitle (no glass, like the design)
-  perks:     { ...UI2.stack(SP2.md) },
-  perk:      { ...UI2.row(SP2.md) },
-  perkIcon:  { ...UI2.iconBox(SZ2.icon.sm, { soft: C2.onDark.surfaceHover, strong: C2.white }) },
-  perkText:  { ...UI2.text.title, color: C2.white },
   // form side
   step:      { ...UI2.pill(TONES2.primary), alignSelf: 'flex-start' },
   head:      { ...UI2.stack(SP2.sm), alignItems: 'flex-start' },
@@ -48,12 +42,6 @@ const S = {
   form:      { ...UI2.stack(FORM_GAP) },
   pair:      { columnGap: SP2.lg, rowGap: SP2.md },          // two fields side by side
   field:     { ...UI2.stack(SP2.xs) },                        // field + its hint / error / meter
-  readOnly:  { background: C2.fieldReadOnly },
-  // password strength: 4 segments + label (weak = red, then the brand blue — never amber / green)
-  meter:     { ...UI2.row(SP2.sm) },
-  segs:      { display: 'flex', gap: SP2.xs, flex: 1 },
-  seg:       (on, weak) => ({ ...UI2.progressTrack, flex: 1, background: on ? (weak ? G2.errorBar : G2.primaryBar) : C2.surfaceMuted, transition: 'background 0.2s' }),
-  meterText: (weak) => ({ fontSize: FS2.xs, fontWeight: FW2.semibold, lineHeight: LH2.body, color: weak ? C2.errorDark : C2.primary }),
   match:     (ok) => ({ ...UI2.row(SP2.xs), fontSize: FS2.xs, fontWeight: FW2.semibold, lineHeight: LH2.body, color: ok ? C2.primary : C2.errorDark }),
   terms:     { ...UI2.row(SP2.sm), flexWrap: 'wrap', rowGap: SP2.xxs },
   termsText: { ...T2.label, display: 'inline-flex', alignItems: 'center', gap: SP2.xs, flexWrap: 'wrap' },
@@ -61,23 +49,6 @@ const S = {
 
 function FieldError({ children }) {
   return children ? <span style={FIELD2.error} role="alert">{children}</span> : null;
-}
-
-function PasswordStrength({ password }) {
-  if (!password) return null;
-  const score = [
-    password.length >= 8,
-    /[A-Z]/.test(password),
-    /[0-9]/.test(password),
-    /[^A-Za-z0-9]/.test(password),
-  ].filter(Boolean).length;
-  const weak = score <= 1;
-  return (
-    <div style={S.meter}>
-      <div style={S.segs}>{[1, 2, 3, 4].map(i => <span key={i} style={S.seg(i <= score, weak)} />)}</div>
-      <span style={S.meterText(weak)}>{STRENGTH_LABELS[score]}</span>
-    </div>
-  );
 }
 
 // Session 55 — `initialEmail` / `lockEmail`: a co-applicant invited by
@@ -160,10 +131,10 @@ export default function SignUpPage({ onNavigateToLogin, onNavigateToOTP, initial
   const passwordsMatch = form.password === form.confirmPassword;
   const toggleTerms = () => { setAgreedToTerms(p => !p); if (errors.terms) setErrors(prev => ({ ...prev, terms: '' })); };
 
-  const perks = <div style={S.perks}>{PERKS.map(p => (
-    <div key={p.text} style={S.perk}>
-      <span style={S.perkIcon}><i className={`ti ${p.icon}`} aria-hidden="true" /></span>
-      <span style={S.perkText}>{p.text}</span>
+  const perks = <div style={AUTH.perks}>{PERKS.map(p => (
+    <div key={p.text} style={AUTH.perk}>
+      <span style={AUTH.perkIcon}><i className={`ti ${p.icon}`} aria-hidden="true" /></span>
+      <span style={AUTH.perkText}>{p.text}</span>
     </div>
   ))}</div>;
 
@@ -221,7 +192,7 @@ export default function SignUpPage({ onNavigateToLogin, onNavigateToOTP, initial
             <div style={S.field}>
               <IconField icon="ti-mail" type="email" placeholder="john@example.com" value={form.email} onChange={set('email')} autoComplete="email" aria-label="Email address"
                 readOnly={lockEmail} title={lockEmail ? 'This is the email address your invitation was sent to.' : undefined}
-                style={{ ...(lockEmail ? S.readOnly : {}), ...invalid('email') }} />
+                style={{ ...(lockEmail ? FIELD2.readOnly : {}), ...invalid('email') }} />
               <FieldError>{errors.email}</FieldError>
             </div>
           </FormField>
@@ -241,7 +212,7 @@ export default function SignUpPage({ onNavigateToLogin, onNavigateToOTP, initial
             <div style={S.field}>
               <IconField icon="ti-lock" type={showPassword ? 'text' : 'password'} placeholder="Min. 8 characters" value={form.password} onChange={set('password')} autoComplete="new-password" aria-label="Password"
                 trailing={eye(showPassword, () => setShowPassword(p => !p))} style={invalid('password')} />
-              <PasswordStrength password={form.password} />
+              <PasswordMeter password={form.password} />
               <FieldError>{errors.password}</FieldError>
             </div>
           </FormField>

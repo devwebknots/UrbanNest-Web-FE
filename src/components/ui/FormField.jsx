@@ -58,6 +58,8 @@ export const FIELD2 = {
   // holds the icon, an optional one on the right holds a button (e.g. show / hide password)
   // validation: invalid field = red border (spread into the field's style) · message line under the field
   invalid:   { borderColor: C2.errorDark },
+  // locked input (readOnly IconField / input) — same off-white as ReadField
+  readOnly:  { background: C2.fieldReadOnly },
   error:     { display: 'block', fontSize: FS2.xs, lineHeight: LH2.body, color: C2.errorDark },
   iconWrap:  { position: 'relative', minWidth: 0 },
   withIcon:  { paddingLeft: SZ2.field },

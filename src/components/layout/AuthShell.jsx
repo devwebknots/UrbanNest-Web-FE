@@ -115,6 +115,11 @@ export const AUTH = {
   copy:      { ...T2.eyebrow },
   footLinks: { ...UI2.row(SP2.lg), justifyContent: 'center' },
   footLink:  { ...UI2.btn.textLink, color: C2.textSecondary },
+  // photo side — perks: plain rows under the subtitle (heroExtra, no glass) — Sign Up
+  perks:     { ...UI2.stack(SP2.md) },
+  perk:      { ...UI2.row(SP2.md) },
+  perkIcon:  { ...UI2.iconBox(SZ2.icon.sm, { soft: C2.onDark.surfaceHover, strong: C2.white }) },
+  perkText:  { ...UI2.text.title, color: C2.white },
 };
 
 export function GoogleLogo() {
