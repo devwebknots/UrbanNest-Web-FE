@@ -1,0 +1,578 @@
+// src/pages/Properties/AddProperty/AddPropertyV2.jsx
+//
+// ─────────────────────────────────────────────────────────────────────────────
+// VERSION 2 look for the PM "Add New Property" page (/pm-portal/properties/add · /org-portal/properties/add),
+// design Downloads/image 46.png. AddNewProperty.jsx keeps ALL state, validation, API calls and navigation —
+// this file only renders. The Landlord route (/landlord-portal/add-property) still uses the v1 look.
+//
+//   AddPropertyHeader   title (T2.heroHeading) · subtitle (T2.lead) · house picture on the right (assets/pm/add-property-art.png,
+//                       cropped from the design) · Property │ Unit pill tabs (TabBar pill) · sub-tabs (TabBar underline)
+//   PrimaryInfoV2       <Grid wideLeft>
+//                         left : Property Basics · Address Details (SectionCard + CornerArt, v2 form standard)
+//                         right: Upload Property Image (main slot + 3 thumbs) · Upload Property Video · Location Preview
+//   AddressSuggestField Street Address 01 with type-ahead address suggestions (free Photon / OpenStreetMap — demo; Google later),
+//                       list styled as our FilterMenu dropdown (MENU_LIST); a pick fills street · city · state · zip · country
+//   FOOT                footer button styles (Cancel = soft · main = brand)
+//   useGeocode          the address → coordinates lookup the v1 LiveMap used (moved here verbatim, shared by both looks)
+// ─────────────────────────────────────────────────────────────────────────────
+
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo } from 'react';
+import { createPortal } from 'react-dom';
+import { Grid } from '../../../components/layout';
+import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal } from '../../../components/ui';
+import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2 } from '../../../constants';
+import headerArt from '../../../assets/pm/add-property-art.png';
+
+// ── Address → coordinates (OpenStreetMap Nominatim), debounced 900ms — unchanged from the v1 LiveMap ──
+export function useGeocode(address) {
+  const [coords, setCoords] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const timer = useRef(null);
+  const geocode = useCallback(async q => {
+    if (!q || q.length < 5) { setCoords(null); return; }
+    setLoading(true);
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, { headers: { 'Accept-Language': 'en' } });
+      const d = await r.json();
+      if (d?.[0]) setCoords({ lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon) });
+      else setCoords(null);
+    } catch {}
+    setLoading(false);
+  }, []);
+  useEffect(() => { clearTimeout(timer.current); timer.current = setTimeout(() => geocode(address), 900); return () => clearTimeout(timer.current); }, [address, geocode]);
+  const src = coords ? `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lon - 0.012},${coords.lat - 0.012},${coords.lon + 0.012},${coords.lat + 0.012}&layer=mapnik&marker=${coords.lat},${coords.lon}` : null;
+  return { coords, loading, src };
+}
+
+// ── Display copy of a picked photo ─────────────────────────────────────────────
+// Camera photos are 3000–4000px / several MB; the gallery shows them ≈400px wide. The page shows a copy at most
+// PREVIEW_MAX px on its long side (decoded once, light in memory); the ORIGINAL file is still what gets uploaded.
+// Any failure (old browser, odd file) falls back to the original file — same as before.
+const PREVIEW_MAX = 1280;
+export async function makePreviewUrl(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, PREVIEW_MAX / Math.max(bmp.width, bmp.height));
+    if (scale === 1) { bmp.close(); return URL.createObjectURL(file); }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.85));   // webp keeps PNG transparency
+    return URL.createObjectURL(blob || file);
+  } catch {
+    return URL.createObjectURL(file);
+  }
+}
+
+// ── Page-specific layout (tokens only) ──────────────────────────────────────
+const S = {
+  headBlock: UI2.pageHead.block,
+  top:       { position: 'relative' },
+  head:      { ...UI2.stack(SP2.xs), position: 'relative', zIndex: 1 },
+  title:     { ...T2.heroHeading, margin: 0 },
+  sub:       { ...T2.lead, margin: 0 },
+  // house picture on the right of the header (out of the flow — the header keeps its height); left + bottom edges feathered
+  headArt:   {
+    position: 'absolute', right: 0, bottom: 0, height: SZ2.addPropertyArt, width: 'auto', pointerEvents: 'none', borderRadius: R2.xl,
+    WebkitMaskImage: `${G2.heroImageMask}, ${G2.pageWaveMask}`, maskImage: `${G2.heroImageMask}, ${G2.pageWaveMask}`,
+    WebkitMaskComposite: 'source-in', maskComposite: 'intersect',
+  },
+  mainTabs:  { ...UI2.pageHead.next, position: 'relative', zIndex: 1, width: 'fit-content', maxWidth: '100%' },   // Property │ Unit — pill bar as wide as its two tabs
+  subTabs:   { marginTop: SP2.lg },
+
+  col:       UI2.stack(LAYOUT2.gridGap),                     // stacked cards in one column
+  fill:      { flex: 1 },                                    // last card of a column → both columns end on one line
+  body:      { paddingTop: SP2.md },                         // card body under the header line
+  fields:    { columnGap: SP2.lg, rowGap: SP2.lg },          // <Grid two> of form fields
+  req:       { color: C2.errorDark, marginLeft: SP2.xxs },
+
+  // upload slots — UI2.addTile (dashed = empty upload slot) / UI2.photoTile once a file is picked
+  slotWrap:  { position: 'relative', minWidth: 0 },
+  slot:      (h, drag) => ({ ...UI2.addTile(false), height: h, ...(drag ? { borderColor: C2.primary, background: C2.primaryTint } : {}) }),
+  slotIcon:  UI2.addTileIcon,
+  thumbIcon: { ...UI2.addTileIcon, fontSize: FS2.xl },          // small slot: same icon as the Edit Property photo slots
+  small:     { borderRadius: R2.lg },                            // small slots + their photos: one radius step down, neater at this size
+  slotTitle: { ...UI2.text.title, color: C2.primary },
+  slotHint:  { ...UI2.text.meta, textAlign: 'center' },
+  photo:     (h) => ({ ...UI2.photoTile, height: h, cursor: 'pointer' }),
+  // picked video: its own first frame as the tile (no black box) · round white play button · name tag · click = small player pop-up
+  video:     (h) => ({ ...UI2.photoTile, height: h, width: '100%', padding: 0, border: 'none', cursor: 'pointer', display: 'block' }),
+  videoPlay: { ...UI2.carouselArrow(false), position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none' },
+  videoTag:  { position: 'absolute', left: SP2.sm, right: SP2.sm, bottom: SP2.sm, display: 'flex', pointerEvents: 'none' },
+  videoName: { ...UI2.photoTagGlass, ...UI2.truncate, maxWidth: '100%', display: 'block', lineHeight: `${SZ2.photoTagSm}px` },
+  player:    { width: '100%', maxHeight: '60vh', borderRadius: R2.lg, background: C2.navyDeep, display: 'block', outline: 'none' },
+  remove:    { ...UI2.photoRemove, zIndex: 2 },                  // standard small white × on a photo
+  hidden:    { display: 'none' },
+
+  // Image gallery (design option E): 4:3 preview · round arrows · Cover + 1 / N glass tags │ square thumbs, selected = ring
+  galPreview: { ...UI2.photoTile, aspectRatio: '4 / 3', cursor: 'pointer' },
+  galEmpty:   (drag) => ({ ...UI2.addTile(false), aspectRatio: '4 / 3', height: 'auto', ...(drag ? { borderColor: C2.primary, background: C2.primaryTint } : {}) }),
+  galArrow:   (side) => ({ ...UI2.carouselArrow(false), position: 'absolute', top: '50%', [side]: SP2.sm, transform: 'translateY(-50%)', zIndex: 2 }),
+  galTags:    { position: 'absolute', left: SP2.sm, right: SP2.sm, bottom: SP2.sm, ...UI2.rowBetween(SP2.sm), pointerEvents: 'none' },
+  galHidden:  { opacity: 0, pointerEvents: 'none' },   // preview images not selected: kept loaded, just not shown
+  galThumbs:  { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: SP2.sm, marginTop: SP2.md },
+  galThumb:   (on) => ({ ...UI2.photoTile, aspectRatio: '1 / 1', borderRadius: R2.lg, padding: 0, border: 'none', cursor: 'pointer', ...(on ? { boxShadow: SH2.thumbSelected } : {}) }),
+  galAdd:     { ...UI2.addTile(false), aspectRatio: '1 / 1', height: 'auto', borderRadius: R2.lg },
+  galHint:    { ...UI2.text.meta, marginTop: SP2.md },
+
+  // Location Preview — live map (or a note until the address is filled) + navy GPS band
+  // Location Preview: the OpenStreetMap embed as before (same map, same controls) in a rounded photo frame;
+  // coordinates on a light row under it (was a heavy navy band)
+  map:       { ...UI2.photoTile, height: SZ2.mapPreview.h + SP2.huge, background: C2.surfaceMuted },
+  mapFrame:  { border: 'none', display: 'block', width: '100%', height: '100%' },
+  mapNote:   { ...UI2.center, ...UI2.stack(SP2.sm), alignItems: 'center', justifyContent: 'center', height: '100%', padding: pad(0, SP2.xl), textAlign: 'center' },
+  mapPin:    { fontSize: FS2.xxl, color: C2.textMuted },
+  gps:       { ...UI2.row(SP2.md), marginTop: SP2.md, padding: pad(SP2.sm, SP2.md), borderRadius: R2.lg, background: C2.primaryTint },
+  gpsIcon:   UI2.iconBox(SZ2.icon.md, TONES2.primary, { round: true }),
+  gpsLabel:  { ...T2.eyebrow, color: C2.textSecondary },
+  gpsValue:  { ...UI2.text.title, color: C2.navyDeep, fontVariantNumeric: 'tabular-nums' },
+};
+
+// Footer buttons (AddNewProperty keeps the handlers) — light surface: secondary = soft, main = brand. Never faded.
+export const FOOT = {
+  bar:     { ...UI2.row(SP2.sm), justifyContent: 'flex-end', flexWrap: 'wrap' },
+  note:    { ...UI2.row(SP2.xs), ...UI2.text.label, marginRight: 'auto' },
+  cancel:  UI2.btn.soft,
+  main:    (enabled = true) => ({ ...UI2.btn.brand, ...(enabled ? {} : { cursor: 'not-allowed' }) }),
+  done:    UI2.btn.success,
+  icon:    UI2.btnIcon,
+};
+
+// ── Header: title · subtitle · art │ Property / Unit pills │ sub-tabs ──────
+export function AddPropertyHeader({ subtitle, mainTab, onMainTab, unitLocked, unitCount, tabs, subTab, onSubTab, subLabel }) {
+  const mainTabs = [
+    { id: 'property', label: 'Property', icon: 'ti-building' },
+    unitLocked
+      ? { id: 'unit', label: 'Unit', icon: 'ti-lock', count: 'Locked' }
+      : { id: 'unit', label: 'Unit', icon: 'ti-home', count: unitCount > 0 ? unitCount : null },
+  ];
+  return (
+    <section style={S.headBlock}>
+      {/* title + Property │ Unit pills, the house picture on their right (ends on the pills' line, above the sub-tabs) */}
+      <div style={S.top}>
+        <img className="un2-hide-md" src={headerArt} alt="" style={S.headArt} aria-hidden="true" />
+        <div style={S.head}>
+          <h1 style={S.title}>Add New Property</h1>
+          {subtitle && <p style={S.sub}>{subtitle}</p>}
+        </div>
+        <div style={S.mainTabs}>
+          <TabBar ariaLabel="Property or unit" value={mainTab} onChange={onMainTab} tabs={mainTabs} />
+        </div>
+      </div>
+      <div style={S.subTabs}>
+        <TabBar variant="underline" ariaLabel="Form sections" value={subTab} onChange={onSubTab}
+          tabs={tabs.map(t => ({ id: t, label: subLabel(t) }))} />
+      </div>
+    </section>
+  );
+}
+
+// ── Upload slot: empty = dashed add tile (click or drop) · picked = photo / video tile + remove ──
+// onFile(file) = one file (video) · onFiles(files) = image slots: several picked / dropped at once → AddNewProperty spreads them over the free slots
+function UploadSlot({ onFile, onFiles, onRemove, preview, height, isVideo = false, isThumb = false, title, hint }) {
+  const ref = useRef();
+  const [drag, setDrag] = useState(false);
+  const pick = () => ref.current.click();
+  const take = list => {
+    const files = Array.from(list || []);
+    if (!files.length) return;
+    if (onFiles) onFiles(files); else onFile(files[0]);
+  };
+  const input = (
+    <input ref={ref} type="file" accept={isVideo ? 'video/mp4,video/quicktime' : 'image/jpeg,image/png'} style={S.hidden}
+      multiple={!!onFiles} onChange={e => { take(e.target.files); e.target.value = ''; }} />
+  );
+  const dropProps = {
+    onDragOver: e => { e.preventDefault(); setDrag(true); },
+    onDragLeave: () => setDrag(false),
+    onDrop: e => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files); },
+  };
+
+  if (preview) {
+    return (
+      <div style={S.slotWrap}>
+        {input}
+        <div className="un2-zoom" style={{ ...S.photo(height), ...(isThumb ? S.small : {}) }} onClick={pick} title="Replace" {...dropProps}>
+          <img src={preview} alt="" style={UI2.photoMedia} />
+        </div>
+        {onRemove && (
+          <button type="button" style={S.remove} onClick={e => { e.stopPropagation(); onRemove(); }} title="Remove" aria-label="Remove">
+            <i className="ti ti-x" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div style={S.slotWrap}>
+      {input}
+      <button type="button" className="un2-raise" style={{ ...S.slot(height, drag), ...(isThumb ? S.small : {}) }} onClick={pick} aria-label={title || 'Upload image'} {...dropProps}>
+        {isThumb ? (
+          <i className="ti ti-photo-plus" style={S.thumbIcon} aria-hidden="true" />
+        ) : (
+          <>
+            <i className={`ti ${isVideo ? 'ti-video' : 'ti-cloud-upload'}`} style={S.slotIcon} aria-hidden="true" />
+            <span style={S.slotTitle}>{title}</span>
+            <span style={S.slotHint}>{hint}</span>
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
+
+// ── Image gallery (design option E) ──────────────────────────────────────────
+// The 4 image slots AddNewProperty keeps (main = cover, thumb 1–3) shown as one gallery: the selected image large (4:3)
+// with ‹ › arrows, Cover + 1 / N tags and ×; the images as square thumbs underneath (click = show it) + an add tile while
+// there is room. Click the large image = replace it (several files: the rest go into the empty slots); drop = add.
+const IMAGE_SLOTS = 4;
+// memo: redraws only when its images change — not on every keystroke in the form (actions are stable, from AddNewProperty)
+const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions }) {
+  const prevs = [mainPrev, ...thumbPrevs];
+  const filled = prevs.map((p, i) => (p ? i : null)).filter(i => i !== null);
+  const [sel, setSel] = useState(0);
+  const [drag, setDrag] = useState(false);
+  const ref = useRef(null);
+  const target = useRef(null);   // slot the next picked files start at
+  const cur = filled.includes(sel) ? sel : filled[0];
+  const pos = filled.indexOf(cur);
+  const firstEmpty = prevs.findIndex(p => !p);
+
+  const open = start => { target.current = start; ref.current.click(); };
+  const take = (start, list) => { const files = Array.from(list || []); if (files.length) { actions.onImageFiles(start, files); setSel(start); } };
+  const remove = slot => actions.onImageRemove(slot);
+  const step = d => setSel(filled[(pos + d + filled.length) % filled.length]);
+  const dropProps = start => ({
+    onDragOver: e => { e.preventDefault(); setDrag(true); },
+    onDragLeave: () => setDrag(false),
+    onDrop: e => { e.preventDefault(); setDrag(false); take(start, e.dataTransfer.files); },
+  });
+
+  const input = (
+    <input ref={ref} type="file" multiple accept="image/jpeg,image/png" style={S.hidden}
+      onChange={e => { take(target.current, e.target.files); e.target.value = ''; }} />
+  );
+
+  if (!filled.length) {
+    return (
+      <>
+        {input}
+        <button type="button" className="un2-raise" style={S.galEmpty(drag)} onClick={() => open(0)} aria-label="Upload images" {...dropProps(0)}>
+          <i className="ti ti-cloud-upload" style={S.slotIcon} aria-hidden="true" />
+          <span style={S.slotTitle}>Upload Main Image</span>
+          <span style={S.slotHint}>Select up to 4 images · JPG, PNG (Max 5MB)</span>
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {input}
+      <div style={S.slotWrap}>
+        <div className="un2-zoom" style={S.galPreview} onClick={() => open(cur)} title="Replace" {...dropProps(firstEmpty >= 0 ? firstEmpty : cur)}>
+          {/* every picked image stays mounted (decoded once) and only the selected one is visible → switching is
+              instant; swapping one <img src> made the browser re-decode a full-size camera photo on every click */}
+          {filled.map(i => (
+            <img key={i} src={prevs[i]} alt="" decoding="async" aria-hidden={i !== cur}
+              style={{ ...UI2.photoMedia, ...(i === cur ? {} : S.galHidden) }} />
+          ))}
+        </div>
+        {filled.length > 1 && (
+          <>
+            <button type="button" style={S.galArrow('left')} onClick={() => step(-1)} aria-label="Previous image"><i className="ti ti-chevron-left" aria-hidden="true" /></button>
+            <button type="button" style={S.galArrow('right')} onClick={() => step(1)} aria-label="Next image"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
+          </>
+        )}
+        <div style={S.galTags}>
+          {cur === 0 ? <span style={UI2.photoTagGlass}>Cover</span> : <span />}
+          <span style={UI2.photoTagGlass}>{pos + 1} / {filled.length}</span>
+        </div>
+        <button type="button" style={S.remove} onClick={() => remove(cur)} title="Remove" aria-label="Remove image">
+          <i className="ti ti-x" aria-hidden="true" />
+        </button>
+      </div>
+      <div style={S.galThumbs}>
+        {filled.map(i => (
+          <button key={i} type="button" style={S.galThumb(i === cur)} onClick={() => setSel(i)} aria-label={`Show image ${filled.indexOf(i) + 1}`} aria-pressed={i === cur}>
+            <img src={prevs[i]} alt="" style={UI2.photoMedia} />
+          </button>
+        ))}
+        {firstEmpty >= 0 && (
+          <button type="button" className="un2-raise" style={S.galAdd} onClick={() => open(firstEmpty)} aria-label="Add images" {...dropProps(firstEmpty)}>
+            <i className="ti ti-plus" style={S.thumbIcon} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <p style={S.galHint}>{filled.length} of {IMAGE_SLOTS} images · JPG, PNG (Max 5MB)</p>
+    </>
+  );
+});
+
+// ── Video card (memo, same reason) ───────────────────────────────────────────
+// Picked video = its own first frame (local preview URL, freed on change / leave) + play button; click = small player pop-up
+const VideoCard = memo(function VideoCard({ videoPrev, videoFile, actions }) {
+  const url = useMemo(() => (videoFile ? URL.createObjectURL(videoFile) : null), [videoFile]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { if (!url) setPlaying(false); }, [url]);
+  return (
+    <SectionCard title="Upload Property Video" subtitle="Add a walkthrough or promotional video" pattern={false}>
+      <div style={S.body}>
+        {videoPrev && url ? (
+          <div style={S.slotWrap}>
+            <button type="button" className="un2-zoom" style={S.video(SZ2.propertyCardPhoto)} onClick={() => setPlaying(true)} aria-label={`Play ${videoPrev}`}>
+              <video src={`${url}#t=0.1`} muted playsInline preload="metadata" style={UI2.photoMedia} aria-hidden="true" />
+              <span style={S.videoPlay} aria-hidden="true"><i className="ti ti-player-play-filled" /></span>
+              <span style={S.videoTag}><span style={S.videoName}>{videoPrev}</span></span>
+            </button>
+            <button type="button" style={S.remove} onClick={actions.onVideoRemove} title="Remove" aria-label="Remove video">
+              <i className="ti ti-x" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <UploadSlot isVideo height={SZ2.propertyCardPhoto} title="Upload Property Video" hint="Support: MP4, MOV (Max 50MB)" onFile={actions.onVideoFile} />
+        )}
+      </div>
+      {playing && url && (
+        <PanelModal layout="photo" icon="ti-video" title="Property Video" subtitle={videoPrev} onClose={() => setPlaying(false)}>
+          <video src={url} controls autoPlay playsInline style={S.player} />
+        </PanelModal>
+      )}
+    </SectionCard>
+  );
+});
+
+// ── Location Preview ─────────────────────────────────────────────────────────
+// Map = the same OpenStreetMap embed (useGeocode → src) with its own zoom / drag / scroll; only the frame + coordinates row are restyled.
+// memo: redraws only when the address changes
+const LocationCard = memo(function LocationCard({ address }) {
+  const { coords, loading, src } = useGeocode(address);
+  const fmt = (v, pos, neg) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
+  return (
+    <SectionCard title="Location Preview" subtitle="Confirm the property location on the map" pattern={false} style={S.fill}>
+      <div style={S.body}>
+        <div style={S.map}>
+          {loading && <div style={S.mapNote}><span style={UI2.text.label}>Finding location...</span></div>}
+          {!loading && src && <iframe title="map" src={src} style={S.mapFrame} loading="lazy" />}
+          {!loading && !src && (
+            <div style={S.mapNote}>
+              <i className="ti ti-map-pin" style={S.mapPin} aria-hidden="true" />
+              <span style={UI2.text.meta}>Fill in address details to preview location</span>
+            </div>
+          )}
+        </div>
+        {coords && (
+          <div style={S.gps}>
+            <span style={S.gpsIcon}><i className="ti ti-gps" aria-hidden="true" /></span>
+            <div style={UI2.minWidth0}>
+              <div style={S.gpsLabel}>GPS Coordinates</div>
+              <div style={S.gpsValue}>{fmt(coords.lat, 'N', 'S')}, {fmt(coords.lon, 'E', 'W')}</div>
+            </div>
+          </div>
+        )}
+      </div>
+    </SectionCard>
+  );
+});
+
+// ── Form helpers (v2 form standard) ──────────────────────────────────────────
+const Label = ({ children, required }) => <>{children}{required && <span style={S.req}>*</span>}</>;
+const Err = ({ msg }) => (msg ? <span style={FIELD2.error}>{msg}</span> : null);
+function TextIn({ value, onChange, placeholder, type = 'text', error, label }) {
+  return (
+    <input className="un2-focus-ring" type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+      aria-label={label || placeholder} style={{ ...FIELD2.input, ...(error ? FIELD2.invalid : {}) }} />
+  );
+}
+
+// ── Street address with suggestions ──────────────────────────────────────────
+// DEMO: free OpenStreetMap search via Photon (photon.komoot.io — no key, built for type-ahead). Swap searchAddress()
+// for the Google Places API later; the picked suggestion shape { street1, city, state, zip, countryCode } stays the same.
+const SUGGEST_MIN = 3;          // characters before searching
+const SUGGEST_DELAY = 350;      // ms after the last keystroke
+const SUGGEST_LIMIT = 6;
+
+async function searchAddress(q, signal) {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${SUGGEST_LIMIT}&lang=en&layer=house&layer=street`;
+  const r = await fetch(url, { signal });
+  const d = await r.json();
+  return (d.features || []).map(ft => {
+    const p = ft.properties || {};
+    const street1 = [p.housenumber, p.street || p.name].filter(Boolean).join(' ');
+    return {
+      street1,
+      city: p.city || p.town || p.village || p.district || p.county || '',
+      state: p.state || '',
+      zip: p.postcode || '',
+      countryCode: (p.countrycode || '').toUpperCase(),
+      country: p.country || '',
+    };
+  }).filter(s => s.street1);
+}
+
+function AddressSuggestField({ value, onChange, onPick, placeholder, error, label }) {
+  const ref = useRef(null);
+  const [items, setItems] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [pos, setPos] = useState(null);
+  const typed = useRef(false);   // only search while the user types (not after a pick / pre-fill)
+
+  useEffect(() => {
+    if (!typed.current || (value || '').trim().length < SUGGEST_MIN) { setItems([]); return undefined; }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      searchAddress(value.trim(), ctrl.signal)
+        .then(list => { setItems(list); setActive(-1); setOpen(list.length > 0); })
+        .catch(() => {});
+    }, SUGGEST_DELAY);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [value]);
+
+  // list is position: fixed under the field (the card clips overflow) — placed like FilterMenu, closes on scroll / resize
+  useLayoutEffect(() => {
+    if (!open || !ref.current) return undefined;
+    const r = ref.current.getBoundingClientRect();
+    setPos({ top: r.bottom + SP2.xs, right: window.innerWidth - r.right, width: r.width });
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [open]);
+
+  const pick = s => { typed.current = false; setOpen(false); setItems([]); onPick(s); };
+  const onKeyDown = e => {
+    if (!open || !items.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => (a + 1) % items.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => (a <= 0 ? items.length - 1 : a - 1)); }
+    else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(items[active]); }
+    else if (e.key === 'Escape') setOpen(false);
+  };
+
+  return (
+    <div ref={ref} style={S.slotWrap}>
+      <input className="un2-focus-ring" value={value} placeholder={placeholder} aria-label={label} autoComplete="off"
+        role="combobox" aria-expanded={open} aria-autocomplete="list"
+        onChange={e => { typed.current = true; onChange(e.target.value); }}
+        onFocus={() => { if (items.length) setOpen(true); }}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        style={{ ...FIELD2.input, ...(error ? FIELD2.invalid : {}) }} />
+      {open && pos && createPortal(
+        <div role="listbox" style={MENU_LIST.menu(pos)}>
+          {items.map((s, i) => (
+            <button key={`${s.street1}-${i}`} type="button" role="option" aria-selected={i === active}
+              style={MENU_LIST.item(i === active, true)}
+              onMouseDown={e => { e.preventDefault(); pick(s); }} onMouseEnter={() => setActive(i)}>
+              <span style={MENU_LIST.tile(i === active)}><i className="ti ti-map-pin" aria-hidden="true" /></span>
+              <span style={{ ...MENU_LIST.label, ...UI2.stack(0) }}>
+                <span style={UI2.truncate}>{s.street1}</span>
+                <span style={{ ...UI2.text.meta, ...UI2.truncate }}>{[s.city, s.state, s.zip, s.country].filter(Boolean).join(', ')}</span>
+              </span>
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+// ── Basic tab ────────────────────────────────────────────────────────────────
+// f = every field value + setter from AddNewProperty (unchanged state); o = option lists;
+// media = { mainPrev, thumbPrevs, videoPrev, actions } — actions never change identity, so the memo cards skip redraws
+export function PrimaryInfoV2({ f, o, errors, media, fullAddr }) {
+  return (
+    <Grid layout="wideLeft" as="div">
+      {/* ── LEFT ── */}
+      <div style={S.col}>
+        <SectionCard title="Property Basics" subtitle="Core details about your property" pattern={false} decoration={<CornerArt />}>
+          <Grid layout="two" as="div" style={{ ...S.fields, ...S.body }}>
+            <FormField label={<Label required>Property Name</Label>}>
+              <TextIn value={f.propName} onChange={f.setPropName} placeholder="e.g. Skyline Heights Plaza" error={errors.propName} label="Property name" />
+              <Err msg={errors.propName} />
+            </FormField>
+            <FormField label={<Label required>Property Type</Label>}>
+              <SelectField label="Property Type" options={o.propertyTypes} value={f.propType} onChange={f.setPropType} placeholder="Select Type" />
+              <Err msg={errors.propType} />
+            </FormField>
+            <FormField label="Property Value (Est.)">
+              <IconField icon="ti-currency-dollar" type="number" value={f.propValue} onChange={e => f.setPropValue(e.target.value)} placeholder="0.00" aria-label="Property value" />
+            </FormField>
+            <FormField label="Build In Year">
+              <TextIn type="number" value={f.buildYear} onChange={f.setBuildYear} placeholder="YYYY" error={errors.buildYear} label="Build in year" />
+              <Err msg={errors.buildYear} />
+            </FormField>
+            <FormField label={<Label required>Ownership Type</Label>}>
+              <SelectField label="Ownership Type" options={o.ownershipTypes} value={f.ownerType} onChange={f.setOwnerType} placeholder="Select Ownership Type" />
+              <Err msg={errors.ownerType} />
+            </FormField>
+            {o.showNodeSelector && (
+              <FormField label={<Label required={o.nodeRequired}>Organisation Node</Label>}>
+                {o.nodeOptions.length
+                  ? <SelectField label="Organisation Node" options={o.nodeOptions} value={f.nodeId} onChange={f.setNodeId} placeholder="Select Node" />
+                  : <ReadField placeholder="No active nodes" icon="ti-chevron-down" />}
+                <Err msg={errors.node} />
+              </FormField>
+            )}
+            <FormField label="Description" full>
+              <textarea className="un2-focus-ring" style={FIELD2.textarea} value={f.desc} onChange={e => f.setDesc(e.target.value)} rows={3}
+                placeholder="Detailed overview of the property's unique value propositions and structural highlights..." aria-label="Description" />
+            </FormField>
+          </Grid>
+        </SectionCard>
+
+        <SectionCard title="Address Details" subtitle="Location and address information" pattern={false} decoration={<CornerArt variant="hill" />} style={S.fill}>
+          <Grid layout="two" as="div" style={{ ...S.fields, ...S.body }}>
+            <FormField label={<Label required>Country</Label>}>
+              <SelectField label="Country" options={o.countries} value={f.country} onChange={v => { f.setCountry(v); f.setState(''); }} placeholder="Select Country" />
+              <Err msg={errors.country} />
+            </FormField>
+            <div />
+            <FormField label={<Label required>Street Address 01</Label>}>
+              <AddressSuggestField value={f.street1} onChange={f.setStreet1} onPick={f.onAddressPick} placeholder="Building No, Street Name" error={errors.street1} label="Street address 01" />
+              <Err msg={errors.street1} />
+            </FormField>
+            <FormField label="Street Address 02">
+              <TextIn value={f.street2} onChange={f.setStreet2} placeholder="Suite, Floor (Optional)" label="Street address 02" />
+            </FormField>
+            <FormField label="Landmark">
+              <TextIn value={f.landmark} onChange={f.setLandmark} placeholder="Near Central Park" label="Landmark" />
+            </FormField>
+            <FormField label={<Label required>City</Label>}>
+              <TextIn value={f.city} onChange={f.setCity} placeholder="New York" error={errors.city} label="City" />
+              <Err msg={errors.city} />
+            </FormField>
+            <FormField label={<Label required>State</Label>}>
+              {f.country
+                ? <SelectField label="State" options={o.states} value={f.state} onChange={f.setState} placeholder="Select State" />
+                : <ReadField placeholder="Select country first" icon="ti-chevron-down" />}
+              <Err msg={errors.state} />
+            </FormField>
+            <FormField label={<Label required>Zipcode</Label>}>
+              <TextIn value={f.zip} onChange={f.setZip} placeholder="10001" error={errors.zip} label="Zipcode" />
+              <Err msg={errors.zip} />
+            </FormField>
+          </Grid>
+        </SectionCard>
+      </div>
+
+      {/* ── RIGHT ── */}
+      <div style={S.col}>
+        <SectionCard title="Upload Property Image" subtitle="Add high-quality images of your property" pattern={false}>
+          <div style={S.body}>
+            <ImageGallery mainPrev={media.mainPrev} thumbPrevs={media.thumbPrevs} actions={media.actions} />
+          </div>
+        </SectionCard>
+
+        <VideoCard videoPrev={media.videoPrev} videoFile={media.videoFile} actions={media.actions} />
+
+        <LocationCard address={fullAddr} />
+      </div>
+    </Grid>
+  );
+}

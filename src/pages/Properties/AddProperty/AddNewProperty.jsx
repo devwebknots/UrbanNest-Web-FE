@@ -17,7 +17,7 @@
  * actual route file — confirm before relying on this in production.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import NavB from '../../../components/layout/NavB';
 import NavF from '../../../components/layout/NavF'; // Session 39
@@ -26,6 +26,11 @@ import { CustomDropdown } from '../../../components/ui';
 import UnitTabContent, { UnitSwitcher, emptyUnit } from './UnitTabs';
 import OwnershipDeclarationModal from '../../../components/common/OwnershipDeclarationModal'; // Session 39
 import { C as LC, F as LF } from '../../Landlord/landlordTokens'; // Session 39 — aliased, this file has its own C/F below
+// Design System v2 look (PM personas only — the Landlord route keeps the v1 look below). Rendering only:
+// every state, validation, API call and navigation stays in this file.
+import { PMPageShell, ImageBackdrop } from '../../../components/layout';
+import { AddPropertyHeader, PrimaryInfoV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
+import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as the other PM v2 headers)
 
 
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8001/api').replace(/\/api\/?$/, '');
@@ -236,22 +241,8 @@ function UploadZone({ onFile, onRemove, preview, height = 150, isVideo = false, 
 }
 
 function LiveMap({ address }) {
-  const [coords, setCoords] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const timer = useRef(null);
-  const geocode = useCallback(async q => {
-    if (!q || q.length < 5) { setCoords(null); return; }
-    setLoading(true);
-    try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, { headers: { 'Accept-Language': 'en' } });
-      const d = await r.json();
-      if (d?.[0]) setCoords({ lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon) });
-      else setCoords(null);
-    } catch {}
-    setLoading(false);
-  }, []);
-  useEffect(() => { clearTimeout(timer.current); timer.current = setTimeout(() => geocode(address), 900); return () => clearTimeout(timer.current); }, [address, geocode]);
-  const src = coords ? `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lon - 0.012},${coords.lat - 0.012},${coords.lon + 0.012},${coords.lat + 0.012}&layer=mapnik&marker=${coords.lat},${coords.lon}` : null;
+  // address → coordinates lookup lives in AddPropertyV2 (useGeocode) — one copy shared by the v1 and v2 looks
+  const { coords, loading, src } = useGeocode(address);
   return (
     <div style={{ background: C.cardBg, borderRadius: 10, border: `1px solid ${C.border}`, overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
       <div style={{ padding: '10px 14px', fontWeight: 700, fontSize: 13, color: C.textPrimary, borderBottom: `1px solid ${C.border}`, fontFamily: F.body }}>Location Preview</div>
@@ -1672,7 +1663,64 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
      }).catch(() => {});
   }, []);
 
-  useEffect(() => { setState(''); }, [country]);
+  // ── PM v2 image slots (main = slot 0, thumb 1–3 = slots 1–3) ────────────────────────────────────────────────
+  // Same files and order as before (mainFile / thumbFiles = the originals that get uploaded). Optimisation only:
+  //   · the page shows a lighter display copy of each photo (makePreviewUrl) instead of the full camera file
+  //   · a slot's old preview is released (revokeObjectURL) when it is replaced / removed, and all of them on leaving
+  //   · the actions never change identity → the memo'd image / video cards don't redraw while you type
+  const slotFilesRef = useRef([null, null, null, null]);   // file each slot holds right now (late previews check it)
+  const slotUrlsRef  = useRef([null, null, null, null]);   // preview URL this page created for each slot
+  const imageActions = useMemo(() => {
+    const IMAGE_TYPES = ['image/jpeg', 'image/png'];
+    const setSlotFile = (slot, file) => {
+      slotFilesRef.current[slot] = file;
+      if (slot === 0) setMainFile(file);
+      else setThumbFiles(p => { const n = [...p]; n[slot - 1] = file; return n; });
+    };
+    const setSlotPreview = (slot, url) => {
+      const old = slotUrlsRef.current[slot];
+      if (old) URL.revokeObjectURL(old);
+      slotUrlsRef.current[slot] = url;
+      if (slot === 0) setMainPrev(url);
+      else setThumbPrevs(p => { const n = [...p]; n[slot - 1] = url; return n; });
+    };
+    return {
+      // several images at once: the clicked slot first, then the empty slots in order (main, thumb 1–3); extras are ignored
+      onImageFiles: (start, files) => {
+        const held = slotFilesRef.current;
+        const order = [start, ...[0, 1, 2, 3].filter(i => i !== start && !held[i])];
+        files.filter(file => IMAGE_TYPES.includes(file.type)).slice(0, order.length).forEach((file, k) => {
+          const slot = order[k];
+          setSlotFile(slot, file);
+          makePreviewUrl(file).then(url => {
+            if (slotFilesRef.current[slot] === file) setSlotPreview(slot, url);
+            else URL.revokeObjectURL(url);   // slot changed meanwhile (removed / replaced)
+          });
+        });
+      },
+      onImageRemove: slot => { setSlotFile(slot, null); setSlotPreview(slot, null); },
+      onVideoFile:   file => { setVideoPrev(file.name); setVideoFile(file); },
+      onVideoRemove: () => { setVideoPrev(null); setVideoFile(null); },
+    };
+  }, []);
+  useEffect(() => () => { slotUrlsRef.current.forEach(u => u && URL.revokeObjectURL(u)); }, []);
+
+  // A country change clears State (as before) — unless an address suggestion just set both: then its State is kept.
+  const pendingStateRef = useRef('');
+  useEffect(() => { setState(pendingStateRef.current); pendingStateRef.current = ''; }, [country]);
+
+  // Street Address suggestion picked (PM v2 look — AddPropertyV2 AddressSuggestField, free OpenStreetMap search for the
+  // demo): fills Street Address 01, City, Zipcode, Country (when it's one of COUNTRY_OPTIONS) and State (when it's in that
+  // country's STATES list). Street Address 02 + Landmark are left to the user.
+  function handleAddressPick(s) {
+    const nextCountry = COUNTRY_OPTIONS.some(c => c.value === s.countryCode) ? s.countryCode : country;
+    const stateMatch = (STATES[nextCountry] || []).find(n => n.toLowerCase() === (s.state || '').toLowerCase()) || '';
+    setStreet1(s.street1);
+    if (s.city) setCity(s.city);
+    if (s.zip) setZip(s.zip);
+    if (nextCountry !== country) { pendingStateRef.current = stateMatch; setCountry(nextCountry); }
+    else if (stateMatch) setState(stateMatch);
+  }
 
   // Phase 1A — Org PM super admins choose the organisation node a new
   // property belongs to. One active root: preselected. Several roots:
@@ -2274,91 +2322,31 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
   setPendingNewUnit(null);
   }
 
-  return (
+  // Design System v2 look for the PM personas (design Downloads/image 46.png); the Landlord route keeps the v1 look.
+  const v2 = !isLandlord;
+
+  const globalStyle = (
+    <style>{`
+      * { box-sizing: border-box; }
+      html, body, #root { height: 100%; overflow: hidden; margin: 0; padding: 0; }
+      .anp-scroll::-webkit-scrollbar { width: 5px; }
+      .anp-scroll::-webkit-scrollbar-track { background: transparent; }
+      .anp-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+    `}</style>
+  );
+
+  // Tab content — the same for both looks, except the Basic tab (v2: PrimaryInfoV2)
+  const tabContent = (
     <>
-      <style>{`
-        * { box-sizing: border-box; }
-        html, body, #root { height: 100%; overflow: hidden; margin: 0; padding: 0; }
-        .anp-scroll::-webkit-scrollbar { width: 5px; }
-        .anp-scroll::-webkit-scrollbar-track { background: transparent; }
-        .anp-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
-      `}</style>
-
-      <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: C.pageBg, fontFamily: F.body }}>
-        {/* Session 39 — NavF/NavB shell swap */}
-        {isLandlord ? <NavF activePage="properties" /> : <NavB activeId="add-new" />}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
-          {/* Session 39 — inline landlord topbar, matching LandlordDashboard.jsx's pattern */}
-          {isLandlord ? (
-            <header style={{ background: LC.topbarBg, borderBottom: `1px solid ${LC.topbarBdr}`, padding: '0 24px', height: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, fontFamily: LF.sans }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: LC.txtPrimary, letterSpacing: 0.1 }}>UrbanNest Landlord</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button style={{ width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: LC.txtSec, cursor: 'pointer', background: 'transparent', border: 'none', fontSize: 16 }} aria-label="Notifications">
-                  <i className="ti ti-bell" />
-                </button>
-                <button style={{ width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: LC.txtSec, cursor: 'pointer', background: 'transparent', border: 'none', fontSize: 16 }} aria-label="Help">
-                  <i className="ti ti-help-circle" />
-                </button>
-                <div style={{ width: 32, height: 32, borderRadius: '50%', background: LC.navBg, color: '#fff', fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {(userName || 'U').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)}
-                </div>
-              </div>
-            </header>
-          ) : (
-            <Header userName={userName} userRole={userRole} />
-          )}
-          <div className="anp-scroll" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-
-            {/* Page header — module title + per-tab page title + subtitle */}
-            <div style={{ padding: `${PAGE_PX}px ${PAGE_PX}px 0`, flexShrink: 0 }}>
-              <h1 style={{ margin: '0 0 4px', fontFamily: F.headline, fontSize: 'clamp(22px, 2.2vw, 28px)', fontWeight: 700, color: C.textPrimary, lineHeight: 1.2 }}>
-                Add New Property
-              </h1>
-              <p style={{ margin: '0 0 10px', fontFamily: F.headline, fontSize: 'clamp(13px, 1.2vw, 15px)', fontWeight: 600, color: C.success }}>
-                {meta.title}
-              </p>
-              {meta.sub && (
-                <p style={{ margin: 0, fontFamily: F.body, fontSize: '13px', color: C.textSec, lineHeight: 1.6, maxWidth: '580px' }}>
-                  {meta.sub}
-                </p>
-              )}
-            </div>
-
-            {/* Main tabs */}
-            <div style={{ background: C.pageBg, margin: `0 ${PAGE_PX}px`, borderBottom: `1px solid ${C.border}`, borderTop: `1px solid ${C.border}`, borderLeft: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}`, borderRadius: '8px 8px 0 0', display: 'flex', alignItems: 'flex-end', gap: 4, paddingTop: 10, flexShrink: 0 }}>
-              {[{ id: 'property', label: 'Property' }, { id: 'unit', label: 'Unit' }].map(tab => {
-                const isA = mainTab === tab.id;
-                const isL = tab.id === 'unit' && unitLocked;
-                return (
-                  <button key={tab.id}
-                    onClick={() => { if (!isL) { setMainTab(tab.id); setSubTab(tab.id === 'property' ? 'Primary Info' : 'Unit/Home Info'); } }}
-                    style={{ padding: '8px 20px', fontSize: 13, fontWeight: 700, borderRadius: '7px 7px 0 0', border: `1.5px solid ${isA ? C.border : 'transparent'}`, borderBottom: isA ? `1.5px solid ${C.cardBg}` : '1.5px solid transparent', background: isA ? C.primary : C.cardBg, color: isA ? '#fff' : isL ? C.textTert : C.textSec, cursor: isL ? 'not-allowed' : 'pointer', marginBottom: -1, fontFamily: F.body, outline: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {tab.label}
-                    {isL && <span style={{ fontSize: 9, padding: '1px 6px', borderRadius: 3, background: 'rgba(0,0,0,0.06)', color: C.textTert }}>LOCKED</span>}
-                    {tab.id === 'unit' && !isL && unitCount > 0 && <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 10, background: 'rgba(255,255,255,0.22)', color: '#fff' }}>{unitCount}</span>}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Sub-tabs */}
-
-            <div style={{ background: C.cardBg, margin: `0 ${PAGE_PX}px`, borderBottom: `1px solid ${C.border}`, borderLeft: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}`, display: 'flex', flexShrink: 0 }}>
-              {currentTabs.map(st => {
-                const isA = subTab === st;
-                return (
-                  <button key={st} onClick={() => setSubTab(st)}
-                    style={{ padding: '10px 16px', fontSize: 13, fontWeight: isA ? 700 : 400, color: isA ? C.primary : C.textSec, background: 'transparent', border: 'none', borderBottom: isA ? `2.5px solid ${C.primary}` : '2.5px solid transparent', cursor: 'pointer', transition: 'all 0.15s', marginBottom: -1, fontFamily: F.body, outline: 'none', whiteSpace: 'nowrap' }}>
-                    {st === 'Primary Info' ? 'Basic' : st}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Tab content */}
-            <div style={{ padding: `20px ${PAGE_PX}px 90px` }}>
-
-              {subTab === 'Primary Info' && (
+              {subTab === 'Primary Info' && (v2 ? (
+                <PrimaryInfoV2
+                  f={{ propName, setPropName, propType, setPropType, propValue, setPropValue, buildYear, setBuildYear, ownerType, setOwnerType, desc, setDesc, nodeId, setNodeId, country, setCountry, street1, setStreet1, street2, setStreet2, landmark, setLandmark, city, setCity, state, setState, zip, setZip, onAddressPick: handleAddressPick }}
+                  o={{ propertyTypes: PROPERTY_TYPE_OPTIONS, ownershipTypes: OWNERSHIP_TYPE_OPTIONS, countries: COUNTRY_OPTIONS, states: stateOptions, nodeOptions, showNodeSelector, nodeRequired }}
+                  errors={errors}
+                  fullAddr={fullAddr}
+                  media={{ mainPrev, thumbPrevs, videoPrev, videoFile, actions: imageActions }}
+                />
+              ) : (
                 <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
                   <div style={{ width: 800, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div style={{ background: C.cardBg, borderRadius: 10, border: `1px solid ${C.border}`, padding: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
@@ -2406,8 +2394,8 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                     <LiveMap address={fullAddr} />
                   </div>
                 </div>
-              )}
-          
+              ))}
+
               {subTab === 'Amenities' && mainTab === 'property' && (
                 <AmenitiesTab selectedAmenities={selectedAmenities} setSelectedAmenities={setSelectedAmenities} propertyAmenities={propertyAmenities} />
               )}
@@ -2454,13 +2442,14 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                 />
               )}  
             
-            </div>
+    </>
+  );
 
-            {/* Footer */}
-
-            <div style={{ position: 'sticky', bottom: 0, background: C.cardBg, borderTop: `1px solid ${C.border}`, padding: `13px ${PAGE_PX}px`, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, zIndex: 10, boxShadow: '0 -2px 8px rgba(0,0,0,0.05)', fontFamily: F.body, marginTop: 'auto' }}>
+  // Footer — same buttons + handlers for both looks; v2 = right-aligned soft Cancel + brand main button
+  const footer = (
+            <div style={v2 ? FOOT.bar : { position: 'sticky', bottom: 0, background: C.cardBg, borderTop: `1px solid ${C.border}`, padding: `13px ${PAGE_PX}px`, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, zIndex: 10, boxShadow: '0 -2px 8px rgba(0,0,0,0.05)', fontFamily: F.body, marginTop: 'auto' }}>
               {subTab === 'Bank Account' && (
-                <div style={{ marginRight: 'auto', display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, color: C.textSec }}>
+                <div style={v2 ? FOOT.note : { marginRight: 'auto', display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, color: C.textSec }}>
                  <i className="ti ti-lock" style={{ fontSize: 13 }} /> Secure Transaction Encryption
                 </div>
               )}
@@ -2475,7 +2464,7 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                 } else {
                     navigate(-1);
                 }
-              }} style={{ padding: '9px 24px', fontSize: 13, fontWeight: 600, background: 'transparent', border: `1.5px solid ${C.borderMed}`, borderRadius: 7, color: C.textSec, cursor: 'pointer', fontFamily: F.body, outline: 'none' }}>Cancel</button>
+              }} className={v2 ? 'un2-btn' : undefined} style={v2 ? FOOT.cancel : { padding: '9px 24px', fontSize: 13, fontWeight: 600, background: 'transparent', border: `1.5px solid ${C.borderMed}`, borderRadius: 7, color: C.textSec, cursor: 'pointer', fontFamily: F.body, outline: 'none' }}>Cancel</button>
               
               {isLastTab && mainTab === 'property' ? (() => {
                 // Session 52 fix: the Ownership tab shows a "must equal 100%"
@@ -2505,14 +2494,14 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                   if (!ownershipOk) { alert(`Total ownership must equal 100% before the property can be saved (currently ${Math.round(ownerTotalPct)}%). Go to the Ownership tab to fix this.`); return; }
                   if (isLandlord) { setPendingDeclarationTarget('property'); setShowDeclaration(true); }
                   else handleSaveProperty();
-                }} disabled={!propBankComplete || saving} title={!ownershipOk ? `Ownership totals ${Math.round(ownerTotalPct)}%, not 100%` : undefined} style={{ padding: '9px 24px', fontSize: 13, fontWeight: 700, background: canSaveProperty ? C.primary : C.borderMed, border: 'none', borderRadius: 7, color: '#fff', cursor: propBankComplete && !saving ? 'pointer' : 'not-allowed', fontFamily: F.body, outline: 'none' }}>
+                }} disabled={!propBankComplete || saving} title={!ownershipOk ? `Ownership totals ${Math.round(ownerTotalPct)}%, not 100%` : undefined} className={v2 ? 'un2-btn' : undefined} style={v2 ? FOOT.main(canSaveProperty) : { padding: '9px 24px', fontSize: 13, fontWeight: 700, background: canSaveProperty ? C.primary : C.borderMed, border: 'none', borderRadius: 7, color: '#fff', cursor: propBankComplete && !saving ? 'pointer' : 'not-allowed', fontFamily: F.body, outline: 'none' }}>
                     {saving ? 'Saving...' : 'Save Property'}
                 </button>
                 );
               })()
                 : mainTab === 'unit' && unitSaved ? (
                     // Session 39 — landlord redirect target
-                    <button onClick={() => navigate(isLandlord ? '/landlord-portal/portfolio' : '/pm-portal/properties')} style={{ padding: '9px 24px', fontSize: 13, fontWeight: 600, background: C.success, border: 'none', borderRadius: 7, color: '#fff', cursor: 'pointer', fontFamily: F.body, outline: 'none' }}>Done</button>
+                    <button onClick={() => navigate(isLandlord ? '/landlord-portal/portfolio' : '/pm-portal/properties')} className={v2 ? 'un2-btn' : undefined} style={v2 ? FOOT.done : { padding: '9px 24px', fontSize: 13, fontWeight: 600, background: C.success, border: 'none', borderRadius: 7, color: '#fff', cursor: 'pointer', fontFamily: F.body, outline: 'none' }}>Done</button>
                 ) : isLastTab && mainTab === 'unit' && !unitSaved ? (                    
                     <button onClick={async () => {
                     // Session 39 — landlord branches to the declaration modal instead
@@ -2717,18 +2706,17 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                     setUnitSaved(true);
                     setSubTab('Unit/Home Info');
                     setPendingNewUnit(null);
-                    }} disabled={!unitBankComplete} style={{ padding: '9px 24px', fontSize: 13, fontWeight: 700, background: unitBankComplete ? C.primary : C.borderMed, border: 'none', borderRadius: 7, color: '#fff', cursor: unitBankComplete ? 'pointer' : 'not-allowed', fontFamily: F.body, outline: 'none' }}>Save Unit & Send Invite</button>
+                    }} disabled={!unitBankComplete} className={v2 ? 'un2-btn' : undefined} style={v2 ? FOOT.main(unitBankComplete) : { padding: '9px 24px', fontSize: 13, fontWeight: 700, background: unitBankComplete ? C.primary : C.borderMed, border: 'none', borderRadius: 7, color: '#fff', cursor: unitBankComplete ? 'pointer' : 'not-allowed', fontFamily: F.body, outline: 'none' }}>Save Unit & Send Invite</button>
                 ) : (
-                 <button onClick={handleNext} style={{ padding: '9px 24px', fontSize: 13, fontWeight: 700, background: C.primary, border: 'none', borderRadius: 7, color: '#fff', cursor: 'pointer', fontFamily: F.body, outline: 'none' }}>
-                    {subTab === 'Primary Info' ? 'Save & Continue' : 'Next →'}
+                 <button onClick={handleNext} className={v2 ? 'un2-btn' : undefined} style={v2 ? FOOT.main() : { padding: '9px 24px', fontSize: 13, fontWeight: 700, background: C.primary, border: 'none', borderRadius: 7, color: '#fff', cursor: 'pointer', fontFamily: F.body, outline: 'none' }}>
+                    {subTab === 'Primary Info' ? 'Save & Continue' : 'Next →'}{v2 && subTab === 'Primary Info' && <i className="ti ti-arrow-right" style={FOOT.icon} aria-hidden="true" />}
                  </button>
               )}
-            </div>    
+            </div>
+  );
 
-          </div>
-        </div>
-      </div>
-
+  const modals = (
+    <>
     {showSaveModal && (
       <SavePropertyModal
         propName={propName}
@@ -2773,6 +2761,121 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (v2) {
+    return (
+      <>
+        {globalStyle}
+        <PMPageShell activeId="add-new" userName={userName} userRole={userRole} animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search properties, units, tenants, work orders…">
+          <AddPropertyHeader
+            subtitle={meta.sub}
+            mainTab={mainTab}
+            onMainTab={id => { const isL = id === 'unit' && unitLocked; if (!isL) { setMainTab(id); setSubTab(id === 'property' ? 'Primary Info' : 'Unit/Home Info'); } }}
+            unitLocked={unitLocked}
+            unitCount={unitCount}
+            tabs={currentTabs}
+            subTab={subTab}
+            onSubTab={setSubTab}
+            subLabel={st => (st === 'Primary Info' ? 'Basic' : st)}
+          />
+          <div>{tabContent}</div>
+          {footer}
+        </PMPageShell>
+        {modals}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {globalStyle}
+
+      <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: C.pageBg, fontFamily: F.body }}>
+        {/* Session 39 — NavF/NavB shell swap */}
+        {isLandlord ? <NavF activePage="properties" /> : <NavB activeId="add-new" />}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+          {/* Session 39 — inline landlord topbar, matching LandlordDashboard.jsx's pattern */}
+          {isLandlord ? (
+            <header style={{ background: LC.topbarBg, borderBottom: `1px solid ${LC.topbarBdr}`, padding: '0 24px', height: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, fontFamily: LF.sans }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: LC.txtPrimary, letterSpacing: 0.1 }}>UrbanNest Landlord</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button style={{ width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: LC.txtSec, cursor: 'pointer', background: 'transparent', border: 'none', fontSize: 16 }} aria-label="Notifications">
+                  <i className="ti ti-bell" />
+                </button>
+                <button style={{ width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: LC.txtSec, cursor: 'pointer', background: 'transparent', border: 'none', fontSize: 16 }} aria-label="Help">
+                  <i className="ti ti-help-circle" />
+                </button>
+                <div style={{ width: 32, height: 32, borderRadius: '50%', background: LC.navBg, color: '#fff', fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {(userName || 'U').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)}
+                </div>
+              </div>
+            </header>
+          ) : (
+            <Header userName={userName} userRole={userRole} />
+          )}
+          <div className="anp-scroll" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+
+            {/* Page header — module title + per-tab page title + subtitle */}
+            <div style={{ padding: `${PAGE_PX}px ${PAGE_PX}px 0`, flexShrink: 0 }}>
+              <h1 style={{ margin: '0 0 4px', fontFamily: F.headline, fontSize: 'clamp(22px, 2.2vw, 28px)', fontWeight: 700, color: C.textPrimary, lineHeight: 1.2 }}>
+                Add New Property
+              </h1>
+              <p style={{ margin: '0 0 10px', fontFamily: F.headline, fontSize: 'clamp(13px, 1.2vw, 15px)', fontWeight: 600, color: C.success }}>
+                {meta.title}
+              </p>
+              {meta.sub && (
+                <p style={{ margin: 0, fontFamily: F.body, fontSize: '13px', color: C.textSec, lineHeight: 1.6, maxWidth: '580px' }}>
+                  {meta.sub}
+                </p>
+              )}
+            </div>
+
+            {/* Main tabs */}
+            <div style={{ background: C.pageBg, margin: `0 ${PAGE_PX}px`, borderBottom: `1px solid ${C.border}`, borderTop: `1px solid ${C.border}`, borderLeft: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}`, borderRadius: '8px 8px 0 0', display: 'flex', alignItems: 'flex-end', gap: 4, paddingTop: 10, flexShrink: 0 }}>
+              {[{ id: 'property', label: 'Property' }, { id: 'unit', label: 'Unit' }].map(tab => {
+                const isA = mainTab === tab.id;
+                const isL = tab.id === 'unit' && unitLocked;
+                return (
+                  <button key={tab.id}
+                    onClick={() => { if (!isL) { setMainTab(tab.id); setSubTab(tab.id === 'property' ? 'Primary Info' : 'Unit/Home Info'); } }}
+                    style={{ padding: '8px 20px', fontSize: 13, fontWeight: 700, borderRadius: '7px 7px 0 0', border: `1.5px solid ${isA ? C.border : 'transparent'}`, borderBottom: isA ? `1.5px solid ${C.cardBg}` : '1.5px solid transparent', background: isA ? C.primary : C.cardBg, color: isA ? '#fff' : isL ? C.textTert : C.textSec, cursor: isL ? 'not-allowed' : 'pointer', marginBottom: -1, fontFamily: F.body, outline: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {tab.label}
+                    {isL && <span style={{ fontSize: 9, padding: '1px 6px', borderRadius: 3, background: 'rgba(0,0,0,0.06)', color: C.textTert }}>LOCKED</span>}
+                    {tab.id === 'unit' && !isL && unitCount > 0 && <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 10, background: 'rgba(255,255,255,0.22)', color: '#fff' }}>{unitCount}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Sub-tabs */}
+
+            <div style={{ background: C.cardBg, margin: `0 ${PAGE_PX}px`, borderBottom: `1px solid ${C.border}`, borderLeft: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}`, display: 'flex', flexShrink: 0 }}>
+              {currentTabs.map(st => {
+                const isA = subTab === st;
+                return (
+                  <button key={st} onClick={() => setSubTab(st)}
+                    style={{ padding: '10px 16px', fontSize: 13, fontWeight: isA ? 700 : 400, color: isA ? C.primary : C.textSec, background: 'transparent', border: 'none', borderBottom: isA ? `2.5px solid ${C.primary}` : '2.5px solid transparent', cursor: 'pointer', transition: 'all 0.15s', marginBottom: -1, fontFamily: F.body, outline: 'none', whiteSpace: 'nowrap' }}>
+                    {st === 'Primary Info' ? 'Basic' : st}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab content */}
+            <div style={{ padding: `20px ${PAGE_PX}px 90px` }}>
+              {tabContent}
+            </div>
+
+            {/* Footer */}
+            {footer}
+
+          </div>
+        </div>
+      </div>
+
+      {modals}
     </>
   );
 }

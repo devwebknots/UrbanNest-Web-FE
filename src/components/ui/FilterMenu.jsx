@@ -59,6 +59,10 @@ const S = {
   empty:  { ...UI2.text.caption, padding: pad(SP2.sm, SP2.sm) },
 };
 
+// The dropdown list look (white panel · 36px rows · icon tile) for other suggestion lists that must match this menu
+// exactly, e.g. the address suggestions under Street Address on PM Add Property. Read-only re-export of S above.
+export const MENU_LIST = { menu: S.menu, item: S.item, tile: S.tile, label: S.label, empty: S.empty };
+
 // STANDARD TOOLBAR TRIGGER — the custom `trigger` for a FilterMenu in a list toolbar (Listings · Approvals ·
 // PM Transactions): icon · label (hidden when narrow) · blue dot when a filter is active · chevron that flips open.
 //   <FilterMenu … triggerStyle={UI2.toolbar.button} trigger={filterTrigger('ti-filter', 'All statuses', !!status)} />

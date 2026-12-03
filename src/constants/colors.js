@@ -476,6 +476,7 @@ export const SH2 = {
   personaSelected: '0 12px 28px -10px rgba(3, 38, 76, 0.32)',   // selected photo card: deep lift only — NO blue ring / halo (user removed it 2026-11-24); the ✓ marks it
   personaHover:    '0 10px 24px -10px rgba(3, 38, 76, 0.3)',
   avatarRing: '0 0 0 3px #FFFFFF, 0 0 0 4px #E2E8F0',
+  thumbSelected: '0 0 0 2px #FFFFFF, 0 0 0 4px #2563EB',   // selected thumbnail under a gallery preview: white gap + primary ring (PM Add Property images)
   dotSuccess: '0 0 0 3px rgba(16, 185, 129, 0.18)',
   miniBarActive: '0 4px 10px -2px rgba(37, 99, 235, 0.45)',
 };
