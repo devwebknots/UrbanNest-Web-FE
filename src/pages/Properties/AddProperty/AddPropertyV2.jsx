@@ -139,6 +139,9 @@ export const FOOT = {
   main:    (enabled = true) => ({ ...UI2.btn.brand, ...(enabled ? {} : { cursor: 'not-allowed' }) }),
   done:    UI2.btn.success,
   icon:    UI2.btnIcon,
+  // tab content area between the sub-tabs and these buttons: grows to the free page height, so the buttons always sit at the
+  // page bottom and a short tab (e.g. Unit Gallery with nothing uploaded) can stretch its cards — tall tabs are unchanged
+  area:    { flex: 1, display: 'flex', flexDirection: 'column' },
 };
 
 // ── Header: title · subtitle · art │ Property / Unit pills │ sub-tabs ──────

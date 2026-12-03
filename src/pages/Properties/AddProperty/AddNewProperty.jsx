@@ -2779,7 +2779,7 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
             onSubTab={setSubTab}
             subLabel={st => (st === 'Primary Info' ? 'Basic' : st)}
           />
-          <div>{tabContent}</div>
+          <div style={FOOT.area}>{tabContent}</div>
           {footer}
         </PMPageShell>
         {modals}

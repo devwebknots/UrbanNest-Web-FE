@@ -18,7 +18,7 @@ import {
   SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, PanelModal, PanelSection, RadioPill, Switch,
   ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, ListRow, MetricBar, TabBar, DataTable,
 } from '../../../components/ui';
-import { C2, SP2, SZ2, UI2, TONES2, GSTOPS2 } from '../../../constants';
+import { C2, SP2, SZ2, UI2, TONES2, GSTOPS2, pad } from '../../../constants';
 import {
   ADD_S as S, AM, OW, BK, ImageGallery, makePreviewUrl, OwnerFields, BankExisting, BankNew, OWNER_STATUS, BANK_MODES, BANK_STATUS, BANK_ICON_FIX,
 } from './AddPropertyV2';
@@ -59,9 +59,23 @@ const U = {
   secHead:   { ...UI2.rowBetween(SP2.md) },
   // gallery tiles
   tiles:     { gap: SP2.md, paddingTop: SP2.md },
+  // videos (max 2): one under the other, SHARING the card height (flex) — the photo side + free space set it, so the two
+  // rectangles never make the row taller than the photos and push the page buttons off screen (user 2026-12-03)
+  vidList:   { ...UI2.stack(SP2.md), paddingTop: SP2.md, flex: 1 },
+  vidWrap:   { ...S.slotWrap, flex: 1, minHeight: SZ2.thumb.h },
+  vidTile:   S.video('100%'),
+  vidAdd:    { ...UI2.addTile(false), flex: 1, height: 'auto', minHeight: SZ2.thumb.h },
+  vidTags:   { ...S.videoTag, ...UI2.rowBetween(SP2.xs) },
   tile:      { ...UI2.photoTile, aspectRatio: '4 / 3', width: '100%', padding: 0, border: 'none', cursor: 'pointer', display: 'block' },
   addTile:   { ...UI2.addTile(false), aspectRatio: '4 / 3', height: 'auto' },
-  vidTags:   { ...S.videoTag, ...UI2.rowBetween(SP2.xs) },
+  addWide:   { ...OW.addTile, flex: 1, width: '100%', padding: pad(SP2.lg, SP2.xl) },   // empty card: full tile = Ownership "Add Stakeholder" (+ padding for the description); flex → fills the card
+  // option C, both empty: the cards grow down to the page footer (no white gap under them) — row, cards and tiles stretch
+  // no inner scroll (user 2026-12-03): the row grows down to the page buttons; tiles are sized so a full gallery still fits
+  fillWrap:  { flex: 1, display: 'flex', flexDirection: 'column' },        // tab area: passes the page height down
+  fillRow:   { flex: 1 },                                                  // the <Grid wideLeft> row (stays a grid — only grows; its cards stretch)
+  fillCard:  { display: 'flex', flexDirection: 'column' },
+  fillBody:  { ...S.body, flex: 1, display: 'flex', flexDirection: 'column' },
+  addDesc:   { ...UI2.text.meta, color: C2.textSecondary, textAlign: 'center' },   // description line in the wide tile
   view:      { ...S.player, objectFit: 'contain' },
   viewWrap:  S.slotWrap,
   viewTag:   { ...S.galTags, justifyContent: 'center' },
@@ -520,14 +534,16 @@ function UnitAmenitiesV2({ unit, onChange, unitAmenities = [] }) {
 // GALLERY — v1 UnitGalleryTab (up to 8 images · 2 videos · remove · open in a viewer with ‹ ›)
 // Tiles = the Basic tab's photo / video tiles; viewer = PanelModal 'photo' (same as the property video player)
 // ═════════════════════════════════════════════════════════════════════════════
+// picked video = a short wide rectangle (user 2026-12-03: "not bulky, just rectangles one under the other") — height = the
+// Property tab's video slot (SZ2.propertyCardPhoto): first frame · round play · name + size glass tags · ×
 function VideoTile({ video, onOpen, onRemove }) {
   return (
-    <div style={S.slotWrap}>
-      <button type="button" className="un2-zoom" style={U.tile} onClick={onOpen} aria-label={`Play ${video.name}`}>
+    <div style={U.vidWrap}>
+      <button type="button" className="un2-zoom" style={U.vidTile} onClick={onOpen} aria-label={`Play ${video.name}`}>
         <video src={`${video.url}#t=0.1`} muted playsInline preload="metadata" style={UI2.photoMedia} aria-hidden="true" />
         <span style={S.videoPlay} aria-hidden="true"><i className="ti ti-player-play-filled" /></span>
         <span style={U.vidTags}>
-          <span style={S.videoName}>{video.name.replace(/\.[^.]+$/, '') || 'Video'}</span>
+          <span style={S.videoName}>{video.name.replace(/.[^.]+$/, '') || 'Video'}</span>
           <span style={UI2.photoTagGlass}>{video.size}</span>
         </span>
       </button>
@@ -556,13 +572,32 @@ function UnitGalleryV2({ unit, onChange }) {
   }
   const copy = usePreviewCopies(images.map(i => i.file));
   const tileSrc = img => (img.file ? copy(img.file) : img.url);   // small copy (as Property); original stays for upload + viewer
+  // add tiles — card empty: ONE full-width tile (OW.addTile, the "Add Stakeholder" empty tile: icon · title · hint), no blank grid;
+  // once something is added: the small dashed tile at the end of the grid (user 2026-12-03 "empty space must not be visible")
+  const pickImages = () => imageInputRef.current.click();
+  const pickVideo  = () => videoInputRef.current.click();
+  // wide tile (empty card): icon · title · short description · file hint (option C, user 2026-12-03: "with some description")
+  const addTile = (wide, icon, title, hint, onClick, desc) => (
+    <button type="button" className="un2-raise" style={wide ? U.addWide : U.addTile} onClick={onClick}>
+      <i className={`ti ${icon}`} style={S.slotIcon} aria-hidden="true" />
+      <span style={S.slotTitle}>{title}</span>
+      {wide && desc && <span style={U.addDesc}>{desc}</span>}
+      {wide && <span style={S.slotHint}>{hint}</span>}
+    </button>
+  );
+  // option C (user 2026-12-03): Photos │ Videos ALWAYS side by side (photos wider, <Grid wideLeft>) — also once files are added,
+  // with smaller tiles to fit, no inner scroll (photos 4 across — max 8 = always two short rows; videos one column, max 2). The row grows to the page footer; an empty card's tile fills it.
   const step = d => setLightbox(l => ({ ...l, index: (l.index + d + images.length) % images.length }));
   const cur = lightbox && (lightbox.type === 'image' ? images[lightbox.index] : videos[lightbox.index]);
 
-  return (
-    <div style={S.col}>
-      <SectionCard title="Photo Gallery" subtitle="Upload interior photos for this unit's listing." pattern={false}
+  const photoCard = (
+      <SectionCard title="Photo Gallery" subtitle="Upload interior photos for this unit's listing." pattern={false} style={U.fillCard}
         action={<span style={U.count}>{images.length} / {MAX_UNIT_IMAGES}</span>}>
+        <input ref={imageInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp" style={S.hidden}
+          onChange={e => { handleImageFiles(e.target.files); e.target.value = ''; }} />
+        {images.length === 0 ? (
+          <div style={U.fillBody}>{addTile(true, 'ti-camera-plus', 'Upload Images', `Up to ${MAX_UNIT_IMAGES} photos · JPG, PNG or WEBP`, pickImages, 'Bright, well-lit photos of every room help this unit stand out in its listing.')}</div>
+        ) : (
         <Grid layout="four" as="div" style={U.tiles}>
           {images.map((img, idx) => (
             <div key={img.id} style={S.slotWrap}>
@@ -574,33 +609,38 @@ function UnitGalleryV2({ unit, onChange }) {
               </button>
             </div>
           ))}
-          {images.length < MAX_UNIT_IMAGES && (
-            <button type="button" className="un2-raise" style={U.addTile} onClick={() => imageInputRef.current.click()}>
-              <input ref={imageInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp" style={S.hidden}
-                onChange={e => { handleImageFiles(e.target.files); e.target.value = ''; }} />
-              <i className="ti ti-camera-plus" style={S.slotIcon} aria-hidden="true" />
-              <span style={S.slotTitle}>Upload Images</span>
-            </button>
-          )}
+          {images.length < MAX_UNIT_IMAGES && addTile(false, 'ti-camera-plus', 'Upload Images', null, pickImages)}
         </Grid>
+        )}
       </SectionCard>
-
-      <SectionCard title="Video(s)" subtitle="Add walkthrough videos of this unit." pattern={false}
+  );
+  const videoCard = (
+      <SectionCard title="Video(s)" subtitle="Add walkthrough videos of this unit." pattern={false} style={U.fillCard}
         action={<span style={U.count}>{videos.length} / {MAX_UNIT_VIDEOS}</span>}>
-        <Grid layout="four" as="div" style={U.tiles}>
+        <input ref={videoInputRef} type="file" accept="video/mp4,video/quicktime,video/webm" style={S.hidden}
+          onChange={e => { handleVideoFile(e.target.files[0]); e.target.value = ''; }} />
+        {videos.length === 0 ? (
+          <div style={U.fillBody}>{addTile(true, 'ti-video-plus', 'Upload Video', `Up to ${MAX_UNIT_VIDEOS} videos · MP4, MOV or WEBM`, pickVideo, 'A short walkthrough lets tenants picture the space before a visit.')}</div>
+        ) : (
+        <div style={U.vidList}>
           {videos.map((v, idx) => (
             <VideoTile key={v.id} video={v} onOpen={() => setLightbox({ type: 'video', index: idx })} onRemove={() => setVideos(prev => prev.filter(x => x.id !== v.id))} />
           ))}
           {videos.length < MAX_UNIT_VIDEOS && (
-            <button type="button" className="un2-raise" style={U.addTile} onClick={() => videoInputRef.current.click()}>
-              <input ref={videoInputRef} type="file" accept="video/mp4,video/quicktime,video/webm" style={S.hidden}
-                onChange={e => { handleVideoFile(e.target.files[0]); e.target.value = ''; }} />
+            // add another: dashed tile, same short height as the video rectangles
+            <button type="button" className="un2-raise" style={U.vidAdd} onClick={pickVideo}>
               <i className="ti ti-video-plus" style={S.slotIcon} aria-hidden="true" />
               <span style={S.slotTitle}>Upload Video</span>
             </button>
           )}
-        </Grid>
+        </div>
+        )}
       </SectionCard>
+  );
+
+  return (
+    <div style={U.fillWrap}>
+      <Grid layout="wideLeft" as="div" style={U.fillRow}>{photoCard}{videoCard}</Grid>
 
       {lightbox && cur && (
         <PanelModal layout="photo" icon={lightbox.type === 'image' ? 'ti-photo' : 'ti-video'}
