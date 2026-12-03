@@ -41,6 +41,9 @@ import nightPhoto from '../../assets/brand/panel-building-night.jpg';
 // Props: layout (above, default 'panel') · title · subtitle · icon · image (own photo) · art (node: 'light' picture) ·
 //        points [{ icon, text }] ('curve') · label (heading of the sheet) · badge (pill) · status (left side of the footer) ·
 //        note (red error, replaces status) · footer (buttons) · long · centerBody (empty states: content centred in the sheet) · onClose · children
+//        compact (opt-in, default false — no existing pop-up changes): SMALL success / confirmation pop-up (SZ2.panelModal.compact):
+//          the layout's side panel (picture + UrbanNest logo) kept but narrow, no least height; the sheet = the old 440px success
+//          card — icon ABOVE the title, footer buttons on the right (give each flex: 1 to share the width) — Add Property "Property Saved"
 // ≤ 760px: side panels drop (un2-modal-media); their title + subtitle show on the sheet instead (un2-panel-title).
 
 const PM = SZ2.panelModal;
@@ -115,6 +118,10 @@ const S = {
   bodyCenter: { display: 'flex', flexDirection: 'column', justifyContent: 'center' },
   foot:     { ...UI2.rowBetween(SP2.md), position: 'relative', flexShrink: 0, flexWrap: 'wrap', padding: pad(SP2.lg, SP2.xxl), borderTop: `${SZ2.hairline}px solid ${C2.divider}` },
   acts:     { ...UI2.row(SP2.sm), marginLeft: 'auto' },
+  // compact (success) pop-up: icon above the title · buttons share the width
+  headCompact:     { position: 'relative', flexShrink: 0, padding: pad(SP2.xxl, SP2.xxl + SZ2.control.md, UI2.popup.contentGap, SP2.xxl) },
+  headIconCompact: { ...UI2.stack(SP2.lg), alignItems: 'flex-start' },
+  actsFull:        { ...UI2.row(SP2.sm), width: '100%', justifyContent: 'flex-end' },   // buttons on the right; a button with flex: 1 still fills the width
   note:     { ...UI2.row(SP2.xs), flex: '1 1 0', minWidth: 0, fontSize: FS2.sm, lineHeight: LH2.body, color: C2.errorDark },
   section:  { display: 'flex', flexDirection: 'column', gap: UI2.popup.contentGap },
 };
@@ -235,12 +242,12 @@ function Brand({ dark }) {
 }
 
 export default function PanelModal({
-  layout = 'panel', title, subtitle, icon, image, art, points = [], label, badge, status, note, footer, long = false, centerBody = false, onClose, children,
+  layout = 'panel', title, subtitle, icon, image, art, points = [], label, badge, status, note, footer, long = false, centerBody = false, compact = false, onClose, children,
 }) {
   const cardRef = useRef(null);
   const pageLeft = usePageLeft();
   useModalChrome(onClose, cardRef);
-  const d = DIM[layout] || DIM.panel;
+  const d = compact ? { ...(DIM[layout] || DIM.panel), ...PM.compact } : (DIM[layout] || DIM.panel);
   const onTop = layout === 'header';
   const glass = layout === 'glass';
   const inSheet = layout === 'photo' || glass;   // title on the white side
@@ -256,10 +263,10 @@ export default function PanelModal({
   const content = (
     <>
       {hasHead && (
-        <div style={onTop ? S.headTop : glass ? { ...S.head, ...S.headWide, ...S.headGlass } : inSheet ? { ...S.head, ...S.headWide } : S.head}>
+        <div style={onTop ? S.headTop : compact ? S.headCompact : glass ? { ...S.head, ...S.headWide, ...S.headGlass } : inSheet ? { ...S.head, ...S.headWide } : S.head}>
           {!onTop && !inSheet && <div className="un2-panel-title" style={S.narrow}>{titles(false)}</div>}
           {inSheet && (
-            <div style={S.headIcon}>
+            <div style={compact ? S.headIconCompact : S.headIcon}>
               {icon && <span style={UI2.iconBox(SZ2.icon.lg, TONES2.primary)} aria-hidden="true"><i className={`ti ${icon}`} /></span>}
               {titles(false)}
             </div>
@@ -271,7 +278,7 @@ export default function PanelModal({
       {(status || note || footer) && (
         <div style={inSheet ? { ...S.foot, ...S.footOpen } : S.foot}>
           {note ? <span style={S.note} role="alert"><i className="ti ti-alert-circle" aria-hidden="true" />{note}</span> : status}
-          {footer && <div style={S.acts}>{footer}</div>}
+          {footer && <div style={compact ? S.actsFull : S.acts}>{footer}</div>}
         </div>
       )}
     </>
@@ -315,9 +322,10 @@ export default function PanelModal({
         <img src={image || glassArt} alt="" className="un2-modal-media" style={S.glassArt} />
         <GlassCorner />
         <div className="un2-modal-media" style={S.side(d.panel, d.minH)}>
-          <div style={S.glassSide}>
-            <img src={brandLogo} alt="" style={S.glassLogo} />
-            <span style={S.glassWord}>UrbanNest</span>
+          {/* compact (small success pop-up): the smaller stacked logo of the 'photo' layout (roundLogo · roundWord) */}
+          <div style={compact ? { ...S.glassSide, paddingTop: SP2.xxl } : S.glassSide}>
+            <img src={brandLogo} alt="" style={compact ? S.roundLogo : S.glassLogo} />
+            <span style={compact ? S.roundWord : S.glassWord}>UrbanNest</span>
           </div>
         </div>
         <div style={S.glassSheet}>{content}</div>

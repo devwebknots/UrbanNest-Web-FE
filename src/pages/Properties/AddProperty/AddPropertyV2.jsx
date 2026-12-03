@@ -19,7 +19,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { Grid } from '../../../components/layout';
-import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, RadioPill, ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, TextLink } from '../../../components/ui';
+import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, PanelSection, RadioPill, ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, TextLink, ListRow, MetricBar } from '../../../components/ui';
 import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2, GSTOPS2 } from '../../../constants';
 import headerArt from '../../../assets/pm/add-property-art.png';
 
@@ -1042,5 +1042,293 @@ export function OwnershipV2({ selfUser, owners, setOwners, selfOwner, setSelfOwn
         </SectionCard>
       </div>
     </Grid>
+  );
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BANK ACCOUNT TAB (v2) — same state / rules as v1 BankAccountTab in AddNewProperty.jsx; look only.
+// Layout = the PM Bank Accounts master–detail look (list card │ detail card) in <Grid steps>, list column = SZ2.bankList so
+// every account name + note fits on ONE line (240px cut them, 40% left empty space — user 2026-12-03)
+//   left  white list card — caps section label · ListRow per account (hover rows, selected = primaryWash) · MetricBar progress
+//   right SectionCard (title · description · Saved pill) — TabBar underline Select Existing / Add New · standard form fields ·
+//         reserve extras · optional-account note + Skip · skipped EmptyState · shared form footer (Cancel · Save Changes)
+// The account lists / texts stay in AddNewProperty.jsx and come in as `bank` (no import cycle).
+// ═════════════════════════════════════════════════════════════════════════════
+// icons the loaded Tabler set doesn't have (they showed as an empty box) → nearest existing icon; v2 only, v1 list untouched
+const BANK_ICON_FIX = { 'ti-safe': 'ti-pig-money' };
+// short one-line card descriptions (user 2026-12-03: "make it simple and short") — v2 only; v1 keeps ACCOUNT_DESCRIPTIONS
+const BANK_SHORT_DESC = {
+  prop_operating:   'Day-to-day property expenses and operating income.',
+  prop_reserve:     'Funds for repairs, capital costs and emergencies.',
+  pm_operating:     'Management fees, admin costs and vendor payments.',
+  pm_trust:         'Client funds, kept separate from PM operating funds.',
+  rent:             'Where tenants pay their rent.',
+  security:         'Holds tenant security deposits in escrow.',
+  owner_settlement: 'Where collected rent is paid out to the owner.',
+};
+const BANK_MODES = [{ id: 'existing', label: 'Select Existing' }, { id: 'new', label: 'Add New Account' }];
+const BANK_STATUS = {
+  saved:   { tone: TONES2.success, icon: 'ti-circle-check' },
+  skipped: { tone: TONES2.neutral, icon: 'ti-circle-dashed' },
+  todo:    { tone: TONES2.primary, icon: null },
+};
+
+const BK = {
+  grid:      { '--un2-steps-w': `${SZ2.bankList}px` },                       // standard list │ detail grid, list column sized to the names
+  listCard:  { ...UI2.card, ...UI2.stack(SP2.md), alignSelf: 'start' },        // = PM Bank Accounts list card
+  listTitle: { ...UI2.cardTitle, margin: 0 },
+  section:   { ...UI2.capsLabel, margin: 0 },
+  group:     UI2.stack(SP2.xs),
+  rowSel:    { background: C2.primaryWash, borderRadius: R2.lg },               // = PM Bank Accounts selected row
+  rowIcon:   (tone) => UI2.iconBox(SZ2.icon.md, tone),
+  rowDone:   (tone) => ({ ...UI2.chevron, color: tone.fg }),
+  body:      AM.accBody,
+  fields:    S.fields,
+  pill:      UI2.pill(TONES2.success),
+  headActs:  { ...UI2.row(SP2.sm), flexShrink: 0 },                              // card header right: Saved pill · small Cancel · Save
+  reserve:   { ...UI2.stepForm.foot, ...UI2.stack(SP2.lg), alignItems: 'stretch' },   // hairline above the reserve extras
+  radios:    { ...UI2.row(SP2.sm), flexWrap: 'wrap' },
+  hint:      UI2.text.meta,
+  topUp:     { ...UI2.inset, ...UI2.stack(SP2.lg) },                           // recessed panel = Ownership new-stakeholder form
+  topUpTitle:UI2.text.titleLg,
+  note:      (tone) => ({ ...UI2.stepForm.note(tone), alignItems: 'flex-start' }),
+  noteText:  { flex: 1, minWidth: 0 },
+  noteRow:   { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap' },
+  file:      { ...UI2.tintRow },
+  fileText:  { ...UI2.stack(SP2.xxs), flex: 1, minWidth: 0 },
+  fileName:  { ...UI2.text.title, ...UI2.truncate },
+  fileX:     UI2.btn.icon(SZ2.control.sm),
+  upload:    { ...UI2.addTile(false), ...UI2.row(SP2.md), flexDirection: 'row', justifyContent: 'flex-start', height: 'auto',
+               padding: pad(SP2.md, SP2.lg), textAlign: 'left' },               // = PM Bank Accounts "Add another account" row
+  uploadText:{ ...UI2.stack(SP2.xxs), minWidth: 0 },
+  secure:    { ...UI2.row(SP2.sm), ...UI2.text.meta },
+};
+
+function BankVoidedCheck({ fileName, onFile, onRemove }) {
+  const ref = useRef();
+  if (fileName) {
+    return (
+      <div style={BK.file}>
+        <span style={UI2.iconBox(SZ2.icon.md, TONES2.success)} aria-hidden="true"><i className="ti ti-file-check" /></span>
+        <span style={BK.fileText}><span style={BK.fileName} title={fileName}>{fileName}</span><span style={UI2.text.meta}>Voided check uploaded</span></span>
+        <button type="button" className="un2-btn" style={BK.fileX} onClick={onRemove} aria-label="Remove voided check"><i className="ti ti-x" aria-hidden="true" /></button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="un2-raise" style={BK.upload} onClick={() => ref.current.click()}>
+      <input ref={ref} type="file" accept="image/jpeg,image/png,application/pdf" style={S.hidden}
+        onChange={e => { if (e.target.files[0]) { onFile(e.target.files[0]); e.target.value = ''; } }} />
+      <i className="ti ti-upload" style={S.slotIcon} aria-hidden="true" />
+      <span style={BK.uploadText}><span style={S.slotTitle}>Upload Voided Check</span><span style={UI2.text.meta}>JPG, PNG or PDF — Max 5MB</span></span>
+    </button>
+  );
+}
+
+function BankExisting({ existingId, onChange, bank }) {
+  const sel = bank.existing.find(a => a.value === existingId);
+  return (
+    <Grid layout="two" as="div" style={BK.fields}>
+      <FormField label="Existing Account *" full>
+        <SelectField label="Existing account" value={existingId} options={bank.existing} placeholder="Select an account…" onChange={onChange} />
+      </FormField>
+      {sel && (<>
+        <FormField label="Bank Name"><ReadField value={sel.bank} /></FormField>
+        <FormField label="Account Nickname"><ReadField value={sel.nickname} /></FormField>
+        <FormField label="Account Number"><ReadField value={sel.number} /></FormField>
+        <FormField label="Routing / IFSC"><ReadField value={sel.routing} /></FormField>
+        <FormField label="Account Type"><ReadField value={sel.type.charAt(0).toUpperCase() + sel.type.slice(1)} /></FormField>
+        <FormField label="Legal Owner Name"><ReadField value={sel.owner} /></FormField>
+      </>)}
+    </Grid>
+  );
+}
+
+function BankNew({ data, onChange, bank }) {
+  const upd = patch => onChange({ ...data, ...patch });
+  const text = (key, label, placeholder, type = 'text') => (
+    <FormField label={label}>
+      <input className="un2-focus-ring" type={type} value={data[key] || ''} placeholder={placeholder} onChange={e => upd({ [key]: e.target.value })} aria-label={label.replace(' *', '')} style={FIELD2.input} />
+    </FormField>
+  );
+  return (
+    <Grid layout="two" as="div" style={BK.fields}>
+      {text('bankName', 'Bank Name *', 'e.g. Chase Manhattan')}
+      {text('nickname', 'Account Nickname *', 'e.g. Main Op Account')}
+      {text('accountNumber', 'Account Number *', 'Enter account number', 'password')}
+      {text('routing', 'Routing / IFSC Number *', 'e.g. 021000021')}
+      <FormField label="Account Type">
+        <SelectField label="Account type" value={data.accountType} options={bank.typeOptions.filter(o => o.value)} placeholder="Select type…" onChange={v => upd({ accountType: v })} />
+      </FormField>
+      {text('owner', 'Owner', 'Legal owner name')}
+      <FormField label="Voided Check" full>
+        <BankVoidedCheck fileName={data.voidedCheckName} onFile={f => upd({ voidedCheck: f, voidedCheckName: f.name })} onRemove={() => upd({ voidedCheck: null, voidedCheckName: '' })} />
+      </FormField>
+    </Grid>
+  );
+}
+
+function BankReserve({ extras, onChange, bank }) {
+  const upd = patch => onChange({ ...extras, ...patch });
+  const topUpNewData = {
+    bankName: extras.topUpBankName, nickname: extras.topUpNickname,
+    accountNumber: extras.topUpAccountNumber, routing: extras.topUpRouting,
+    accountType: extras.topUpAccountType, owner: extras.topUpOwner,
+    voidedCheck: extras.topUpVoidedCheck, voidedCheckName: extras.topUpVoidedCheckName,
+  };
+  const updateTopUpNew = patch => upd({
+    topUpBankName: patch.bankName ?? extras.topUpBankName,
+    topUpNickname: patch.nickname ?? extras.topUpNickname,
+    topUpAccountNumber: patch.accountNumber ?? extras.topUpAccountNumber,
+    topUpRouting: patch.routing ?? extras.topUpRouting,
+    topUpAccountType: patch.accountType ?? extras.topUpAccountType,
+    topUpOwner: patch.owner ?? extras.topUpOwner,
+    topUpVoidedCheck: patch.voidedCheck ?? extras.topUpVoidedCheck,
+    topUpVoidedCheckName: patch.voidedCheckName ?? extras.topUpVoidedCheckName,
+  });
+  return (
+    <div style={BK.reserve}>
+      <Grid layout="two" as="div" style={BK.fields}>
+        <FormField label="Minimum Threshold Amount">
+          <IconField icon="ti-currency-dollar" type="number" value={extras.minThreshold} placeholder="0.00" onChange={e => upd({ minThreshold: e.target.value })} aria-label="Minimum threshold amount" />
+          <span style={BK.hint}>Auto-refill triggers when balance falls below this amount.</span>
+        </FormField>
+        <FormField label="Top Up">
+          <div style={BK.radios} role="radiogroup" aria-label="Top up">
+            {[['manual', 'Manual'], ['auto', 'Auto']].map(([v, l]) => <RadioPill key={v} label={l} on={extras.topUp === v} onClick={() => upd({ topUp: v })} />)}
+          </div>
+          <span style={BK.hint}>{extras.topUp === 'auto' ? 'Funds will be automatically transferred from the source account.' : 'You will manually transfer funds when the balance runs low.'}</span>
+        </FormField>
+      </Grid>
+      {extras.topUp === 'auto' && (
+        <div style={BK.topUp}>
+          <span style={BK.topUpTitle}>Top Up From Account</span>
+          <TabBar variant="underline" tabs={BANK_MODES} value={extras.topUpMode} onChange={v => upd({ topUpMode: v })} ariaLabel="Top up account source" />
+          {extras.topUpMode === 'existing'
+            ? <BankExisting existingId={extras.topUpExistingId} onChange={v => upd({ topUpExistingId: v })} bank={bank} />
+            : <BankNew data={topUpNewData} onChange={updateTopUpNew} bank={bank} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BankAccountPanel({ categoryId, accountData, onChange, onSaved, reserveExtras, onReserveExtrasChange, bank }) {
+  const isReserve  = categoryId === 'prop_reserve';
+  const isOptional = categoryId === 'prop_reserve' || categoryId === 'owner_settlement';
+  const meta = bank.categories.flatMap(s => s.items).find(i => i.id === categoryId) || { label: '', icon: 'ti-building-bank' };
+  const canSave = accountData.mode === 'existing'
+    ? Boolean(accountData.existingId)
+    : Boolean((accountData.bankName || '').trim() && (accountData.accountNumber || '').trim() && (accountData.routing || '').trim());
+  function handleSave() { if (!canSave) return; onChange({ ...accountData, saved: true }); if (onSaved) onSaved(); }
+  function handleCancel() { onChange({ ...accountData, saved: false }); }
+
+  // option B (user 2026-12-03): the account's own Cancel · Save Changes sit SMALL (UI2.btnSm) in the card header, so they never
+  // stack above the page's Cancel · Save Property; the footer keeps only the encryption note
+  const headActions = (
+    <div style={BK.headActs}>
+      {accountData.saved && <span style={BK.pill}><i className="ti ti-circle-check" aria-hidden="true" />Saved</span>}
+      {!accountData.skipped && (<>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={handleCancel}>Cancel</button>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...UI2.btnSm, ...(canSave ? {} : { cursor: 'not-allowed' }) }} onClick={handleSave}
+          aria-disabled={!canSave} title={canSave ? undefined : 'Fill in the required fields first'}>Save Changes</button>
+      </>)}
+    </div>
+  );
+  return (
+    <SectionCard title={meta.label} subtitle={BANK_SHORT_DESC[categoryId] || bank.descriptions[categoryId] || ''} pattern={false} action={headActions}>
+      <div style={BK.body}>
+        {accountData.skipped ? (
+          <EmptyState icon="ti-circle-dashed" title="This account has been skipped.">
+            <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={() => onChange({ ...accountData, skipped: false })}>Set up this account</button>
+          </EmptyState>
+        ) : (<>
+          <TabBar variant="underline" tabs={BANK_MODES} value={accountData.mode} onChange={v => onChange({ ...accountData, mode: v, saved: false })} ariaLabel="Account source" />
+          {accountData.mode === 'existing'
+            ? <BankExisting existingId={accountData.existingId} onChange={v => onChange({ ...accountData, existingId: v })} bank={bank} />
+            : <BankNew data={accountData} onChange={d => onChange({ ...accountData, ...d })} bank={bank} />}
+          {isReserve && <BankReserve extras={reserveExtras} onChange={onReserveExtrasChange} bank={bank} />}
+          {isOptional && !accountData.saved && (
+            <div style={BK.note(TONES2.primary)}>
+              <i className="ti ti-info-circle" style={AM.noteIcon} aria-hidden="true" />
+              <div style={{ ...BK.noteRow, ...BK.noteText }}>
+                <span>{categoryId === 'owner_settlement'
+                  ? 'This account is optional. The property owner will provide it after accepting their ownership invite via the Landlord Portal.'
+                  : 'This account is optional. You can skip it and manage reserves at the property level instead.'}</span>
+                <button type="button" style={UI2.btn.link} onClick={() => { onChange({ ...accountData, skipped: true }); if (onSaved) onSaved(); }}>Skip this account</button>
+              </div>
+            </div>
+          )}
+          <div style={UI2.stepForm.foot}>
+            <span style={BK.secure}><i className="ti ti-lock" aria-hidden="true" />Account details are encrypted at rest. Banking credentials are never stored in plain text.</span>
+          </div>
+        </>)}
+      </div>
+    </SectionCard>
+  );
+}
+
+export function BankAccountV2({ accounts, setAccounts, reserveExtras, setReserveExtras, activeId, setActiveId, bank }) {
+  const allIds = bank.categories.flatMap(s => s.items.map(i => i.id));
+  const savedCount = Object.values(accounts).filter(a => a.saved).length;
+  const totalCount = allIds.length;
+  const pct = Math.round((savedCount / totalCount) * 100);
+  function updateAccount(id, data) { setAccounts(prev => ({ ...prev, [id]: data })); }
+  function advanceToNext(currentId) { const idx = allIds.indexOf(currentId); if (idx < allIds.length - 1) setActiveId(allIds[idx + 1]); }
+
+  return (
+    <Grid layout="steps" as="div" style={BK.grid}>
+      {/* ── LEFT: account list ── */}
+      <section style={BK.listCard}>
+        <h2 style={BK.listTitle}>Bank Accounts</h2>
+        {bank.categories.map(section => (
+          <div key={section.section} style={BK.group}>
+            <h4 style={BK.section}>{section.section}</h4>
+            {section.items.map(item => {
+              const a = accounts[item.id] || {};
+              const st = a.saved ? BANK_STATUS.saved : a.skipped ? BANK_STATUS.skipped : BANK_STATUS.todo;
+              return (
+                <ListRow key={item.id} variant="hover" onClick={() => setActiveId(item.id)}
+                  style={activeId === item.id ? BK.rowSel : undefined}
+                  leading={<span style={BK.rowIcon(st.tone)} aria-hidden="true"><i className={`ti ${BANK_ICON_FIX[item.icon] || item.icon}`} /></span>}
+                  title={item.label} meta={a.skipped ? 'Skipped' : item.sub}
+                  trailing={st.icon ? <i className={`ti ${st.icon}`} style={BK.rowDone(st.tone)} aria-hidden="true" /> : <i className="ti ti-chevron-right" style={UI2.chevron} aria-hidden="true" />} />
+              );
+            })}
+          </div>
+        ))}
+        <MetricBar label={`${savedCount} of ${totalCount} configured`} value={`${pct}%`} pct={pct} tone={savedCount === totalCount ? TONES2.success : TONES2.primary} />
+      </section>
+
+      {/* ── RIGHT: the selected account ── */}
+      <BankAccountPanel key={activeId} categoryId={activeId} accountData={accounts[activeId]} bank={bank}
+        onChange={data => updateAccount(activeId, data)} onSaved={() => advanceToNext(activeId)}
+        reserveExtras={reserveExtras} onReserveExtrasChange={setReserveExtras} />
+    </Grid>
+  );
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SAVE PROPERTY pop-up (v2) — the standard PanelModal, layout 'glass' + compact (user's option D, then "same size as the old
+//   pop-up" + "left image and logo mandatory", 2026-12-03): glass panel (art · logo) │ ✓ icon · title · message · question · two equal buttons
+// Same text + same two choices as v1 SavePropertyModal; ✕ / Esc / outside click = "No Units Yet" (the property is already saved).
+// ═════════════════════════════════════════════════════════════════════════════
+const SV = { btnIcon: { fontSize: FS2.sm } };   // buttons = the standard SMALL button (UI2.btnSm), right-aligned — user 2026-12-03
+
+export function SavePropertyV2({ propName, onAddUnit, onNoUnits, isLandlord }) {
+  return (
+    <PanelModal layout="glass" compact icon="ti-circle-check" title="Property Saved Successfully" onClose={onNoUnits}
+      footer={<>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={onNoUnits}>No Units Yet</button>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...UI2.btnSm }} onClick={onAddUnit}><i className="ti ti-plus" style={SV.btnIcon} aria-hidden="true" />Add Unit</button>
+      </>}>
+      <PanelSection>
+        <p style={UI2.popup.text}>
+          <span style={UI2.strong}>{propName || 'Your property'}</span>{' '}
+          {isLandlord ? 'is now live on UrbanNest.' : 'has been registered. An ownership verification email has been sent to the property owner.'}
+        </p>
+        <p style={UI2.popup.rowTitle}>Would you like to add units now?</p>
+      </PanelSection>
+    </PanelModal>
   );
 }

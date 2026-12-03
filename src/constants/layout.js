@@ -41,7 +41,7 @@ export const SZ2 = {
   cornerArt: { w: '50%', h: 140 },               // CornerArt — wave artwork in a card's top-right corner (Downloads/image 103.png panels)
   planCard: { w: 340, basis: '66%', art: '55%', btn: '80%' },   // Promotion plan card: min width · width (≈ ⅔ of its card, like the design) · building art width · button width (of the text column)
   modal:    { w: 520, maxH: '88vh', sm: 440, md: 520, lg: 760, aside: 340, media: 300, mediaCurve: 72 },   // v2 Modal: content widths sm/md/lg · aside = preview panel · media = left photo panel · mediaCurve = its curved white edge
-  panelModal: { w: '60vw', h: '60vh', minW: 760, minH: 440, panel: 264, tile: 56, photo: '50%', sm: { w: '46vw', minW: 640, minH: 300, panel: 232, photo: '42%' }, house: { w: '60vw', minW: 840, panel: 236, edge: 56 }, tall: { w: '54vw', minW: 760, minH: 0, panel: '26.4%', ratio: '1.407' }, round: { w: '48vw', minW: 720, minH: 312, panel: 248 }, top: { w: '42vw', minW: 620, minH: 0 }, edge: 84 },   // PanelModal (the standard pop-up): ≈ 60% of the screen, never smaller than minW × minH · navy panel width · glass tile · photo height
+  panelModal: { w: '60vw', h: '60vh', minW: 760, minH: 440, panel: 264, tile: 56, photo: '50%', sm: { w: '46vw', minW: 640, minH: 300, panel: 232, photo: '42%' }, house: { w: '60vw', minW: 840, panel: 236, edge: 56 }, tall: { w: '54vw', minW: 760, minH: 0, panel: '26.4%', ratio: '1.407' }, round: { w: '48vw', minW: 720, minH: 312, panel: 248 }, top: { w: '42vw', minW: 620, minH: 0 }, compact: { w: '0px', minW: 640, minH: 0, panel: 200 }, edge: 84 },   // PanelModal (the standard pop-up): ≈ 60% of the screen, never smaller than minW × minH · navy panel width · glass tile · photo height
   modalPhoto: 96,
   addPropertyArt: 150,                          // house picture beside the "Add New Property" header (PM Add Property) — height
   success:  { w: 440, banner: 184, badge: 72, edge: 40, notch: 16, msgMax: 320, orb: [180, 120, 150], glow: 300, skyline: 56, sparkle: 14 },   // SuccessModal: width · banner height · check badge · curved edge · ticket notches · message width · banner light orbs                               // photo / upload slot height inside a Modal form (Edit Property photos & video)   // v2 Modal card: default width · max height · size='sm' | 'md' | 'lg'
@@ -58,6 +58,7 @@ export const SZ2 = {
   thumbXl: { w: 144, h: 104 },                  // photo tiles (MediaListItem)
   thumbFeature: { w: 216, h: 120 },             // featured photo tile (MediaListItem size="lg", unit carousel)
   planPhoto: 146,                               // photo across the top of the current-plan card (PM Subscription) — + 16 under it = the old plain head, so the card never grows
+  bankList: 352,                                // Add Property · Bank Account: account list column (fits the longest account name + note on one line)
   incPhoto: 320,                                // selected service's photo, minimum height (PM Services → Included with Your Plan)
   incMax: 440,                                  // same section: tallest the service rows get before they scroll
   photoCard: { w: 264, photo: 100 },            // PhotoCard (PM Services · PM Subscription carousels): card width · photo height

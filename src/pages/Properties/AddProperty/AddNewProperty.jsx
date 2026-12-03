@@ -29,7 +29,7 @@ import { C as LC, F as LF } from '../../Landlord/landlordTokens'; // Session 39 
 // Design System v2 look (PM personas only — the Landlord route keeps the v1 look below). Rendering only:
 // every state, validation, API call and navigation stays in this file.
 import { PMPageShell, ImageBackdrop } from '../../../components/layout';
-import { AddPropertyHeader, PrimaryInfoV2, AmenitiesV2, OwnershipV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
+import { AddPropertyHeader, PrimaryInfoV2, AmenitiesV2, OwnershipV2, BankAccountV2, SavePropertyV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as the other PM v2 headers)
 
 
@@ -2408,7 +2408,17 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                   : <OwnershipTab selfUser={selfUser} owners={owners} setOwners={setOwners} selfOwner={selfOwner} setSelfOwner={setSelfOwner} />
               )}
 
-              {subTab === 'Bank Account' && mainTab === 'property' && (
+              {subTab === 'Bank Account' && mainTab === 'property' && (v2 ? (
+                <BankAccountV2
+                  bank={{ categories: ACCOUNT_CATEGORIES, descriptions: ACCOUNT_DESCRIPTIONS, existing: MOCK_EXISTING_ACCOUNTS, typeOptions: ACCOUNT_TYPE_OPTIONS }}
+                  accounts={bankAccounts}
+                  setAccounts={setBankAccounts}
+                  reserveExtras={bankReserveExtras}
+                  setReserveExtras={setBankReserveExtras}
+                  activeId={bankActiveId}
+                  setActiveId={setBankActiveId}
+                />
+              ) : (
                 <BankAccountTab
                  accounts={bankAccounts}
                  setAccounts={setBankAccounts}
@@ -2417,7 +2427,7 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
                  activeId={bankActiveId}
                  setActiveId={setBankActiveId}
                 />
-              )}   
+              ))}
 
               {(subTab !== 'Primary Info' && subTab !== 'Amenities' && subTab !== 'Ownership' && subTab !== 'Bank Account' && mainTab === 'property')  && (
                 <div style={{ background: C.cardBg, borderRadius: 10, border: `1.5px dashed ${C.border}`, padding: '56px 24px', textAlign: 'center' }}>
@@ -2721,22 +2731,19 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
 
   const modals = (
     <>
-    {showSaveModal && (
-      <SavePropertyModal
-        propName={propName}
-        isLandlord={isLandlord}
-        onAddUnit={() => {
+    {showSaveModal && React.createElement(v2 ? SavePropertyV2 : SavePropertyModal, {
+        propName, isLandlord,
+        onAddUnit: () => {
             setShowSaveModal(false);
             setUnitLocked(false);
             setMainTab('unit');
             setSubTab('Unit/Home Info');
-        }}
-        onNoUnits={() => {
+        },
+        onNoUnits: () => {
             setShowSaveModal(false);
             navigate(isLandlord ? '/landlord-portal/portfolio' : '/pm-portal/properties');
-        }}
-      />
-    )}
+        },
+      })}
 
     {/* Session 39 — gates every landlord Property/Unit submission */}
     <OwnershipDeclarationModal
