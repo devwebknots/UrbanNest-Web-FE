@@ -692,7 +692,7 @@ export function AmenitiesV2({ selectedAmenities, setSelectedAmenities, propertyA
   return (
     <Grid layout="wideLeft" as="div">
       {/* ── LEFT: pick amenities ── */}
-      <SectionCard title="Amenities" subtitle="Select and configure the amenities available across this property for tenants and units." pattern={false} action={search}>
+      <SectionCard title="Amenities" subtitle="Select the amenities this property offers." pattern={false} action={search}>
         {filtered.length > 0 ? (
           <Grid layout="three" as="div" style={AM.tiles}>
             {filtered.map(a => (
