@@ -19,8 +19,8 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { Grid } from '../../../components/layout';
-import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, RadioPill, ChoiceCard, ChoiceTile, EmptyState } from '../../../components/ui';
-import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2 } from '../../../constants';
+import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, RadioPill, ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, TextLink } from '../../../components/ui';
+import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2, GSTOPS2 } from '../../../constants';
 import headerArt from '../../../assets/pm/add-property-art.png';
 
 // ── Address → coordinates (OpenStreetMap Nominatim), debounced 900ms — unchanged from the v1 LiveMap ──
@@ -723,6 +723,321 @@ export function AmenitiesV2({ selectedAmenities, setSelectedAmenities, propertyA
             {ACCESS_POINTS.map(t => (
               <div key={t} style={AM.point}><i className="ti ti-check" style={AM.pointIcon} aria-hidden="true" /><span>{t}</span></div>
             ))}
+          </div>
+        </SectionCard>
+      </div>
+    </Grid>
+  );
+}
+
+// ── Ownership tab (no design reference — built from our own v2 pieces) ───────
+// Same behaviour as the v1 OwnershipTab / SelfCard / StakeholderCard / NewStakeholderForm in AddNewProperty.jsx (kept for the
+// Landlord look): "I own this property" toggle · stakeholder list (open / close, edit / save, view, delete) · new stakeholder form ·
+// invite expiry · equity summary (total %, remaining, must be 100%) · ownership guide. Every state change and rule is unchanged.
+//   LEFT   SectionCard "Property Ownership" (invite expiry on the right) → step-1 toggle row · stakeholder list · add tile / form
+//   RIGHT  SectionCard "Equity Summary" (ProgressRing, as on PM Subscription) · SectionCard "Ownership Guide" (✓ points, as About access)
+const INVOLVEMENT_OPTIONS = [{ value: 'active', label: 'Active' }, { value: 'passive', label: 'Passive' }];
+const OWNER_STATUS = {
+  verified: { tone: TONES2.success, icon: 'ti-circle-check', label: 'Verified' },
+  pending:  { tone: TONES2.primary, icon: 'ti-clock',        label: 'Pending' },
+  expired:  { tone: TONES2.error,   icon: 'ti-clock-x',      label: 'Expired' },
+};
+const OWNER_GUIDE = [
+  { icon: 'ti-circle-check', text: 'Active owners sign leases and approve expenses above threshold.' },
+  { icon: 'ti-eye',          text: 'Passive owners receive financial reports only.' },
+  { icon: 'ti-mail',         text: 'Invited owners have 7 days to verify their identity.' },
+];
+
+// Every style below is a shared one (UI2 / T2 / FIELD2 / this file's S + AM), only arranged; no own font sizes, weights or spacing.
+const OW = {
+  fields:    S.fields,                                                    // <Grid two> of form fields — same as the Basic tab
+  body:      AM.accBody,                                                  // card body under the header line — same as the Amenities cards
+  // invite expiry (card header, right): compact field, as wide as a large control
+  expiry:    { ...UI2.row(SP2.sm), ...T2.label },
+  expiryIn:  { ...FIELD2.inputSm, width: SZ2.control.lg },
+  // step 1 — "I own this property": a selectable row (selected = the app's light selection blue + blue ✓, like ChoiceTile)
+  capsLabel: { ...UI2.capsLabel, margin: 0 },
+  selfRow:   (on) => ({ ...UI2.tintRow, width: '100%', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+               background: on ? C2.chipBlueHover : C2.background, transition: 'background 0.15s ease' }),
+  selfText:  { ...UI2.stack(SP2.xxs), flex: 1, minWidth: 0 },
+  selfCheck: { fontSize: FS2.xl, color: C2.primaryLight, flexShrink: 0 },
+  // stakeholder list
+  listHead:  { ...UI2.rowBetween(SP2.md) },
+  listTitle: { ...UI2.row(SP2.sm) },
+  count:     UI2.pill(TONES2.neutral),
+  addLink:   UI2.btn.link,
+  list:      UI2.stack(SP2.sm),
+  owner:     UI2.inset,                                                   // recessed panel inside a card (shared)
+  ownerHead: UI2.row(LAYOUT2.rowGap),
+  ownerText: { ...UI2.stack(SP2.xxs), flex: 1, minWidth: 0 },
+  nameRow:   { ...UI2.row(SP2.sm), flexWrap: 'wrap' },
+  you:       UI2.pill(TONES2.success),
+  status:    (tone) => ({ ...UI2.pill(tone), flexShrink: 0 }),
+  chevron:   { ...UI2.btn.icon(SZ2.control.md), flexShrink: 0 },
+  ownerBody: { ...UI2.stepForm.foot, ...UI2.stack(SP2.lg), alignItems: 'stretch', marginTop: SP2.md },   // hairline + spacing of the shared form footer
+  radios:    { ...UI2.row(SP2.sm), flexWrap: 'wrap' },
+  checks:    UI2.stack(SP2.sm),
+  hint:      UI2.text.meta,                                               // FormField already spaces it under the field
+  foot:      UI2.stepForm.foot,                                           // shared form footer: hairline · buttons
+  footEnd:   UI2.stepForm.footActs,
+  delete:    { ...UI2.btn.link, color: C2.errorDark },                    // red text link — same as "Remove" on PM Cart / Landlord Profile
+  // empty list: the standard dashed "Add …" tile — same icon + title as the Basic tab's upload slot (S.slotIcon / S.slotTitle)
+  addTile:   { ...UI2.addTile(false), minHeight: SZ2.emptyMin },
+  addIcon:   S.slotIcon,
+  addTitle:  S.slotTitle,
+  // new stakeholder form: recessed panel inside the card
+  form:      { ...UI2.inset, ...UI2.stack(SP2.lg) },
+  formTitle: UI2.text.titleLg,
+  // right: equity summary — ring number = the shared stat value (T2.statValue), caption = T2.eyebrow
+  ring:      { ...UI2.stack(SP2.xxs), alignItems: 'center' },
+  ringVal:   T2.statValue,
+  ringCap:   T2.eyebrow,
+  ringWrap:  UI2.center,
+  sumRows:   UI2.stack(SP2.sm),
+  sumRow:    { ...UI2.rowBetween(SP2.md) },
+  sumLabel:  T2.label,
+  sumVal:    (color) => ({ ...UI2.text.title, ...(color ? { color } : {}) }),
+  note:      (tone) => ({ ...UI2.stepForm.note(tone), alignItems: 'flex-start' }),
+  guide:     { flex: 1 },
+};
+
+// Ownership % · Role · Involvement · Involvement type · Maintenance threshold — the fields both the owner row and the new form show.
+// `edit` false → read-only (v1: inputs disabled, dropdown disabled, radios / checks inactive).
+function OwnerFields({ data, onPatch, onInvolvement, edit, roleOptions, rolePlaceholder, thresholdPlaceholder, thresholdIcon }) {
+  const isPassive = (data.involvement || 'active') === 'passive';
+  const t = data.involvementType || {};
+  const roleLabel = roleOptions.find(o => o.value === data.ownershipRole)?.label;
+  return (
+    <Grid layout="two" as="div" style={OW.fields}>
+      <FormField label="Ownership %">
+        <IconField icon="ti-percentage" type="number" value={data.ownershipPct || ''} placeholder="0.00" disabled={!edit}
+          onChange={e => onPatch({ ownershipPct: e.target.value })} aria-label="Ownership percentage" />
+      </FormField>
+      <FormField label="Ownership Role">
+        {edit
+          ? <SelectField label="Ownership role" value={data.ownershipRole} options={roleOptions} placeholder={rolePlaceholder} onChange={v => onPatch({ ownershipRole: v })} />
+          : <ReadField value={roleLabel} placeholder={rolePlaceholder} />}
+      </FormField>
+      <FormField label="Involvement">
+        <div style={OW.radios} role="radiogroup" aria-label="Involvement">
+          {INVOLVEMENT_OPTIONS.map(o => (
+            <RadioPill key={o.value} label={o.label} on={(data.involvement || 'active') === o.value} disabled={!edit} onClick={() => edit && onInvolvement(o.value)} />
+          ))}
+        </div>
+      </FormField>
+      <FormField label="Involvement Type">
+        <div style={OW.checks}>
+          {[['leaseSig', 'Lease Signatory', false], ['maintenance', 'Maintenance', true], ['infoOnly', 'Information Only', false]].map(([k, label, dflt]) => (
+            <Checkbox key={k} label={label} checked={t[k] ?? dflt} disabled={isPassive || !edit}
+              onChange={() => edit && onPatch({ involvementType: { ...t, [k]: !(t[k] ?? dflt) } })} />
+          ))}
+        </div>
+      </FormField>
+      <FormField label="Maintenance Threshold">
+        <IconField icon={thresholdIcon} type="number" value={data.maintenanceThreshold || ''} placeholder={thresholdPlaceholder} disabled={!edit}
+          onChange={e => onPatch({ maintenanceThreshold: e.target.value })} aria-label="Maintenance threshold" />
+        <span style={OW.hint}>Approval required for expenses exceeding this amount.</span>
+      </FormField>
+    </Grid>
+  );
+}
+
+function OwnerRow({ owner, onUpdate, onRemove, isSelf = false, isSaved = false, roleOptions }) {
+  const [open, setOpen]         = useState(!isSaved);
+  const [editMode, setEditMode] = useState(!isSaved);
+  const displayName = owner.firstName && owner.lastName ? `${owner.firstName} ${owner.lastName}` : owner.firstName || 'Owner';
+  const subInfo = `${isSelf ? 'Internal Account' : (owner.inUN ? 'UrbanNest Account' : 'External')}${owner.ownershipPct ? ` · ${owner.ownershipPct}% stake` : ''}`;
+  const st = OWNER_STATUS[owner.status] || OWNER_STATUS.pending;
+  const initials = (displayName[0] || 'O').toUpperCase() + (owner.lastName?.[0] || '').toUpperCase();
+  function handleInvolvementChange(v) {
+    if (v === 'passive') onUpdate({ involvement: v, involvementType: { leaseSig: false, maintenance: false, infoOnly: true } });
+    else onUpdate({ involvement: v, involvementType: { leaseSig: true, maintenance: true, infoOnly: false } });
+  }
+  return (
+    <div style={OW.owner}>
+      <div style={OW.ownerHead}>
+        <span style={UI2.avatar(SZ2.icon.md, isSelf ? TONES2.success : TONES2.primary)} aria-hidden="true">{initials}</span>
+        <div style={OW.ownerText}>
+          <div style={OW.nameRow}><span style={UI2.text.title}>{displayName}</span>{isSelf && <span style={OW.you}>You</span>}</div>
+          <span style={UI2.text.meta}>{subInfo}</span>
+        </div>
+        <span style={OW.status(st.tone)}><i className={`ti ${st.icon}`} aria-hidden="true" />{st.label}</span>
+        <button type="button" className="un2-btn" style={OW.chevron} onClick={() => setOpen(o => !o)} aria-expanded={open}
+          aria-label={open ? `Collapse ${displayName}` : `Expand ${displayName}`}>
+          <i className={`ti ${open ? 'ti-chevron-up' : 'ti-chevron-down'}`} aria-hidden="true" />
+        </button>
+      </div>
+      {open && (
+        <div style={OW.ownerBody}>
+          <OwnerFields data={{ ...owner, ownershipRole: owner.ownershipRole || 'individual_owner' }} onPatch={onUpdate} onInvolvement={handleInvolvementChange}
+            edit={editMode} roleOptions={roleOptions} rolePlaceholder="Individual Owner" thresholdPlaceholder="5,000" thresholdIcon="ti-currency-dollar" />
+          {isSaved ? (
+            <div style={OW.foot}>
+              <button type="button" style={OW.delete} onClick={onRemove}><i className="ti ti-trash" aria-hidden="true" />Delete</button>
+              <div style={OW.footEnd}>
+                <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={() => setOpen(false)}>View</button>
+                <button type="button" className="un2-btn" style={UI2.btn.brand}
+                  onClick={() => { if (editMode) { setEditMode(false); setOpen(false); } else setEditMode(true); }}>
+                  {editMode ? 'Save Owner' : 'Edit Owner'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={OW.foot}>
+              <div style={OW.footEnd}>
+                <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onRemove}>Cancel</button>
+                <button type="button" className="un2-btn" style={UI2.btn.brand} onClick={() => { setEditMode(false); setOpen(false); }}>Add Owner</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewOwnerForm({ onAdd, onCancel, roleOptions }) {
+  const [form, setForm] = useState({
+    search: '', firstName: '', lastName: '', email: '', phone: '',
+    ownershipRole: '', ownershipPct: '',
+    involvement: 'active',
+    involvementType: { leaseSig: false, maintenance: true, infoOnly: false },
+    maintenanceThreshold: '500',
+  });
+  const upd = patch => setForm(f => ({ ...f, ...patch }));
+  function handleInvolvementChange(v) {
+    if (v === 'passive') upd({ involvement: v, involvementType: { leaseSig: false, maintenance: false, infoOnly: true } });
+    else upd({ involvement: v, involvementType: { leaseSig: false, maintenance: true, infoOnly: false } });
+  }
+  const text = (key, label, type = 'text') => (
+    <FormField label={label}>
+      <input className="un2-focus-ring" type={type} value={form[key]} onChange={e => upd({ [key]: e.target.value })} aria-label={label} style={FIELD2.input} />
+    </FormField>
+  );
+  return (
+    <div style={OW.form}>
+      <span style={OW.formTitle}>New Stakeholder</span>
+      <IconField icon="ti-search" value={form.search} onChange={e => upd({ search: e.target.value })} placeholder="Search by name, email or phone" aria-label="Search stakeholders" />
+      <Grid layout="two" as="div" style={OW.fields}>
+        {text('firstName', 'First Name')}
+        {text('lastName', 'Last Name')}
+        {text('email', 'Email', 'email')}
+        {text('phone', 'Phone Number', 'tel')}
+      </Grid>
+      <OwnerFields data={form} onPatch={upd} onInvolvement={handleInvolvementChange} edit roleOptions={roleOptions}
+        rolePlaceholder="Select Role" thresholdPlaceholder="500" thresholdIcon="ti-currency-dollar" />
+      <div style={OW.foot}>
+        <div style={OW.footEnd}>
+          <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onCancel}>Cancel</button>
+          <button type="button" className="un2-btn" style={UI2.btn.brand}
+            onClick={() => { if (!form.firstName || !form.email) return; onAdd({ ...form, inUN: false, status: 'pending', id: Math.random().toString(36).slice(2) }); }}>
+            Add Owner
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function OwnershipV2({ selfUser, owners, setOwners, selfOwner, setSelfOwner, roleOptions }) {
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [expiryDays, setExpiryDays]   = useState('7');
+  const [savedIds, setSavedIds]       = useState(new Set());
+  const [selfSaved, setSelfSaved]     = useState(false);
+
+  const totalPct = owners.reduce((s, o) => s + (parseFloat(o.ownershipPct) || 0), 0) + (selfOwner ? parseFloat(selfOwner.ownershipPct) || 0 : 0);
+  const pctOk    = totalPct === 100;
+  const ownerCount = owners.length + (selfOwner ? 1 : 0);
+  const ringPct  = Math.round(Math.min(totalPct, 100));
+
+  function addOwner(data) { const newId = Math.random().toString(36).slice(2); setOwners(prev => [...prev, { ...data, id: newId }]); setSavedIds(prev => new Set([...prev, newId])); setShowNewForm(false); }
+  function updateOwner(id, patch) { setOwners(prev => prev.map(o => o.id === id ? { ...o, ...patch } : o)); }
+  function removeOwner(id) { setOwners(prev => prev.filter(o => o.id !== id)); setSavedIds(prev => { const n = new Set(prev); n.delete(id); return n; }); }
+  function toggleSelf() {
+    if (selfOwner) { setSelfOwner(null); setSelfSaved(false); }
+    else setSelfOwner({ firstName: selfUser.firstName, lastName: selfUser.lastName, email: selfUser.email, inUN: true, status: 'verified', ownershipPct: '', ownershipRole: 'individual_owner', involvement: 'active', involvementType: { leaseSig: true, maintenance: true, infoOnly: false }, maintenanceThreshold: '5000', id: 'self' });
+  }
+
+  const expiry = (
+    <label style={OW.expiry}>
+      Invite expiry
+      <input className="un2-focus-ring" type="number" min="1" max="30" value={expiryDays} onChange={e => setExpiryDays(e.target.value)} style={OW.expiryIn} aria-label="Invite expiry in days" />
+      days
+    </label>
+  );
+
+  return (
+    <Grid layout="wideLeft" as="div">
+      {/* ── LEFT: owners ── */}
+      <SectionCard title="Property Ownership" subtitle="Add all owners to distribute legal equity." pattern={false} action={expiry}>
+        <div style={OW.body}>
+          <h4 style={OW.capsLabel}>Step 1 — Do you own this property?</h4>
+          <button type="button" role="checkbox" aria-checked={!!selfOwner} style={OW.selfRow(!!selfOwner)} onClick={toggleSelf}>
+            <span style={UI2.avatar(SZ2.icon.md, selfOwner ? TONES2.primary : TONES2.neutral)} aria-hidden="true"><i className="ti ti-user-check" /></span>
+            <span style={OW.selfText}>
+              <span style={UI2.text.title}>I own this property</span>
+              <span style={UI2.text.meta}>{selfOwner ? 'Click to remove yourself as owner' : 'Click to select yourself as owner'}</span>
+            </span>
+            {selfOwner && <i className="ti ti-circle-check-filled" style={OW.selfCheck} aria-hidden="true" />}
+          </button>
+
+          <div style={OW.listHead}>
+            <div style={OW.listTitle}><h4 style={OW.capsLabel}>Stakeholder List</h4><span style={OW.count}>{ownerCount} added</span></div>
+            {ownerCount > 0 && !showNewForm && (
+              <button type="button" style={OW.addLink} onClick={() => setShowNewForm(true)}><i className="ti ti-plus" aria-hidden="true" />Add Stakeholder</button>
+            )}
+          </div>
+
+          {(selfOwner || owners.length > 0) && (
+            <div style={OW.list}>
+              {selfOwner && (
+                <OwnerRow owner={selfOwner} onUpdate={patch => setSelfOwner(o => ({ ...o, ...patch }))} onRemove={() => { setSelfOwner(null); setSelfSaved(false); }}
+                  isSelf isSaved={selfSaved} roleOptions={roleOptions} />
+              )}
+              {owners.map(o => (
+                <OwnerRow key={o.id} owner={o} onUpdate={patch => updateOwner(o.id, patch)} onRemove={() => removeOwner(o.id)} isSaved={savedIds.has(o.id)} roleOptions={roleOptions} />
+              ))}
+            </div>
+          )}
+
+          {ownerCount === 0 && !showNewForm && (
+            <button type="button" className="un2-raise" style={OW.addTile} onClick={() => setShowNewForm(true)}>
+              <span style={OW.addIcon} aria-hidden="true"><i className="ti ti-user-plus" /></span>
+              <span style={OW.addTitle}>Add Stakeholder</span>
+              <span style={UI2.text.meta}>Invite partners or entities to share property equity</span>
+            </button>
+          )}
+
+          {showNewForm && <NewOwnerForm onAdd={addOwner} onCancel={() => setShowNewForm(false)} roleOptions={roleOptions} />}
+        </div>
+      </SectionCard>
+
+      {/* ── RIGHT: equity summary · guide ── */}
+      <div style={AM.col}>
+        <SectionCard title="Equity Summary" subtitle="Ownership must total 100%." pattern={false}>
+          <div style={OW.body}>
+            <div style={OW.ringWrap}>
+              <ProgressRing value={ringPct} gradient={pctOk ? GSTOPS2.success : GSTOPS2.primary} track={pctOk ? C2.successLight : C2.chipBlue} ariaLabel="Ownership allocated">
+                <div style={OW.ring}><span style={OW.ringVal}>{ringPct}%</span><span style={OW.ringCap}>Allocated</span></div>
+              </ProgressRing>
+            </div>
+            <div style={OW.sumRows}>
+              <div style={OW.sumRow}><span style={OW.sumLabel}>Requirement</span><span style={OW.sumVal()}>100%</span></div>
+              <div style={OW.sumRow}><span style={OW.sumLabel}>Remaining</span><span style={OW.sumVal(pctOk ? TONES2.success.fg : TONES2.error.fg)}>{Math.max(0, 100 - totalPct)}%</span></div>
+            </div>
+            {pctOk ? (
+              <div style={OW.note(TONES2.success)}><i className="ti ti-circle-check" style={AM.noteIcon} aria-hidden="true" /><span>Ownership fully allocated</span></div>
+            ) : (
+              <div style={OW.note(TONES2.error)}><i className="ti ti-alert-circle" style={AM.noteIcon} aria-hidden="true" /><span>Ownership must equal 100% before the property can be published.</span></div>
+            )}
+          </div>
+        </SectionCard>
+        <SectionCard title="Ownership Guide" subtitle="Add all legal entities who have a stake in this property." pattern={false} style={OW.guide}>
+          <div style={OW.body}>
+            {OWNER_GUIDE.map(g => (
+              <div key={g.text} style={AM.point}><i className={`ti ${g.icon}`} style={AM.pointIcon} aria-hidden="true" /><span>{g.text}</span></div>
+            ))}
+            <TextLink onClick={() => { window.location.hash = ''; }}>Full Documentation</TextLink>
           </div>
         </SectionCard>
       </div>
