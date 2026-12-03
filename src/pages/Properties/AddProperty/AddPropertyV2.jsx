@@ -19,7 +19,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { Grid } from '../../../components/layout';
-import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal } from '../../../components/ui';
+import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, RadioPill, ChoiceCard, ChoiceTile, EmptyState } from '../../../components/ui';
 import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2 } from '../../../constants';
 import headerArt from '../../../assets/pm/add-property-art.png';
 
@@ -572,6 +572,159 @@ export function PrimaryInfoV2({ f, o, errors, media, fullAddr }) {
         <VideoCard videoPrev={media.videoPrev} videoFile={media.videoFile} actions={media.actions} />
 
         <LocationCard address={fullAddr} />
+      </div>
+    </Grid>
+  );
+}
+
+// ── Amenities tab (design Downloads/image 48.png) ────────────────────────────
+// Same behaviour as the v1 AmenitiesTab in AddNewProperty.jsx (kept for the Landlord look): search + clear · click a tile = select /
+// unselect (unselect also drops its access tick, and any change resets "generated") · Amenities Access lists the selected ones ·
+// Generate Access ticks them all and turns green · after that the ticks can be changed and the All / Specific Units mode shows.
+// Only the look is v2: white tiles with icon · ✓ box · name (selected = light blue), navy-headed access card with ticked rows.
+const AM = {
+  search:     { ...UI2.toolbar.search, flexShrink: 0 },
+  searchIcon: UI2.toolbar.searchIcon,
+  searchIn:   UI2.searchInput,
+  clear:      { ...UI2.center, padding: 0, border: 'none', background: 'none', color: C2.textMuted, cursor: 'pointer', fontSize: FS2.sm },
+
+  // left: amenity picker — ChoiceCard (the bigger ChoiceTile, option D: icon │ name │ ✓, fixed height) in a <Grid three>
+  tiles:      { gap: SP2.md, paddingTop: SP2.md },
+  noMatch:    { ...UI2.empty, ...UI2.stack(SP2.sm), alignItems: 'center' },
+
+  // right: Amenities Access — the standard SectionCard (title · description · count pill), same as the left card; the access list =
+  // the SMALL choice tile (ChoiceTile) two across — the compact twin of the big tiles on the left
+  // (option F) the access card is as tall as its content; a small "About access" card under it fills the rest of the column
+  col:        { ...UI2.stack(LAYOUT2.gridGap), minWidth: 0 },
+  accCount:   UI2.pill(TONES2.primary),
+  accBody:    { ...UI2.stack(SP2.lg), paddingTop: SP2.md },
+  accTiles:   { gap: SP2.sm },
+  generate:   (done) => ({ ...(done ? UI2.btn.success : UI2.btn.brand), width: '100%', height: SZ2.control.lg, justifyContent: 'center' }),
+  btnIcon:    { fontSize: FS2.lg },
+  ok:         { ...UI2.stepForm.note(TONES2.success), alignItems: 'flex-start' },
+  mode:       { ...UI2.rowBetween(SP2.md), flexWrap: 'wrap' },
+  modeLabel:  T2.label,
+  modePills:  { ...UI2.row(SP2.sm), flexWrap: 'wrap' },
+  // "About access" card: blue info note · short ✓ points (T2.label text, brand-blue ✓)
+  about:      { flex: 1 },
+  aboutBody:  { ...UI2.stack(SP2.md), paddingTop: SP2.md },
+  point:      { ...UI2.row(SP2.sm), ...T2.label, alignItems: 'flex-start' },
+  pointIcon:  { fontSize: FS2.md, color: C2.primary, flexShrink: 0, marginTop: SP2.xxs },
+  info:       { ...UI2.stepForm.note(TONES2.primary), alignItems: 'flex-start' },
+  noteIcon:   UI2.stepForm.noteIcon,
+  emptyIcon:  { fontSize: FS2.xxl, color: C2.textMuted },   // search "no match" icon (left card)
+};
+
+const ACCESS_POINTS = [
+  'After generating, untick any amenity tenants shouldn’t use.',
+  'Access applies to All Units by default; switch to Specific Units if needed.',
+];
+
+export function AmenitiesV2({ selectedAmenities, setSelectedAmenities, propertyAmenities }) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [generated, setGenerated]     = useState(false);
+  const [accessMode, setAccessMode]   = useState('all');
+  const [accessChecked, setAccessChecked] = useState(new Set());
+
+  const filtered = searchQuery.trim()
+    ? propertyAmenities.filter(a => a.label.toLowerCase().includes(searchQuery.toLowerCase()))
+    : propertyAmenities;
+  const selectedList = propertyAmenities.filter(a => selectedAmenities.has(a.id));
+  const selectedCount = selectedList.length;
+
+  function toggleAmenity(id) {
+    setSelectedAmenities(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) { next.delete(id); setAccessChecked(ac => { const n = new Set(ac); n.delete(id); return n; }); }
+      else next.add(id);
+      return next;
+    });
+    setGenerated(false);
+  }
+  const toggleAccess = id => setAccessChecked(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
+  const search = (
+    <label className="un2-focus-ring" style={AM.search}>
+      <i className="ti ti-search" style={AM.searchIcon} aria-hidden="true" />
+      <input style={AM.searchIn} type="search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+        placeholder="Search amenities..." aria-label="Search amenities" />
+      {searchQuery && (
+        <button type="button" style={AM.clear} onClick={() => setSearchQuery('')} aria-label="Clear search"><i className="ti ti-x" aria-hidden="true" /></button>
+      )}
+    </label>
+  );
+
+  return (
+    <Grid layout="wideLeft" as="div">
+      {/* ── LEFT: pick amenities ── */}
+      <SectionCard title="Amenities" subtitle="Select and configure the amenities available across this property for tenants and units." pattern={false} action={search}>
+        {filtered.length > 0 ? (
+          <Grid layout="three" as="div" style={AM.tiles}>
+            {filtered.map(a => (
+              <ChoiceCard key={a.id} icon={a.icon} label={a.label} selected={selectedAmenities.has(a.id)} onClick={() => toggleAmenity(a.id)} />
+            ))}
+          </Grid>
+        ) : (
+          <div style={AM.noMatch}>
+            <i className="ti ti-search-off" style={AM.emptyIcon} aria-hidden="true" />
+            No amenities match "{searchQuery}"
+          </div>
+        )}
+      </SectionCard>
+
+      {/* ── RIGHT: Amenities Access ── */}
+      <div style={AM.col}>
+        <SectionCard title="Amenities Access" subtitle="Choose which of the selected amenities to grant access for tenants." pattern={false}
+          action={<span style={AM.accCount}>{selectedCount} Selected</span>}>
+          <div style={AM.accBody}>
+            {selectedCount > 0 ? (
+              <>
+                <Grid layout="two" as="div" style={AM.accTiles}>
+                  {selectedList.map(a => (
+                    <ChoiceTile key={a.id} icon={a.icon} label={a.label} selected={accessChecked.has(a.id)}
+                      onClick={generated ? () => toggleAccess(a.id) : () => {}} />
+                  ))}
+                </Grid>
+                <button type="button" className="un2-btn" style={AM.generate(generated)}
+                  onClick={() => { setAccessChecked(new Set(selectedAmenities)); setGenerated(true); }}>
+                  <i className={`ti ${generated ? 'ti-circle-check' : 'ti-key'}`} style={AM.btnIcon} aria-hidden="true" />
+                  {generated ? 'Access Generated' : 'Generate Access'}
+                </button>
+                {generated && (
+                  <>
+                    <div style={AM.ok}>
+                      <i className="ti ti-info-circle" style={AM.noteIcon} aria-hidden="true" />
+                      <span>Access generated for <strong>All Units</strong> by default.</span>
+                    </div>
+                    <div style={AM.mode}>
+                      <span style={AM.modeLabel}>Access mode</span>
+                      <div style={AM.modePills} role="radiogroup" aria-label="Access mode">
+                        {[{ id: 'all', label: 'All Units' }, { id: 'specific', label: 'Specific Units' }].map(m => (
+                          <RadioPill key={m.id} label={m.label} on={accessMode === m.id} onClick={() => setAccessMode(m.id)} />
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              // nothing selected yet: the standard EmptyState (round icon · title · line), as on the Bank Accounts pages
+              <EmptyState icon="ti-key" title="No amenities selected yet"
+                text="Select amenities from the left to add them here and grant tenants access." />
+            )}
+          </div>
+        </SectionCard>
+        <SectionCard title="About access" pattern={false} style={AM.about}>
+          <div style={AM.aboutBody}>
+            <div style={AM.info}>
+              <i className="ti ti-info-circle" style={AM.noteIcon} aria-hidden="true" />
+              <span>Only amenities selected on the left are shown here. Property amenities apply building-wide; unit-level amenities are configured in the Unit tab.</span>
+            </div>
+            {ACCESS_POINTS.map(t => (
+              <div key={t} style={AM.point}><i className="ti ti-check" style={AM.pointIcon} aria-hidden="true" /><span>{t}</span></div>
+            ))}
+          </div>
+        </SectionCard>
       </div>
     </Grid>
   );

@@ -29,7 +29,7 @@ import { C as LC, F as LF } from '../../Landlord/landlordTokens'; // Session 39 
 // Design System v2 look (PM personas only — the Landlord route keeps the v1 look below). Rendering only:
 // every state, validation, API call and navigation stays in this file.
 import { PMPageShell, ImageBackdrop } from '../../../components/layout';
-import { AddPropertyHeader, PrimaryInfoV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
+import { AddPropertyHeader, PrimaryInfoV2, AmenitiesV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as the other PM v2 headers)
 
 
@@ -2397,7 +2397,9 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
               ))}
 
               {subTab === 'Amenities' && mainTab === 'property' && (
-                <AmenitiesTab selectedAmenities={selectedAmenities} setSelectedAmenities={setSelectedAmenities} propertyAmenities={propertyAmenities} />
+                v2
+                  ? <AmenitiesV2 selectedAmenities={selectedAmenities} setSelectedAmenities={setSelectedAmenities} propertyAmenities={propertyAmenities} />
+                  : <AmenitiesTab selectedAmenities={selectedAmenities} setSelectedAmenities={setSelectedAmenities} propertyAmenities={propertyAmenities} />
               )}
 
               {subTab === 'Ownership' && mainTab === 'property' && (

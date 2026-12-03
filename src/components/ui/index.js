@@ -117,7 +117,7 @@ export { BarChart, DonutChart, Sparkline, LineChart, Gauge, ProgressRing, MiniBa
 
 // Forms + wizards (Create Listing is the reference) — VERSION 2 FORM STANDARD documented at the top of FormField.jsx:
 //   Stepper (numbered steps) · FormField + ReadField + FIELD2 (caps label · standard field boxes) ·
-//   Switch · Checkbox · RadioPill · ChoiceTile (amenity picker) · MapPreview (static map) · WizardFooter (sticky bar)
+//   Switch · Checkbox · RadioPill · ChoiceTile (small choice tile) · ChoiceCard (★ THE standard BIG choice tile — every big selectable tile) · MapPreview (static map) · WizardFooter (sticky bar)
 export { default as Stepper } from './Stepper';
 export { default as StepList } from './StepList';   // VERTICAL step list beside a form (PM My Profile) — <Grid layout="steps">
 export { default as BankArt } from './BankArt';     // bank empty-state illustration (blob · bank · "+" badge) — PM Bank Accounts
@@ -131,7 +131,7 @@ export { default as PaymentCard } from './PaymentCard';   // payment card visual
 export { default as LayersArt } from './LayersArt';   // glassy stack-of-layers mark for navy plan-card heads (PM Subscription)   // navy feature-card background (glow + wave band + sweep lines) — PM Subscription banner   // two tilted bank cards — "select an account" empty state (PM Bank Accounts)
 
 export { default as FormField, ReadField, SelectField, IconField, FIELD2 } from './FormField';
-export { Switch, Checkbox, RadioPill, RadioMark, CheckMark, ChoiceTile } from './FormControls';
+export { Switch, Checkbox, RadioPill, RadioMark, CheckMark, ChoiceTile, ChoiceCard } from './FormControls';
 export { default as MapPreview } from './MapPreview';
 export { default as WizardFooter } from './WizardFooter';
 export { default as SuccessModal } from './SuccessModal';   // celebration pop-up for completed actions (banner · animated check · receipt ticket)

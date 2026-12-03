@@ -10,7 +10,10 @@ import { C2, G2, R2, SH2, F2, FS2, FW2, LH2, SP2, SZ2, pad, UI2 } from '../../co
 //   <Switch on={v} onChange={() => setV(x => !x)} label="Show exact address publicly" />
 //   <Checkbox checked={v} onChange={() => setV(x => !x)} label="Also update the Property record" hint="…" />
 //   <RadioPill label="Rent" on={type === 'RENT'} onClick={() => setType('RENT')} />
-//   <ChoiceTile icon="ti-wifi" label="WiFi" selected={sel} onClick={toggle} />      ← amenity picker tile
+//   <ChoiceTile icon="ti-wifi" label="WiFi" selected={sel} onClick={toggle} />      ← SMALL choice tile (compact row, inside a longer form)
+//   <ChoiceCard icon="ti-wifi" label="WiFi" selected={sel} onClick={toggle} />      ← ★ THE STANDARD BIG choice tile (user 2026-12-03): icon box │ name, 2 lines │ ✓,
+//                                                                                     fixed height, in a <Grid three>. EVERY big selectable tile (amenities, features,
+//                                                                                     services…) uses it — never hand-build another; same text as ChoiceTile.
 //
 // All are real <button>s (keyboard + screen-reader friendly). disabled → muted, not clickable.
 
@@ -57,6 +60,23 @@ const S = {
   tileIcon:  (on) => ({ ...UI2.compactIcon, color: on ? C2.navy : C2.primary, flexShrink: 0 }),   // selected = dark primary navy (matches the label)
   tileLabel: (on) => ({ flex: 1, minWidth: 0, ...UI2.truncate, fontSize: UI2.compact.fontSize, fontWeight: FW2.medium, color: on ? C2.navy : C2.textPrimary }),   // selected = dark primary navy (same text as the Options toggle)
   tileCheck: { fontSize: FS2.base, color: C2.primaryLight, flexShrink: 0 },
+
+  // ChoiceCard — the BIGGER ChoiceTile (Add Property · Amenities, user 2026-12-03): same tint, same selected light blue + navy + blue ✓,
+  // one row (user's option D): white icon box │ name (wraps to 2 lines, then … + tooltip) │ ✓ — FIXED height, so any name length keeps
+  // every tile and row aligned. Use it where the picker is the main content of a card (<Grid three>); ChoiceTile stays the compact one
+  // for pickers inside a longer form.
+  card: (on) => ({
+    ...UI2.row(SP2.md), width: '100%', minWidth: 0, height: SZ2.control.lg + SP2.xl, boxSizing: 'border-box',
+    padding: pad(0, SP2.md), border: 'none', borderRadius: R2.xl, cursor: 'pointer', textAlign: 'left', fontFamily: F2.body,
+    background: on ? C2.chipBlueHover : C2.background, transition: 'background 0.15s ease',
+  }),
+  cardIcon:  (on) => ({ ...UI2.center, width: SZ2.icon.md, height: SZ2.icon.md, borderRadius: R2.lg, background: C2.white, boxShadow: SH2.control,
+    fontSize: FS2.lg, color: on ? C2.navy : C2.primary, flexShrink: 0 }),
+  // name = ChoiceTile's own label text (S.tileLabel: compact 12 · medium · navy when selected) — same button family, same text;
+  // only the one-line cut is swapped for the 2-line wrap
+  cardLabel: (on) => ({ ...S.tileLabel(on), whiteSpace: 'normal', textOverflow: 'clip', lineHeight: LH2.heading,
+    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }),
+  cardCheck: { fontSize: FS2.lg, lineHeight: LH2.none, color: C2.primaryLight, flexShrink: 0 },
 
   disabled: { opacity: 0.5, cursor: 'not-allowed' },
 };
@@ -117,6 +137,17 @@ export function ChoiceTile({ icon, label, selected, onClick }) {
       {icon && <i className={`ti ${icon}`} style={S.tileIcon(selected)} aria-hidden="true" />}
       <span style={S.tileLabel(selected)}>{label}</span>
       {selected && <i className="ti ti-circle-check-filled" style={S.tileCheck} aria-hidden="true" />}
+    </button>
+  );
+}
+
+// Bigger ChoiceTile — see S.card above
+export function ChoiceCard({ icon, label, selected, onClick }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={!!selected} className="un2-raise" style={S.card(selected)} onClick={onClick} title={label}>
+      {icon && <span style={S.cardIcon(selected)} aria-hidden="true"><i className={`ti ${icon}`} /></span>}
+      <span style={S.cardLabel(selected)}>{label}</span>
+      {selected && <i className="ti ti-circle-check-filled" style={S.cardCheck} aria-hidden="true" />}
     </button>
   );
 }

@@ -21,6 +21,8 @@ import { C2, R2, FS2, LH2, SP2, SZ2, UI2 } from '../../constants';
 //   COMPACT     FIELD2.inputSm / ChoiceTile — UI2.compact: 34px (SZ2.control.md) · 8px side padding · 12px text.
 //   SELECTION   Checkbox · RadioPill · Switch (FormControls.jsx) — on = light primary blue (G2.primaryButton /
 //               C2.primaryLight), never green. ChoiceTile (amenity) selected = C2.chipBlueHover + navy icon / text.
+//   BIG TILE    ChoiceCard — THE standard big selectable tile (icon box │ name, 2 lines │ ✓, fixed 60px, <Grid three>); same colours
+//               and same label text as ChoiceTile. Use it for every big choice grid; never hand-build one.
 //   HINT        description under a field / control = UI2.text.meta.
 //   ERROR       invalid field → style={FIELD2.invalid} (red border) + <span style={FIELD2.error}>message</span> under it.
 // ═════════════════════════════════════════════════════════════════════════════
