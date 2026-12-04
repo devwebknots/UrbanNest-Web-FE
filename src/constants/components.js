@@ -338,8 +338,13 @@ export const UI2 = {
   //     <div style={UI2.pageHead.next}>  tabs / toolbar row  </div>      ← SP2.xl under the title
   //     <div style={UI2.pageHead.stats}> <HeroStats …/> </div>             ← SP2.xxl under that row
   //   </section>                                                          ← SP2.sm extra air before the first panel
+  // open page heading (PM Listings is the reference): title + subtitle left · actions right · tabs under it
   pageHead: {
     block: { paddingBottom: SP2.sm },
+    row:   { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: SP2.lg, flexWrap: 'wrap' },
+    copy:  { display: 'flex', flexDirection: 'column', gap: SP2.xs, minWidth: 0 },
+    title: { ...T2.heroHeading, margin: 0 },
+    sub:   { ...T2.lead, margin: 0 },
     next:  { marginTop: SP2.xl },
     stats: { marginTop: SP2.xxl },
   },
@@ -358,6 +363,9 @@ export const UI2 = {
   //     </ActionTray>
   //   </div>
   toolbar: {
+    // list heading line: underline tabs left · actions right (Property List pages · PM All Properties)
+    tabsLine:   { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: SP2.md, flexWrap: 'wrap' },
+    tabsWrap:   { flex: '1 1 auto', minWidth: 0 },
     tools:      { ...row(LAYOUT2.inlineGap), marginLeft: 'auto', justifyContent: 'flex-end', flexWrap: 'wrap' },   // stays on the right, also when it wraps
     search:     { ...searchField, width: SZ2.searchSm, maxWidth: '100%' },   // compact search box
     searchIcon: { fontSize: FS2.lg, color: C2.textSecondary },

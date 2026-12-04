@@ -109,8 +109,8 @@ const S = {
   open:      { display: 'flex', flexDirection: 'column', minWidth: 0 },
   openHead:  { marginBottom: LAYOUT2.cardHeaderGap },
   // Tabs left · search / filter / Add Property right, on one line (wraps under on narrow widths)
-  toolbar:   { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: SP2.md, flexWrap: 'wrap' },
-  tabsWrap:  { flex: '1 1 auto', minWidth: 0 },
+  toolbar:   UI2.toolbar.tabsLine,
+  tabsWrap:  UI2.toolbar.tabsWrap,
   // Property Insight — property picker (photo · name · address · chevron) opening a FilterMenu list
   picker:    { ...UI2.row(SP2.md), width: '100%', padding: SP2.sm, border: 'none', borderRadius: UI2.tile.borderRadius, background: UI2.tile.background, boxShadow: UI2.tile.boxShadow, cursor: 'pointer', textAlign: 'left', fontFamily: F2.body, marginTop: SP2.md },
   pickThumb: { width: SZ2.heroThumb.w, height: SZ2.heroThumb.h, borderRadius: UI2.thumb.borderRadius, objectFit: 'cover', flexShrink: 0, display: 'block' },

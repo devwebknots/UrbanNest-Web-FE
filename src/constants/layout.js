@@ -63,7 +63,9 @@ export const SZ2 = {
   incPhoto: 320,                                // selected service's photo, minimum height (PM Services → Included with Your Plan)
   incMax: 440,                                  // same section: tallest the service rows get before they scroll
   photoCard: { w: 264, photo: 100 },            // PhotoCard (PM Services · PM Subscription carousels): card width · photo height
-  propertyCardPhoto: 132,                       // PropertyCard photo height (portfolio property grid)
+  propertyCardPhoto: 132,
+  categoryTile: 360,
+  emptyPage: '46vh',                            // page-level empty state area: centred both ways in the rest of the screen (PM All Properties)                            // CategoryTile height (photo-led category tile, PM All Properties)                       // PropertyCard photo height (portfolio property grid)
   searchSm: 240,                                // compact search field in a section header (filters row)
   unitCard: 248,                                // unit card width in the Overview's sideways-scrolling unit row (stacked MediaListItem)
   detailLabel: 84,                              // label column in label/value rows

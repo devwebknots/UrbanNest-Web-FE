@@ -105,6 +105,7 @@ export { default as KpiStrip } from './KpiStrip';
 export { default as AssetRow } from './AssetRow';
 export { default as CountUp } from './CountUp';
 export { default as TextLink } from './TextLink';
+export { default as CategoryTile } from './CategoryTile';   // photo-led portfolio category tile (PM All Properties)
 export { default as TicketCard } from './TicketCard';   // already-paid / owned item: details │ tear line │ action
 export { default as MediaViewer } from './MediaViewer';     // photo / video pop-up: only the media
 export { default as Particles } from './Particles';   // falling leaves / rain over a photo (sign-in page)

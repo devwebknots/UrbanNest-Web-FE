@@ -95,8 +95,8 @@ const S = {
   head:      { ...UI2.stack(SP2.xs) },                 // title → subtitle SP2.xs apart (= Portfolio WaveHero)
   tabs:      UI2.pageHead.next,    // top tabs, SP2.xl under the subtitle
   stats:     UI2.pageHead.stats,   // stats row, SP2.xxl under the tabs
-  title:     { ...T2.heroHeading, margin: 0 },        // same heading as Portfolio "Property List" (WaveHero title)
-  sub:       { ...T2.lead, margin: 0 },               // same subtitle as Portfolio (Playfair 13, grey)
+  title:     UI2.pageHead.title,        // same heading as Portfolio "Property List" (WaveHero title)
+  sub:       UI2.pageHead.sub,               // same subtitle as Portfolio (Playfair 13, grey)
   // insights panel
   panel:     { ...UI2.card },
   col:       { ...UI2.stack(SP2.lg), minWidth: 0 },

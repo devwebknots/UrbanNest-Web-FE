@@ -338,6 +338,8 @@ export const G2 = {
   propertyHeroScrim: 'linear-gradient(90deg, rgba(7,21,38,0.82) 0%, rgba(9,40,80,0.62) 28%, rgba(9,40,80,0.18) 52%, rgba(9,40,80,0) 70%)',
   propertyHeroBase:  'linear-gradient(180deg, rgba(7,21,38,0) 55%, rgba(7,21,38,0.45) 100%)',
   // Soft navy shade rising from the bottom of a photo (UI2.photoShade) — white text on it, photo stays sharp, no box
+  // CategoryTile: deep navy from just under the top tags down — the copy covers ~⅔ of the tile, so it must read on ANY photo
+  categoryShade: 'linear-gradient(180deg, rgba(11,29,58,0.15) 0%, rgba(11,29,58,0.35) 22%, rgba(11,29,58,0.68) 44%, rgba(11,29,58,0.84) 66%, rgba(11,29,58,0.9) 100%)',
   photoShade:    'linear-gradient(180deg, rgba(11,29,58,0.08) 0%, rgba(11,29,58,0.2) 30%, rgba(11,29,58,0.62) 64%, rgba(11,29,58,0.88) 100%)',
   imageDark:     'linear-gradient(180deg, rgba(11,29,58,0) 0%, rgba(11,29,58,0.92) 70%, #0B1D3A 100%)',
   // Sidebar promo (NavF):

@@ -367,10 +367,10 @@ const S = {
   headBlock: UI2.pageHead.block,   // header block spacing — shared with PM Approvals (UI2.pageHead)
   toolsGap:  UI2.pageHead.next,
   statsGap:  UI2.pageHead.stats,
-  headRow:   { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: SP2.lg, flexWrap: 'wrap' },
-  head:      { ...UI2.stack(SP2.xs), minWidth: 0 },
-  title:     { ...T2.heroHeading, margin: 0 },          // = Portfolio / Approvals page heading
-  sub:       { ...T2.lead, margin: 0 },                  // = Portfolio / Approvals subtitle
+  headRow:   UI2.pageHead.row,
+  head:      UI2.pageHead.copy,
+  title:     UI2.pageHead.title,          // = Portfolio / Approvals page heading
+  sub:       UI2.pageHead.sub,                  // = Portfolio / Approvals subtitle
   headActions: { ...UI2.row(SP2.sm), flexWrap: 'wrap' },
   // toolbar row under the header (search · Options ▸ filters) — UI2.toolbar, left-aligned like the design
   toolsRow:  { ...UI2.toolbar.tools, marginLeft: 0, justifyContent: 'flex-start' },
