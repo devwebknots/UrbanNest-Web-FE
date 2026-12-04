@@ -34,6 +34,7 @@ const btn = (primary) => ({ border: primary ? 'none' : `1px solid ${C.cardBorder
 function ResponseCard({ applicationId, response, application, onUpdated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [confirmingDecline, setConfirmingDecline] = useState(false);
   const answer = async (accept) => {
     setBusy(true); setError(null);
     try {
@@ -56,10 +57,60 @@ function ResponseCard({ applicationId, response, application, onUpdated }) {
         </div>
       )}
       {error && <div role="alert" style={{ color: C.danger, fontSize: 13, marginBottom: 8 }}>{error}</div>}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button type="button" style={btn(true)} disabled={busy} onClick={() => answer(true)}>{offer ? 'Accept offer' : 'Accept waitlist'}</button>
-        <button type="button" style={btn(false)} disabled={busy} onClick={() => answer(false)}>{offer ? 'Decline offer' : 'Decline waitlist'}</button>
-      </div>
+      {/* Accepting stays one click (the renter can still withdraw); declining closes the application, so it is confirmed. */}
+      {confirmingDecline ? (
+        <>
+          <div style={{ fontFamily: F.body, fontSize: 13, color: C.textPrimary, marginBottom: 12 }}>
+            {offer ? 'Declining the approval offer' : 'Declining the waitlist invitation'} closes this application. This cannot be undone.
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" style={{ ...btn(true), background: C.danger }} disabled={busy} onClick={() => answer(false)}>Confirm decline</button>
+            <button type="button" style={btn(false)} disabled={busy} onClick={() => setConfirmingDecline(false)}>{offer ? 'Keep offer' : 'Keep invitation'}</button>
+          </div>
+        </>
+      ) : (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" style={btn(true)} disabled={busy} onClick={() => answer(true)}>{offer ? 'Accept offer' : 'Accept waitlist'}</button>
+          <button type="button" style={btn(false)} disabled={busy} onClick={() => setConfirmingDecline(true)}>{offer ? 'Decline offer' : 'Decline waitlist'}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Withdraw — primary applicant only, while the application is open (the API sends `canWithdraw`).
+// Two-step: withdrawal ends the application for the whole household and cannot be undone.
+function WithdrawCard({ applicationId, onUpdated }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const withdraw = async () => {
+    setBusy(true); setError(null);
+    try {
+      onUpdated(await api.apiWithdrawApplication(applicationId));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div style={card} data-testid="renter-withdraw-card">
+      <div style={cardTitle}>Withdraw application</div>
+      {confirming ? (
+        <>
+          <div style={{ fontFamily: F.body, fontSize: 13, color: C.textPrimary, marginBottom: 12 }}>
+            Withdrawing ends this application for your whole household. This cannot be undone.
+          </div>
+          {error && <div role="alert" style={{ color: C.danger, fontSize: 13, marginBottom: 8 }}>{error}</div>}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" style={{ ...btn(true), background: C.danger }} disabled={busy} onClick={withdraw}>Confirm withdrawal</button>
+            <button type="button" style={btn(false)} disabled={busy} onClick={() => setConfirming(false)}>Keep application</button>
+          </div>
+        </>
+      ) : (
+        <button type="button" style={btn(false)} onClick={() => setConfirming(true)}>Withdraw application</button>
+      )}
     </div>
   );
 }
@@ -87,6 +138,11 @@ function InfoRequestItem({ applicationId, request, onUpdated }) {
       <div style={{ fontFamily: F.body, fontSize: 12.5, color: C.textSecondary }}>
         {request.respondedAt ? `Responded ${fmtWhen(request.respondedAt)}` : `Respond by ${fmtWhen(request.deadline)}`}
       </div>
+      {request.respondedAt && request.responseText && (
+        <div style={{ fontFamily: F.body, fontSize: 13, color: C.textPrimary, marginTop: 6, whiteSpace: 'pre-wrap' }} data-testid={`renter-info-response-${request.id}`}>
+          Your response: {request.responseText}
+        </div>
+      )}
       {request.canRespond && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
           <textarea aria-label={`Response for ${request.checkName}`} value={text} onChange={(e) => setText(e.target.value)}
@@ -150,7 +206,7 @@ export default function ApplicationSubmittedPage() {
       <div style={{ maxWidth: 900, margin: '0 auto', padding: '28px 20px 60px' }}>
         <div style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navyDark})`, color: C.white, borderRadius: RADIUS.lg, padding: 26, marginBottom: 20 }}>
           <div style={{ fontFamily: F.body, fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', background: 'rgba(255,255,255,0.12)', display: 'inline-block', padding: '3px 10px', borderRadius: 20, marginBottom: 12 }}>
-            Application Submitted
+            {application?.statusLabel || 'Application Submitted'}
           </div>
           <div style={{ fontFamily: F.serif, fontSize: 26, fontWeight: 700, marginBottom: 8 }}>
             Your application is in.
@@ -204,6 +260,10 @@ export default function ApplicationSubmittedPage() {
           )}
         </div>
 
+
+        {openActions?.canWithdraw && application?.id && (
+          <WithdrawCard applicationId={application.id} onUpdated={applyEnvelope} />
+        )}
 
         <div style={{ maxWidth: 360 }}>
           <ListingAgentCard listingAgent={listingSummary?.listingAgent} listingKind={listingSummary?.kind} listingId={listingSummary?.listingId} />

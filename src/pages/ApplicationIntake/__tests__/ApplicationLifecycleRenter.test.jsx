@@ -50,13 +50,37 @@ test('approval offer: renter sees their persona text and accepts before the dead
   expect(screen.getAllByText('Offer accepted').length).toBeGreaterThan(0);
 });
 
+test('withdrawal: primary applicant confirms, then the card is gone and the withdrawn status shows', async () => {
+  api.apiGetApplication.mockResolvedValue(envelope({ status: 'SCREENING', subStatusLabel: 'Screening in progress' },
+    { response: null, infoRequests: [], canWithdraw: true }));
+  api.apiWithdrawApplication.mockResolvedValue(envelope({ status: 'WITHDRAWN', subStatusLabel: 'Application withdrawn' },
+    { response: null, infoRequests: [], canWithdraw: false }));
+  renderAt();
+  fireEvent.click(await screen.findByRole('button', { name: 'Withdraw application' }));
+  expect(api.apiWithdrawApplication).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Withdraw application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm withdrawal' }));
+  await waitFor(() => expect(api.apiWithdrawApplication).toHaveBeenCalledWith('app-1'));
+  await waitFor(() => expect(screen.queryByTestId('renter-withdraw-card')).not.toBeInTheDocument());
+  expect(screen.getByText('Application withdrawn')).toBeInTheDocument();
+});
+
+test('withdrawal is not offered without canWithdraw (co-applicant or closed application)', async () => {
+  api.apiGetApplication.mockResolvedValue(envelope({ status: 'SCREENING', subStatusLabel: 'Screening in progress' }));
+  renderAt();
+  await screen.findByText('Screening in progress');
+  expect(screen.queryByTestId('renter-withdraw-card')).not.toBeInTheDocument();
+});
+
 test('information request: shows the check, the request and the deadline; responds with text', async () => {
   const req = { id: 'r1', checkName: 'Income Check', requestText: 'Upload two payslips', deadline: '2026-12-04T10:00:00Z',
     status: 'OPEN', statusLabel: 'Awaiting Response', canRespond: true, respondedAt: null, responseText: '' };
   api.apiGetApplication.mockResolvedValue(envelope({ status: 'SCREENING', subStatusLabel: 'Additional information requested' },
     { response: null, infoRequests: [req] }));
   api.apiRespondToInfoRequest.mockResolvedValue(envelope({ status: 'SCREENING', subStatusLabel: 'Screening in progress' },
-    { response: null, infoRequests: [{ ...req, status: 'RESPONDED', statusLabel: 'Responded', canRespond: false, respondedAt: '2026-12-02T10:00:00Z' }] }));
+    { response: null, infoRequests: [{ ...req, status: 'RESPONDED', statusLabel: 'Responded', canRespond: false, respondedAt: '2026-12-02T10:00:00Z',
+      responseText: 'Attached by email' }] }));
   renderAt();
   const item = await screen.findByTestId('renter-info-request-r1');
   expect(item).toHaveTextContent('Income Check');
@@ -68,4 +92,48 @@ test('information request: shows the check, the request and the deadline; respon
   fireEvent.click(send);
   await waitFor(() => expect(api.apiRespondToInfoRequest).toHaveBeenCalledWith('app-1', 'r1', 'Attached by email', []));
   expect((await screen.findAllByText(/Responded/)).length).toBeGreaterThan(0);
+  // The submitted text is shown back from the existing responseText field; the form is gone.
+  expect(screen.getByTestId('renter-info-response-r1')).toHaveTextContent('Attached by email');
+  expect(screen.queryByLabelText('Response for Income Check')).not.toBeInTheDocument();
+});
+
+test('status badge: shows the application status label, falling back to "Application Submitted"', async () => {
+  api.apiGetApplication.mockResolvedValue(envelope({ status: 'CLOSED', statusLabel: 'Closed', subStatusLabel: 'Offer declined' }));
+  const { unmount } = renderAt();
+  expect(await screen.findByText('Closed')).toBeInTheDocument();
+  expect(screen.queryByText('Application Submitted')).not.toBeInTheDocument();
+  expect(screen.getByText('Your application is in.')).toBeInTheDocument();   // headline unchanged
+  unmount();
+  api.apiGetApplication.mockResolvedValue(envelope({ statusLabel: undefined }));
+  renderAt();
+  expect(await screen.findByText('Application Submitted')).toBeInTheDocument();
+});
+
+// Both decline actions: confirm first; Keep restores the original buttons without calling the API.
+test.each([
+  ['OFFER', 'Decline offer', 'Keep offer', 'apiRespondToOffer'],
+  ['WAITLIST', 'Decline waitlist', 'Keep invitation', 'apiRespondToWaitlist'],
+])('%s decline needs confirmation; cancelling keeps the response open', async (kind, declineLabel, keepLabel, call) => {
+  api.apiGetApplication.mockResolvedValue(envelope({}, { response: { kind, deadline: '2026-12-04T10:00:00Z' }, infoRequests: [] }));
+  api[call].mockResolvedValue(envelope({ status: 'CLOSED', statusLabel: 'Closed', subStatusLabel: 'Declined by you' }));
+  renderAt();
+  fireEvent.click(await screen.findByRole('button', { name: declineLabel }));
+  expect(api[call]).not.toHaveBeenCalled();
+  expect(screen.getByTestId('renter-response-card')).toHaveTextContent('This cannot be undone.');
+  fireEvent.click(screen.getByRole('button', { name: keepLabel }));
+  expect(api[call]).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: declineLabel })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Accept/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: declineLabel }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm decline' }));
+  await waitFor(() => expect(api[call]).toHaveBeenCalledWith('app-1', false));
+  await waitFor(() => expect(screen.queryByTestId('renter-response-card')).not.toBeInTheDocument());
+});
+
+test('waitlist accept stays one click', async () => {
+  api.apiGetApplication.mockResolvedValue(envelope({}, { response: { kind: 'WAITLIST', deadline: '2026-12-04T10:00:00Z' }, infoRequests: [] }));
+  api.apiRespondToWaitlist.mockResolvedValue(envelope({ subStatusLabel: 'On the waitlist' }));
+  renderAt();
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept waitlist' }));
+  await waitFor(() => expect(api.apiRespondToWaitlist).toHaveBeenCalledWith('app-1', true));
 });
