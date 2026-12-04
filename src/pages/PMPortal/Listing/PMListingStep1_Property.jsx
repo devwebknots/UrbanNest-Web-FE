@@ -36,15 +36,23 @@
 // server-side ("a unit can't be part of two listings at once, enforced
 // elsewhere" — properties/serializers.py's own comment), so this is a UX
 // gap, not a data-integrity one. Flagged for a follow-up slice.
+//
+// 2026-12-04 — REDESIGNED on Design System v2: the PM twin of the Landlord v2 step
+//   (../../Landlord/Listing/ListingStep1_Property.jsx) inside PMWizardPage, with the PM multi-unit flow's look.
+//   Data loading, saving, validation and navigation are unchanged.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { C } from './pmListingTokens';
+import { Grid } from '../../../components/layout';
 import {
-  LS, ListingPageShell, ListingFooter, SectionHead,
-  AiAssistButton, Checkbox, Toggle, RadioPillButton,
-} from './pmListingWizardShared';
+  SectionCard, CornerArt, FormField, ReadField, FIELD2,
+  Switch, Checkbox, RadioPill, ChoiceCard, MapPreview, WizardFooter,
+} from '../../../components/ui';
+import { SP2, SZ2, UI2 } from '../../../constants';
+import { STEPS } from './pmListingWizardShared';
+import PMWizardPage, { MAP_PINS } from './PMWizardPage';
+import { AiAssist, ChipInput, WZ, PoiGroup } from '../../Landlord/Listing/listingWizardV2';
 import { MAP_PILLS } from '../../Landlord/Listing/mockListingData';
 import {
   getProperty, patchProperty, getUnit, getAmenityCatalog,
@@ -52,6 +60,8 @@ import {
   getListingAmenities, saveListingAmenities,
   getListingNeighborhood, patchListingNeighborhood,
 } from '../../Landlord/Listing/listingApi';
+
+
 
 export default function PMListingStep1_Property() {
   const { id: propId, unitId } = useParams();
@@ -252,317 +262,205 @@ export default function PMListingStep1_Property() {
     }
   };
 
+  const shell = (children) => (
+    <PMWizardPage steps={STEPS} propertyName={property?.property_name} unitLabel={unitLabel} current={1}>{children}</PMWizardPage>
+  );
+
   if (loading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', fontFamily: 'inherit', color: C.txtSec }}>
-        Loading property…
-      </div>
-    );
+    return shell(<div style={WZ.stateBox}>Loading property…</div>);
   }
 
   if (loadError || !property) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 10, color: C.txtSec }}>
-        <div>{loadError || 'This property could not be loaded.'}</div>
-        <span style={{ color: C.blue, cursor: 'pointer', fontWeight: 600 }} onClick={() => window.location.reload()}>Retry</span>
+    return shell(
+      <div style={WZ.stateBox}>
+        <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {loadError || 'This property could not be loaded.'}</div>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, marginTop: SP2.md }} onClick={() => window.location.reload()}>Retry</button>
       </div>
     );
   }
 
-  return (
-    <ListingPageShell
-      propertyName={property.property_name}
-      unitLabel={unitLabel}
-      current={1}
-      footer={
-        <ListingFooter
-          current={1}
-          onSaveExit={handleSaveExit}
-          onContinue={handleContinue}
-          continueLabel={saving ? 'Saving…' : 'Continue →'}
-          continueDisabled={saving}
-          noteContent={saveError || undefined}
-        />
-      }
-    >
-        <div style={LS.split}>
+  const descChanged = description !== (property.description || '');
 
-          {/* ── LEFT COLUMN ─────────────────────────────────────────── */}
-          <div style={LS.splitCol}>
+  return shell(
+    <>
+      <Grid layout="wideLeft">
 
-            {/* Property Information */}
-            <div style={LS.card}>
-              <SectionHead
-                icon="ti-building"
-                bg={C.blueLight}
-                color={C.blue}
-                title="Property Information"
-                note="Pulled from the Property record — edits here apply to this listing only"
-              />
-              <div style={LS.grid2}>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>Property Name</span>
-                  <div style={LS.inpStatic}>{property.property_name}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>Property Type</span>
-                  <div style={LS.inpStatic}>{property.property_type || '—'}</div>
-                </div>
-                <div style={{ ...LS.field, ...LS.fieldFull }}>
-                  <span style={LS.lbl}>Address Line 1</span>
-                  <div style={LS.inpStatic}>{property.street_address || '—'}</div>
-                </div>
-                <div style={{ ...LS.field, ...LS.fieldFull }}>
-                  <span style={LS.lbl}>Address Line 2</span>
-                  <div style={{ ...LS.inpStatic, ...(property.street2 ? {} : LS.inpStaticPh) }}>{property.street2 || 'Optional'}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>City</span>
-                  <div style={LS.inpStatic}>{property.city || '—'}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>State</span>
-                  <div style={LS.inpStatic}>{property.state || '—'}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>Zip / Postal Code</span>
-                  <div style={LS.inpStatic}>{property.zip_code || '—'}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>Country</span>
-                  <div style={LS.inpStatic}>{property.country || '—'}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>Neighborhood</span>
-                  <div style={LS.inpStatic}>{property.landmark || '—'}</div>
-                </div>
-                <div style={LS.field}>
-                  <span style={LS.lbl}>Year Built</span>
-                  <div style={LS.inpStatic}>{property.build_year || '—'}</div>
-                </div>
+        {/* ── LEFT COLUMN ─────────────────────────────────────────── */}
+        <div style={WZ.col}>
 
-                <div style={{ ...LS.field, ...LS.fieldFull }}>
-                  <div style={LS.lblRow}>
-                    <span style={LS.lbl}>
-                      Property Description
-                      {description !== (property.description || '') && (
-                        <span style={LS.badgeOverride}>
-                          <i className="ti ti-check" style={{ fontSize: 10 }} aria-hidden="true" />Changed for this listing
-                        </span>
-                      )}
-                    </span>
-                    <AiAssistButton />
-                  </div>
-                  <textarea
-                    style={LS.txtarea}
-                    value={description}
-                    onChange={e => setDescription(e.target.value)}
+          {/* Property Information */}
+          <SectionCard
+            title="Property Information"
+            subtitle="Pulled from the Property record — edits here apply to this listing only."
+            pattern={false}
+            decoration={<CornerArt />}
+          >
+            <Grid layout="two" as="div" style={{ ...WZ.fields, ...WZ.body }}>
+              <FormField label="Property Name"><ReadField value={property.property_name} /></FormField>
+              <FormField label="Property Type"><ReadField value={property.property_type} icon="ti-chevron-down" /></FormField>
+              <FormField label="Address Line 1" full><ReadField value={property.street_address} /></FormField>
+              <FormField label="Address Line 2" full><ReadField value={property.street2} placeholder="Optional" /></FormField>
+              <FormField label="City"><ReadField value={property.city} icon="ti-chevron-down" /></FormField>
+              <FormField label="State"><ReadField value={property.state} icon="ti-chevron-down" /></FormField>
+              <FormField label="Zip / Postal Code"><ReadField value={property.zip_code} /></FormField>
+              <FormField label="Country"><ReadField value={property.country} icon="ti-chevron-down" /></FormField>
+              <FormField label="Neighborhood"><ReadField value={property.landmark} /></FormField>
+              <FormField label="Year Built"><ReadField value={property.build_year} icon="ti-calendar" /></FormField>
+
+              <FormField
+                full
+                label={(
+                  <span style={WZ.labelWrap}>
+                    Property Description
+                    {descChanged && (
+                      <span style={WZ.changed}><i className="ti ti-check" aria-hidden="true" />Changed for this listing</span>
+                    )}
+                  </span>
+                )}
+                action={<AiAssist solid />}
+              >
+                <textarea
+                  className="un2-focus-ring"
+                  style={{ ...FIELD2.textarea, minHeight: SZ2.textarea * 2 }}
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  aria-label="Property description"
+                />
+                <div style={{ marginTop: SP2.xs }}>
+                  <Checkbox
+                    checked={updatePropertyDescription}
+                    onChange={() => setUpdatePropertyDescription(v => !v)}
+                    label="Also update the Property record"
                   />
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                    <Checkbox checked={updatePropertyDescription} onChange={() => setUpdatePropertyDescription(v => !v)} />
-                    <span style={LS.cktext}>Also update the Property record</span>
-                  </div>
                 </div>
-              </div>
-            </div>
+              </FormField>
+            </Grid>
+          </SectionCard>
 
-            {/* Amenity(s) */}
-            <div style={LS.card}>
-              <SectionHead
-                icon="ti-home-heart"
-                bg="#e8f5f0"
-                color={C.teal}
-                title="Amenity(s)"
-                note="Sourced from the UN Reference amenity list — not free text"
+          {/* Amenity(s) */}
+          <SectionCard
+            title="Amenity(s)"
+            subtitle="Sourced from the UN Reference amenity list — not free text."
+            pattern={false}
+            decoration={<CornerArt />}
+            style={WZ.fill}
+          >
+            <div style={WZ.body}>
+              {amenities.length === 0 ? (
+                <div style={UI2.emptyInline}>No property amenities configured yet.</div>
+              ) : (
+                <Grid layout="three" as="div" style={WZ.tiles}>
+                  {amenities.map(a => (
+                    <ChoiceCard key={a.id} icon={a.icon} label={a.name} selected={a.selected} onClick={() => toggleAmenity(a.id)} />
+                  ))}
+                </Grid>
+              )}
+              <div style={WZ.rule} />
+              <Checkbox
+                strong
+                checked={syncAmenitiesToProperty}
+                onChange={() => setSyncAmenitiesToProperty(v => !v)}
+                label="Also update the property record"
+                hint="Syncs these amenity selections back to the property's saved amenity list — otherwise this only affects the listing."
               />
-              <div style={LS.amenityGrid}>
-                {amenities.map(a => (
-                  <div key={a.id} style={LS.amenityTile(a.selected)} onClick={() => toggleAmenity(a.id)}>
-                    <div style={LS.amenityIcon}><i className={`ti ${a.icon}`} aria-hidden="true" /></div>
-                    <span style={LS.amenityLabel}>{a.name}</span>
-                  </div>
-                ))}
-                {amenities.length === 0 && (
-                  <div style={{ fontSize: 12, color: C.txtMuted, gridColumn: '1 / -1' }}>No property amenities configured yet.</div>
+            </div>
+          </SectionCard>
+        </div>
+
+        {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
+        <div style={WZ.col}>
+
+          {/* Listing Type */}
+          <SectionCard title="Listing Type" subtitle="What do you want to do with this unit?" pattern={false}>
+            <div style={WZ.typeRadios} role="radiogroup" aria-label="Listing type">
+              <RadioPill label="Rent" on={listingType === 'RENT'} onClick={() => setListingType('RENT')} />
+              <RadioPill label="Sell" on={listingType === 'SALE'} onClick={() => setListingType('SALE')} />
+            </div>
+            {listingId && (
+              <p style={{ ...WZ.hint, marginTop: SP2.md }}>Listing type is locked once this listing is created — start a new listing to change it.</p>
+            )}
+          </SectionCard>
+
+          {/* Location & Marketing */}
+          <SectionCard title="Location & Marketing" subtitle="How prospects see where this property is." pattern={false}>
+            <div style={WZ.body}>
+              <div style={WZ.rowBetween}>
+                <div>
+                  <div style={WZ.strong}>Show exact address publicly</div>
+                  <p style={WZ.hint}>Otherwise only the neighborhood is shown to prospects</p>
+                </div>
+                <Switch on={showExactAddress} onChange={() => setShowExactAddress(v => !v)} label="Show exact address publicly" />
+              </div>
+
+              <div style={WZ.rule} />
+
+              <div style={WZ.hoodRow}>
+                <h3 style={WZ.hood}>Neighborhood</h3>
+                {property.zip_code && (
+                  <span style={WZ.zipTag}><i className="ti ti-map-pin" aria-hidden="true" />{property.zip_code}</span>
                 )}
               </div>
-              <div style={LS.syncRow}>
-                <Checkbox checked={syncAmenitiesToProperty} onChange={() => setSyncAmenitiesToProperty(v => !v)} />
-                <div>
-                  <span style={{ ...LS.cktext, fontWeight: 550, color: C.txtPrimary }}>Also update the property record</span>
-                  <p style={{ ...LS.hint, marginTop: 2 }}>Syncs these amenity selections back to the property's saved amenity list — otherwise this only affects the listing</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
-          <div style={LS.splitCol}>
-
-            {/* Listing Type */}
-            <div style={LS.card}>
-              <SectionHead
-                icon="ti-tag"
-                bg={C.blueLight}
-                color={C.blue}
-                title="Listing Type"
-                note="What do you want to do with this unit?"
-              />
-              <div style={LS.radiopill}>
-                <RadioPillButton label="Rent" on={listingType === 'RENT'} onClick={() => setListingType('RENT')} />
-                <RadioPillButton label="Sell" on={listingType === 'SALE'} onClick={() => setListingType('SALE')} />
-              </div>
-              {listingId && (
-                <p style={{ ...LS.hint, marginTop: 10 }}>Listing type is locked once this listing is created — start a new listing to change it.</p>
-              )}
-            </div>
-
-            {/* Location & Marketing */}
-            <div style={LS.card}>
-              <SectionHead icon="ti-map-pin" bg={C.blueLight} color={C.blue} title="Location & Marketing" />
-
-              <div style={{ ...LS.rowBetween, marginBottom: 16 }}>
-                <div>
-                  <div style={{ ...LS.cktext, fontWeight: 550, color: C.txtPrimary }}>Show exact address publicly</div>
-                  <p style={{ ...LS.hint, marginTop: 2 }}>Otherwise only the neighborhood is shown to prospects</p>
-                </div>
-                <Toggle on={showExactAddress} onChange={() => setShowExactAddress(v => !v)} />
-              </div>
-
-              <div style={LS.hr} />
-
-              <div style={LS.mapHeading}>Neighborhood: {property.zip_code || '—'}</div>
-              <p style={LS.mapSubhead}>Areas of interest</p>
-              <p style={LS.mapDesc}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
-              <div style={LS.mapBox}>
-                <div style={LS.mapPin('16%', '16%', false)}><PinIcon /></div>
-                <div style={LS.mapPin('66%', '30%', false)}><PinIcon /></div>
-                <div style={LS.mapPin('30%', '58%', false)}><PinIcon /></div>
-                <div style={LS.mapPin('47%', '44%', true)}><PinIcon /></div>
-                <div style={LS.mapGoogle}>Google</div>
-                <div style={LS.mapStreetview}>Street View</div>
-              </div>
-              <div style={LS.mappills}>
+              <span style={WZ.areasLabel}>Areas of Interest</span>
+              <p style={WZ.areasNote}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
+              <div style={WZ.mapGap}><MapPreview pins={MAP_PINS} /></div>
+              <div style={WZ.mapChips}>
                 {MAP_PILLS.map(p => (
-                  <div key={p} style={LS.mappill(activePill === p)} onClick={() => setActivePill(p)}>{p}</div>
+                  <button key={p} type="button" style={UI2.filterChip(activePill === p)} onClick={() => setActivePill(p)} aria-pressed={activePill === p}>{p}</button>
                 ))}
               </div>
+            </div>
+          </SectionCard>
 
-              <div style={LS.hr} />
+          {/* Schools, Restaurants & Transportation · landmarks · website */}
+          <SectionCard
+            title="Schools, Restaurants & Transportation"
+            subtitle="AI Assist will auto-populate this from the property address once available — add entries manually for now."
+            action={<AiAssist solid />}
+            pattern={false}
+            style={WZ.fill}
+          >
+            <PoiGroup icon="ti-school" label="Schools" items={neighborhoodInfo.schools} onAdd={item => addPoi('schools', item)} onRemove={idx => removePoi('schools', idx)} />
+            <PoiGroup icon="ti-tools-kitchen-2" label="Restaurants" items={neighborhoodInfo.restaurants} onAdd={item => addPoi('restaurants', item)} onRemove={idx => removePoi('restaurants', idx)} />
+            <PoiGroup icon="ti-bus" label="Transportation" items={neighborhoodInfo.transportation} onAdd={item => addPoi('transportation', item)} onRemove={idx => removePoi('transportation', idx)} />
 
-              <div style={LS.lblRow}>
-                <span style={{ ...LS.mapSubhead, marginBottom: 0 }}>Schools, Restaurants &amp; Transportation</span>
-                <AiAssistButton />
-              </div>
-              <p style={{ ...LS.hint, marginBottom: 12 }}>AI Assist will auto-populate this from the property address once available — add entries manually for now</p>
+            <div style={WZ.rule} />
 
-              <PoiGroup icon="ti-school" label="Schools" items={neighborhoodInfo.schools} onAdd={item => addPoi('schools', item)} onRemove={idx => removePoi('schools', idx)} />
-              <PoiGroup icon="ti-tools-kitchen-2" label="Restaurants" items={neighborhoodInfo.restaurants} onAdd={item => addPoi('restaurants', item)} onRemove={idx => removePoi('restaurants', idx)} />
-              <PoiGroup icon="ti-bus" label="Transportation" items={neighborhoodInfo.transportation} onAdd={item => addPoi('transportation', item)} onRemove={idx => removePoi('transportation', idx)} />
-
-              <div style={LS.hr} />
-
-              <div style={{ ...LS.field, ...LS.fieldFull, marginBottom: 16 }}>
-                <span style={LS.lbl}>Nearby Landmarks</span>
-                <div style={LS.chiprow}>
-                  {landmarks.map((l, i) => (
-                    <div key={i} style={LS.chip}>
-                      {l}
-                      <i className="ti ti-x" style={{ fontSize: 10, cursor: 'pointer' }} onClick={() => removeLandmark(i)} aria-hidden="true" />
-                    </div>
-                  ))}
-                  <input
-                    style={{ ...LS.chipPh, border: 'none', outline: 'none', background: 'transparent', flex: 1, minWidth: 90, fontSize: 12.5, fontFamily: 'inherit' }}
-                    placeholder="Add landmark…"
-                    value={landmarkDraft}
-                    onChange={e => setLandmarkDraft(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addLandmark(); } }}
-                  />
-                </div>
-              </div>
-              <div style={{ ...LS.field, ...LS.fieldFull }}>
-                <span style={LS.lbl}>Property Website URL</span>
+            <div style={UI2.stack(SP2.lg)}>
+              <FormField label="Nearby Landmarks">
+                <ChipInput
+                  items={landmarks}
+                  draft={landmarkDraft}
+                  onDraft={setLandmarkDraft}
+                  onAdd={addLandmark}
+                  onRemove={removeLandmark}
+                  placeholder="Add landmark…"
+                  label="Add landmark"
+                />
+              </FormField>
+              <FormField label="Property Website URL">
                 <input
-                  style={LS.inp}
+                  className="un2-focus-ring"
+                  style={FIELD2.input}
                   placeholder="https://"
                   value={websiteUrl}
                   onChange={e => setWebsiteUrl(e.target.value)}
+                  aria-label="Property website URL"
                 />
-              </div>
+              </FormField>
             </div>
-          </div>
+          </SectionCard>
         </div>
-    </ListingPageShell>
+      </Grid>
+
+      <WizardFooter
+        step={1}
+        total={STEPS.length}
+        note={saveError || undefined}
+        onSaveExit={handleSaveExit}
+        onContinue={handleContinue}
+        busy={saving}
+      />
+    </>
   );
 }
 
-function PinIcon() {
-  return (
-    <svg viewBox="0 0 24 30" fill="currentColor" style={{ width: '100%', height: '100%' }}>
-      <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 18 12 18s12-9 12-18C24 5.4 18.6 0 12 0zm0 16.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9z" />
-    </svg>
-  );
-}
-
-function PoiGroup({ icon, label, items, onAdd, onRemove }) {
-  const [nameDraft, setNameDraft] = useState('');
-  const [subDraft, setSubDraft] = useState('');
-  const [distDraft, setDistDraft] = useState('');
-
-  const submit = () => {
-    const name = nameDraft.trim();
-    if (!name) return;
-    onAdd({ name, sub: subDraft.trim(), distance: distDraft.trim() });
-    setNameDraft('');
-    setSubDraft('');
-    setDistDraft('');
-  };
-  const onDraftKeyDown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-
-  return (
-    <div style={LS.poiGroup}>
-      <span style={LS.poiGroupLbl}><i className={`ti ${icon}`} aria-hidden="true" />{label}</span>
-      {(!items || items.length === 0) && (
-        <p style={{ fontSize: 11.5, color: '#9aa1ab', margin: '0 0 8px' }}>None added yet</p>
-      )}
-      {(items || []).map((it, i) => (
-        <div key={i} style={LS.poiItem}>
-          <span style={LS.poiName}>{it.name}<span style={LS.poiNameSub}>{it.sub}</span></span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={LS.poiDist}>{it.distance}</span>
-            <i
-              className="ti ti-x"
-              style={{ fontSize: 11, cursor: 'pointer', color: '#9aa1ab' }}
-              onClick={() => onRemove(i)}
-              aria-hidden="true"
-            />
-          </span>
-        </div>
-      ))}
-      <div style={{ display: 'flex', gap: 6, marginTop: 6, marginBottom: 10 }}>
-        <input
-          style={{ ...LS.inp, flex: 2, fontSize: 11.5, padding: '6px 8px' }}
-          placeholder="Name"
-          value={nameDraft}
-          onChange={e => setNameDraft(e.target.value)}
-          onKeyDown={onDraftKeyDown}
-        />
-        <input
-          style={{ ...LS.inp, flex: 2, fontSize: 11.5, padding: '6px 8px' }}
-          placeholder="Type (optional)"
-          value={subDraft}
-          onChange={e => setSubDraft(e.target.value)}
-          onKeyDown={onDraftKeyDown}
-        />
-        <input
-          style={{ ...LS.inp, flex: 1, fontSize: 11.5, padding: '6px 8px' }}
-          placeholder="Distance"
-          value={distDraft}
-          onChange={e => setDistDraft(e.target.value)}
-          onKeyDown={onDraftKeyDown}
-        />
-        <span style={{ ...LS.addLink, whiteSpace: 'nowrap' }} onClick={submit}>+ Add</span>
-      </div>
-    </div>
-  );
-}

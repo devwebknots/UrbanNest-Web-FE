@@ -17,9 +17,9 @@
 //   WZ          page-layout styles shared by the steps (tokens only)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { PageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
-import { Stepper, FIELD2 } from '../../../components/ui';
+import { Stepper, FIELD2, SelectField, TextLink } from '../../../components/ui';
 import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, LAYOUT2, T2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // Downloads/image 86.png — waves behind the header
@@ -60,6 +60,9 @@ export const WZ = {
   hood:      { ...T2.sectionTitle, margin: 0 },
   zipTag:    { ...UI2.pill(TONES2.primary), gap: SP2.xs, padding: 0, background: 'none', fontVariantNumeric: 'tabular-nums' },   // pill text style, without the box
   areas:     { ...UI2.text.title, marginTop: SP2.sm },
+  // PM location block: the Playfair title is the only heading → caps label + plain sans note under it
+  areasLabel:{ ...UI2.capsLabel, display: 'block', marginTop: SP2.lg, marginBottom: SP2.xs },
+  areasNote: { ...UI2.text.label, fontSize: FS2.xs, margin: 0 },   // small enough to stay on one line in the side column
   mapGap:    { marginTop: SP2.md },
   mapChips:  { display: 'flex', flexWrap: 'wrap', gap: SP2.sm, marginTop: SP2.md },
   title:     { ...T2.sectionTitle, margin: 0 },
@@ -68,12 +71,31 @@ export const WZ = {
   head:      { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: SP2.lg, flexWrap: 'wrap' },
   pageTitle: { ...T2.heroHeading, margin: 0 },
   pageSub:   { ...UI2.text.label, marginTop: SP2.sm },
+  // "Changed for this listing" tag beside a field label · "NEW" tag
+  changed:   { ...UI2.pill(TONES2.primary), marginLeft: SP2.sm, textTransform: 'none', letterSpacing: 0 },
+  labelWrap: { display: 'inline-flex', alignItems: 'center' },
+  newTag:    { ...UI2.pill(TONES2.primary) },
+  // Step 2 — side-by-side groups · Photos & Media
+  pair:      { columnGap: SP2.lg, rowGap: SP2.lg },                        // <Grid two> of side-by-side groups
+  labelRow:  { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.sm, marginBottom: SP2.sm },
+  subtle:    { ...UI2.text.label },
+  mediaGap:  { marginTop: SP2.lg },
+  // Step 1 — Schools / Restaurants / Transportation groups (PoiGroup)
+  poi:       { marginTop: SP2.lg },
+  poiHead:   { ...UI2.row(SP2.sm), ...UI2.capsLabel },
+  poiIcon:   { fontSize: FS2.lg, color: C2.textSecondary },
+  poiItem:   { ...UI2.row(SP2.sm), justifyContent: 'space-between', padding: `${SP2.xs}px 0` },
+  poiName:   { ...UI2.text.rowTitle, minWidth: 0, ...UI2.truncate },
+  poiDist:   { ...UI2.text.label, flexShrink: 0 },
+  poiX:      { ...UI2.btn.icon(SZ2.control.sm), fontSize: FS2.md, color: C2.textSecondary },
+  poiAdd:    { ...UI2.row(SP2.sm), marginTop: SP2.sm },
+  poiIn:     (grow) => ({ ...FIELD2.inputSm, flex: grow, minWidth: 0 }),
 };
 
 // AI Assist isn't wired to anything yet → visibly disabled with a tooltip (same behaviour as the v1 AiAssistButton)
-export function AiAssist() {
+export function AiAssist({ solid = false }) {   // solid = no fade (PM pages); cursor + tooltip still say unavailable
   return (
-    <button type="button" style={WZ.aiBtn} disabled title="AI Assist isn't available yet — coming soon">
+    <button type="button" style={solid ? { ...WZ.aiBtn, opacity: 1 } : WZ.aiBtn} disabled title="AI Assist isn't available yet — coming soon">
       <i className="ti ti-sparkles" style={UI2.btnIcon} aria-hidden="true" /> AI Assist
     </button>
   );
@@ -123,7 +145,7 @@ export function WizardHeader({ title, subtitle, current, steps = STEPS }) {
 }
 
 // PageShell + wave backdrop + breadcrumb + "Create Listing" header (status pill) + stepper
-const DEFAULT_SUB = 'Define what is being offered and ensure information for prospects is correct.';
+export const DEFAULT_SUB = 'Define what is being offered and ensure information for prospects is correct.';
 
 export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, subtitle = DEFAULT_SUB, children }) {
   return (
@@ -136,5 +158,89 @@ export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, su
       <WizardHeader title="Create Listing" subtitle={subtitle} current={current} steps={steps} />
       {children}
     </PageShell>
+  );
+}
+
+// money / text input in the standard field box
+export function Field({ value, onChange, placeholder, type = 'text', label, ...rest }) {
+  return (
+    <input className="un2-focus-ring" style={FIELD2.input} type={type} placeholder={placeholder} value={value}
+      onChange={e => onChange(e.target.value)} aria-label={label || placeholder} {...rest} />
+  );
+}
+
+// Dropdown with a "Custom…" escape hatch — the backend fields are freeform strings, so a stored value that
+// isn't one of the fetched option codes is never silently dropped (same behaviour as before, v2 SelectField).
+export function DropdownOrCustom({ value, onChange, options, placeholder = 'Select…', customPlaceholder = 'Enter custom value', type = 'text', label }) {
+  const optionValues = options.map(o => o.value);
+  const isCustom = !!value && !optionValues.includes(value);
+  const [customMode, setCustomMode] = useState(isCustom);
+  useEffect(() => { if (!isCustom) setCustomMode(false); }, [isCustom]);
+
+  const ddOptions = [...options, { value: '__custom__', label: 'Custom…' }];
+
+  return (
+    <>
+      <SelectField
+        label={label}
+        options={ddOptions}
+        value={customMode ? '__custom__' : value}
+        placeholder={placeholder}
+        onChange={v => {
+          if (v === '__custom__') { setCustomMode(true); onChange(''); }
+          else { setCustomMode(false); onChange(v ?? ''); }
+        }}
+      />
+      {customMode && (
+        <input
+          className="un2-focus-ring"
+          style={FIELD2.input}
+          type={type}
+          placeholder={customPlaceholder}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          aria-label={customPlaceholder}
+        />
+      )}
+    </>
+  );
+}
+
+// one group of nearby places: list + add row (Enter or "+ Add")
+export function PoiGroup({ icon, label, items, onAdd, onRemove }) {
+  const [nameDraft, setNameDraft] = useState('');
+  const [subDraft, setSubDraft] = useState('');
+  const [distDraft, setDistDraft] = useState('');
+
+  const submit = () => {
+    const name = nameDraft.trim();
+    if (!name) return;
+    onAdd({ name, sub: subDraft.trim(), distance: distDraft.trim() });
+    setNameDraft('');
+    setSubDraft('');
+    setDistDraft('');
+  };
+  const onDraftKeyDown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
+
+  return (
+    <div style={WZ.poi}>
+      <div style={WZ.poiHead}><i className={`ti ${icon}`} style={WZ.poiIcon} aria-hidden="true" />{label}</div>
+      {(!items || items.length === 0) && <p style={WZ.hint}>None added yet</p>}
+      {(items || []).map((it, i) => (
+        <div key={i} style={WZ.poiItem}>
+          <span style={WZ.poiName}>{it.name}{it.sub && <span style={UI2.text.meta}> · {it.sub}</span>}</span>
+          <span style={UI2.row(SP2.xs)}>
+            {it.distance && <span style={WZ.poiDist}>{it.distance}</span>}
+            <button type="button" style={WZ.poiX} onClick={() => onRemove(i)} aria-label={`Remove ${it.name}`}><i className="ti ti-x" aria-hidden="true" /></button>
+          </span>
+        </div>
+      ))}
+      <div style={WZ.poiAdd}>
+        <input className="un2-focus-ring" style={WZ.poiIn(2)} placeholder="Name" value={nameDraft} onChange={e => setNameDraft(e.target.value)} onKeyDown={onDraftKeyDown} aria-label={`${label} name`} />
+        <input className="un2-focus-ring" style={WZ.poiIn(2)} placeholder="Type (optional)" value={subDraft} onChange={e => setSubDraft(e.target.value)} onKeyDown={onDraftKeyDown} aria-label={`${label} type`} />
+        <input className="un2-focus-ring" style={WZ.poiIn(1.4)} placeholder="Distance" value={distDraft} onChange={e => setDistDraft(e.target.value)} onKeyDown={onDraftKeyDown} aria-label={`${label} distance`} />
+        <TextLink arrow={false} onClick={submit}>+ Add</TextLink>
+      </div>
+    </div>
   );
 }

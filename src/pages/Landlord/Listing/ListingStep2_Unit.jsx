@@ -40,7 +40,7 @@ import {
 } from '../../../components/ui';
 import { TONES2, SP2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
-import { WizardPage, AiAssist, ChipInput, WZ } from './listingWizardV2';
+import { WizardPage, AiAssist, ChipInput, WZ, DropdownOrCustom, Field } from './listingWizardV2';
 import {
   getUnit, patchUnit, getAmenityCatalog,
   getListing, patchListing,
@@ -60,62 +60,6 @@ const UTILITY_KEYS = [
 ];
 
 const HOA_FREQUENCIES = ['Monthly', 'Quarterly', 'Semi-Annually', 'Annually'].map(v => ({ value: v, label: v }));
-
-// ── Page-specific layout (tokens only) ──────────────────────────────────────
-const S = {
-  newTag:    { ...UI2.pill(TONES2.primary) },
-  pair:      { columnGap: SP2.lg, rowGap: SP2.lg },                        // <Grid two> of side-by-side groups
-  // Photos & Media
-  labelRow:  { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.sm, marginBottom: SP2.sm },
-  subtle:    { ...UI2.text.label },
-  tiles:     { gap: SP2.sm },
-  mediaGap:  { marginTop: SP2.lg },
-};
-
-// Dropdown with a "Custom…" escape hatch — the backend fields are freeform strings, so a stored value that
-// isn't one of the fetched option codes is never silently dropped (same behaviour as before, v2 SelectField).
-function DropdownOrCustom({ value, onChange, options, placeholder = 'Select…', customPlaceholder = 'Enter custom value', type = 'text', label }) {
-  const optionValues = options.map(o => o.value);
-  const isCustom = !!value && !optionValues.includes(value);
-  const [customMode, setCustomMode] = useState(isCustom);
-  useEffect(() => { if (!isCustom) setCustomMode(false); }, [isCustom]);
-
-  const ddOptions = [...options, { value: '__custom__', label: 'Custom…' }];
-
-  return (
-    <>
-      <SelectField
-        label={label}
-        options={ddOptions}
-        value={customMode ? '__custom__' : value}
-        placeholder={placeholder}
-        onChange={v => {
-          if (v === '__custom__') { setCustomMode(true); onChange(''); }
-          else { setCustomMode(false); onChange(v ?? ''); }
-        }}
-      />
-      {customMode && (
-        <input
-          className="un2-focus-ring"
-          style={FIELD2.input}
-          type={type}
-          placeholder={customPlaceholder}
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          aria-label={customPlaceholder}
-        />
-      )}
-    </>
-  );
-}
-
-// money / text input in the standard field box
-function Field({ value, onChange, placeholder, type = 'text', label }) {
-  return (
-    <input className="un2-focus-ring" style={FIELD2.input} type={type} placeholder={placeholder} value={value}
-      onChange={e => onChange(e.target.value)} aria-label={label || placeholder} />
-  );
-}
 
 function listToUtilObj(list) {
   const set = new Set((list || []).map(v => String(v).toLowerCase()));
@@ -478,7 +422,7 @@ export default function ListingStep2_Unit() {
               {unitInfoFields.map(([label, value, icon]) => (
                 <FormField key={label} label={label}><ReadField value={value} icon={icon} /></FormField>
               ))}
-              <FormField full label="Floor Plan Name" action={<span style={S.newTag}>NEW</span>}>
+              <FormField full label="Floor Plan Name" action={<span style={WZ.newTag}>NEW</span>}>
                 <Field value={floorPlanName} onChange={setFloorPlanName} label="Floor plan name" />
                 <p style={WZ.hint}>Groups this unit under "{floorPlanName || 'this floor plan'}" when part of a Multi-Unit listing.</p>
               </FormField>
@@ -565,7 +509,7 @@ export default function ListingStep2_Unit() {
 
                 <div style={WZ.rule} />
 
-                <Grid layout="two" as="div" style={S.pair}>
+                <Grid layout="two" as="div" style={WZ.pair}>
                   {/* Parking Fee */}
                   <div>
                     <span style={WZ.group}>Parking Fee</span>
@@ -715,11 +659,11 @@ export default function ListingStep2_Unit() {
           {/* Photos & Media */}
           <SectionCard icon="ti-photo" title="Photos & Media" pattern={false}>
             <div style={WZ.body}>
-              <div style={S.labelRow}>
+              <div style={WZ.labelRow}>
                 <span style={UI2.capsLabel}>Existing Photos</span>
-                <span style={S.subtle}>Select to include</span>
+                <span style={WZ.subtle}>Select to include</span>
               </div>
-              <Grid layout="three" as="div" style={S.tiles}>
+              <Grid layout="three" as="div" style={WZ.tiles}>
                 {photos.map(p => (
                   <button key={p.id} type="button" style={WZ.photoTile(p.selected, p.url)} onClick={() => togglePhoto(p.id)}
                     role="checkbox" aria-checked={p.selected} aria-label="Include this photo">
@@ -734,9 +678,9 @@ export default function ListingStep2_Unit() {
               {photos.length === 0 && <div style={UI2.emptyInline}>No unit photos uploaded yet.</div>}
               <p style={WZ.hint}>Uploading new photo files isn't wired to the backend yet — the tiles above select from photos already on the Unit record.</p>
 
-              <div style={S.mediaGap}>
+              <div style={WZ.mediaGap}>
                 <span style={WZ.group}>Videos</span>
-                <Grid layout="three" as="div" style={S.tiles}>
+                <Grid layout="three" as="div" style={WZ.tiles}>
                   <div style={WZ.video} aria-hidden="true"><i className="ti ti-player-play" /></div>
                   <div style={WZ.upload} title="Uploading a new video isn't available yet — coming soon" aria-disabled="true">
                     <i className="ti ti-plus" style={UI2.addTileIcon} aria-hidden="true" />Upload New
@@ -744,14 +688,14 @@ export default function ListingStep2_Unit() {
                 </Grid>
               </div>
 
-              <div style={{ ...UI2.stack(SP2.lg), ...S.mediaGap }}>
+              <div style={{ ...UI2.stack(SP2.lg), ...WZ.mediaGap }}>
                 <FormField label="Video URL"><Field placeholder="YouTube or Vimeo link" value={videoUrl} onChange={setVideoUrl} label="Video URL" /></FormField>
                 <FormField label="Virtual Tour URL"><Field placeholder="Matterport or similar link" value={virtualTourUrl} onChange={setVirtualTourUrl} label="Virtual tour URL" /></FormField>
               </div>
 
-              <div style={S.mediaGap}>
+              <div style={WZ.mediaGap}>
                 <span style={WZ.group}>Floor Plan Image</span>
-                <Grid layout="three" as="div" style={S.tiles}>
+                <Grid layout="three" as="div" style={WZ.tiles}>
                   <div style={WZ.plan} aria-hidden="true"><i className="ti ti-layout-2" /></div>
                   <div style={WZ.upload} title="Uploading a floor plan image isn't available yet — coming soon" aria-disabled="true">
                     <i className="ti ti-plus" style={UI2.addTileIcon} aria-hidden="true" />Upload

@@ -457,8 +457,8 @@ export default function PMListMultiStep4_Publish() {
                 ]}
               />
               <Grid layout="two" as="div" style={PUBLISH_S.items}>
-                <Item icon="ti-tag" label="Listing Type" value={group.listing_type === 'RENT' ? 'For Rent' : 'For Sale'} />
-                <Item icon="ti-building" label="Units" value={`${units.length} units (${readyCount} ready)`} />
+                <Item icon="ti-tag" label="Listing Type" value={group.listing_type === 'RENT' ? 'For Rent' : 'For Sale'} wrap full />
+                <Item icon="ti-building" label="Units" value={`${units.length} units (${readyCount} ready)`} wrap full />
                 <Item icon="ti-photo" label="Photos" value={`${groupPhotoCount} building + ${totalUnitPhotos} unit photos`} wrap full />
                 <Item icon="ti-stack-2" label="Floor Plans" value={floorPlans || 'Not set'} muted={!floorPlans} wrap full />
                 <Item icon="ti-star" label="Highlights" value={highlightsText} muted={!group.highlights?.length} wrap full />

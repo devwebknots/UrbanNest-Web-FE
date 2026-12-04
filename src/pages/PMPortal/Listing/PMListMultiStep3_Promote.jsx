@@ -316,7 +316,7 @@ export default function PMListMultiStep3_Promote() {
 
         {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
         <div style={WZ.col}>
-          <LeadCards
+          <LeadCards solidAi
             leadContact={leadContact} onContact={setLeadContactField}
             showing={showing} onShowing={setShowingField} onToggleDay={toggleDay}
             leadPrefs={leadPrefs} onTogglePref={toggleLeadPref}

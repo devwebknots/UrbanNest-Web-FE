@@ -284,7 +284,7 @@ export function PlansCard({
 // Lead Contact · Showing Settings · Lead Preferences (the right column)
 export function LeadCards({
   leadContact, onContact, showing, onShowing, onToggleDay, leadPrefs, onTogglePref,
-  contactSubtitle = 'Who receives inquiries from this listing', icons = false,
+  contactSubtitle = 'Who receives inquiries from this listing', icons = false, solidAi = false,
 }) {
   const contactField = (label, key) => (
     <FormField label={label}>
@@ -322,7 +322,7 @@ export function LeadCards({
               <RadioPill label="Scheduled" on={showing.showingMethod === 'SCHEDULED'} onClick={() => onShowing('showingMethod', 'SCHEDULED')} />
             </div>
           </div>
-          <FormField label="Showing Instructions" action={<AiAssist />}>
+          <FormField label="Showing Instructions" action={<AiAssist solid={solidAi} />}>
             <textarea
               className="un2-focus-ring"
               style={FIELD2.textarea}

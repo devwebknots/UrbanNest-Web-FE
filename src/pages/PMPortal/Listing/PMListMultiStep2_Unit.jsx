@@ -63,7 +63,7 @@ import {
 import { C2, G2, TONES2, FS2, SP2, SZ2, R2, SH2, LAYOUT2, UI2 } from '../../../constants';
 import { MULTI_STEPS } from './pmListingWizardShared';
 import PMWizardPage from './PMWizardPage';
-import { AiAssist, ChipInput, WZ } from '../../Landlord/Listing/listingWizardV2';
+import { AiAssist, ChipInput, Field, WZ } from '../../Landlord/Listing/listingWizardV2';
 import {
   getProperty, getAmenityCatalog, getPropertyUnits, getUnit, patchUnit,
   getListing, patchListing,
@@ -105,7 +105,6 @@ const S = {
   soon:      { cursor: 'not-allowed' },          // unavailable: full look, tooltip says so
   addPanel:  { ...UI2.inset, ...UI2.stack(SP2.sm), marginBottom: SP2.lg },
   addHead:   { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.md },
-  error:     { ...FIELD2.error },
   cellInput: { ...FIELD2.inputSm, width: SZ2.thumbLg.w, boxSizing: 'border-box' },
   dateInput: { ...FIELD2.inputSm, width: 'auto', boxSizing: 'border-box' },
   low:       { color: C2.errorDark },
@@ -130,11 +129,6 @@ const S = {
   pvArrow:   (side) => ({ ...UI2.carouselArrow(false), width: SZ2.control.sm, height: SZ2.control.sm, minWidth: 0, minHeight: 0, padding: 0, fontSize: FS2.md, position: 'absolute', top: '50%', transform: 'translateY(-50%)', [side]: SP2.xs }),
   pvDesc:    { ...UI2.text.meta, margin: 0 },
 };
-
-// text input in the standard field box
-function Field({ value, onChange, label, ...rest }) {
-  return <input className="un2-focus-ring" style={FIELD2.input} value={value} onChange={e => onChange(e.target.value)} aria-label={label} {...rest} />;
-}
 
 // Session 48 (continued) fix — was a local, still-hardcoded
 // `const MIN_REQUIRED_PHOTOS = 4`, same bug as ListMultiUnits.jsx (this
@@ -843,11 +837,11 @@ export default function PMListMultiStep2_Unit() {
               )}
             >
               <Grid layout="two" as="div" style={{ ...WZ.fields, ...WZ.body }}>
-                <FormField full label="Listing Description (Shared)" action={<AiAssist />}>
+                <FormField full label="Listing Description (Shared)" action={<AiAssist solid />}>
                   <textarea className="un2-focus-ring" style={FIELD2.textarea} value={common.description}
                     onChange={e => setCommon(c => ({ ...c, description: e.target.value }))} aria-label="Shared listing description" />
                 </FormField>
-                <FormField label="Highlights & Amenities" action={<AiAssist />}>
+                <FormField label="Highlights & Amenities" action={<AiAssist solid />}>
                   <ChipInput
                     items={common.amenities}
                     draft={common.amenityDraft}
@@ -860,11 +854,11 @@ export default function PMListMultiStep2_Unit() {
                   <p style={WZ.hint}>Amenity names are matched against the UN Reference catalog when saved — a name that doesn't match anything in the catalog won't be saved.</p>
                 </FormField>
                 <div style={UI2.stack(SP2.lg)}>
-                  <FormField label="Standard Lease Terms" action={<AiAssist />}>
+                  <FormField label="Standard Lease Terms" action={<AiAssist solid />}>
                     <SelectField label="Standard lease terms" options={leaseTermOptions} value={common.leaseTermMonths} onChange={v => setCommon(c => ({ ...c, leaseTermMonths: v ?? '' }))} />
                     <p style={WZ.hint}>Used to pre-fill newly added units below — no shared backend field exists for lease terms (each unit's terms are its own).</p>
                   </FormField>
-                  <FormField label="Application Fee" action={<AiAssist />}>
+                  <FormField label="Application Fee" action={<AiAssist solid />}>
                     <Field label="Application fee" value={common.applicationFee} onChange={v => setCommon(c => ({ ...c, applicationFee: v }))} placeholder="$50 per applicant" />
                   </FormField>
                 </div>
@@ -904,7 +898,7 @@ export default function PMListMultiStep2_Unit() {
                           label={`Unit ${u.unit_number} — ${u.total_rooms ?? '—'} bd / ${u.total_baths ?? '—'} ba, ${u.status}`} />
                       ))
                     )}
-                    {addUnitsError && <span style={S.error}>{addUnitsError}</span>}
+                    {addUnitsError && <span style={FIELD2.error}>{addUnitsError}</span>}
                     <div>
                       <button type="button" className="un2-btn" style={{ ...S.brand, ...(!pickedUnitIds.length || addUnitsBusy ? S.soon : {}) }}
                         onClick={confirmAddUnits} disabled={!pickedUnitIds.length || addUnitsBusy}>
@@ -941,7 +935,7 @@ export default function PMListMultiStep2_Unit() {
                 )}
               >
                 <div style={WZ.body}>
-                  {saveError && <p style={S.error}>{saveError}</p>}
+                  {saveError && <p style={FIELD2.error}>{saveError}</p>}
                   <div style={S.tabs}>
                     <TabBar
                       variant="underline"
@@ -980,7 +974,7 @@ export default function PMListMultiStep2_Unit() {
                   {activeTab === 'photos' && (
                     <>
                       {/* the unit's real gallery: click = include / exclude on THIS listing · star = cover photo · one video */}
-                      <FormField label="Unit Images & Videos" action={<AiAssist />} />
+                      <FormField label="Unit Images & Videos" action={<AiAssist solid />} />
                       {activeUnit.galleryImages.length === 0 && activeUnit.galleryVideos.length === 0 && !activeUnit.floorPlanUrl ? (
                         <p style={WZ.hint}>
                           This unit has no photos, videos, or floor plan yet. Add them from the unit's own
@@ -1052,7 +1046,7 @@ export default function PMListMultiStep2_Unit() {
                         </>
                       )}
                       {activeUnit.selectedPhotoIds.length < MIN_REQUIRED_PHOTOS && (
-                        <p style={S.error}>
+                        <p style={FIELD2.error}>
                           Include {MIN_REQUIRED_PHOTOS - activeUnit.selectedPhotoIds.length} more photo(s) to mark this unit Ready.
                         </p>
                       )}

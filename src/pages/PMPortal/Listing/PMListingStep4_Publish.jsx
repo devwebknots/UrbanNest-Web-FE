@@ -20,14 +20,25 @@
 // listing ACTIVE. The Promotion Plan chosen on Step 3 is carried forward
 // via router state (`selectedPlanId`) since publish is what actually
 // persists it (ListingPromotionPurchase row).
+//
+// 2026-12-04 — REDESIGNED on Design System v2: the PM twin of the Landlord v2 step
+//   (../../Landlord/Listing/ListingStep4_Publish.jsx) inside PMWizardPage, with the PM multi-unit flow's look.
+//   Data loading, saving, validation and navigation are unchanged.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { C } from './pmListingTokens';
-import { LS, ListingPageShell, ListingFooter, SectionHead } from './pmListingWizardShared';
+import { Grid } from '../../../components/layout';
+import { SectionCard, CornerArt, WizardFooter, PanelModal } from '../../../components/ui';
+import { SP2, UI2 } from '../../../constants';
+import { STEPS } from './pmListingWizardShared';
+import PMWizardPage from './PMWizardPage';
+import { WZ } from '../../Landlord/Listing/listingWizardV2';
+import { Item, EditLink, PreviewCard, DistributionCard, ComplianceCard, TotalDue, PUBLISH_S as S } from '../../Landlord/Listing/listingPublishV2';
 import { MIN_REQUIRED_PHOTOS } from '../../Landlord/Listing/mockListingData';
 import { getListing, getUnit, getPromotionPlanCatalog, publishListing } from '../../Landlord/Listing/listingApi';
+
+const fmtMoney = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const WEEKDAY_ORDER = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const DAY_LABELS = { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' };
@@ -78,10 +89,10 @@ export default function PMListingStep4_Publish() {
 
   const listingId = location.state?.listingId ?? null;
   const propertyNameFromState = location.state?.propertyName;
-  // AU-2 (Session 49, PM Portal extension) — set when Step 3 picked
-  // "Already Paid" (an owned ListingPromotionSubscription) instead of a
-  // fresh plan. Mutually exclusive with selectedPlanId — see
-  // PMListingStep3_Promote.jsx's choosePlan/chooseSubscription.
+  // Phase 4 (Session 49) — set when Step 3 picked "Already Paid" (an owned
+  // ListingPromotionSubscription) instead of a fresh plan. Mutually
+  // exclusive with selectedPlanId — see ListingStep3_Promote.jsx's
+  // choosePlan/chooseSubscription.
   const selectedSubscriptionId = location.state?.selectedSubscriptionId ?? null;
 
   const [loading, setLoading] = useState(true);
@@ -134,18 +145,25 @@ export default function PMListingStep4_Publish() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propId, unitId, listingId]);
 
+  const shell = (children) => (
+    <PMWizardPage steps={STEPS}
+      propertyName={propertyNameFromState || unit?.property?.name || 'Property'}
+      unitLabel={unit ? `Unit ${unit.unit_number}` : `Unit ${unitId}`}
+      current={4}
+      subtitle="Confirm everything looks right before this listing goes live."
+    >
+      {children}
+    </PMWizardPage>
+  );
+
   if (loading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: C.txtSec }}>
-        Loading listing summary…
-      </div>
-    );
+    return shell(<div style={WZ.stateBox}>Loading listing summary…</div>);
   }
 
   if (loadError || !listing || !unit) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 10, color: C.txtSec }}>
-        <div>{loadError || 'This listing could not be loaded.'}</div>
+    return shell(
+      <div style={WZ.stateBox}>
+        <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {loadError || 'This listing could not be loaded.'}</div>
       </div>
     );
   }
@@ -174,9 +192,9 @@ export default function PMListingStep4_Publish() {
   const propertyName = propertyNameFromState || property.name || 'Property';
 
   const plan = selectedPlan || { name: 'Basic', priceValue: 0, durationDays: 30 };
-  // AU-2 (Session 49, PM Portal extension) — "Already Paid" means $0 due
-  // regardless of the underlying plan's own price, and the publish call
-  // sends subscription_id instead of plan_id (see handlePublish below).
+  // Phase 4 (Session 49) — "Already Paid" means $0 due regardless of the
+  // underlying plan's own price, and the publish call sends subscription_id
+  // instead of plan_id (see handlePublish below).
   const amountDueToday = selectedSubscriptionId ? 0 : plan.priceValue;
   const badgeLabel = selectedSubscriptionId ? `${plan.name} (Already Paid)` : (plan.priceValue > 0 ? plan.name : null);
 
@@ -193,7 +211,7 @@ export default function PMListingStep4_Publish() {
   // Python Decimal, where bool(Decimal('0.00')) is correctly False — so
   // publishing was never actually let through on a zero deposit/price; only
   // this checklist's display was wrong. Numeric comparison matches the
-  // backend's real semantics.
+  // backend's real semantics. (Same fix applied to PMListingStep4_Publish.jsx.)
   const requiredFieldOk = listingType === 'RENT' ? Number(rentalTerms.security_deposit) > 0 : Number(saleTerms.asking_price) > 0;
   const requiredFieldCheck = {
     status: requiredFieldOk ? 'ok' : 'warn',
@@ -265,206 +283,144 @@ export default function PMListingStep4_Publish() {
 
   // Session 47 fix: this used to be a second, full-page render (an early
   // return swapping the ENTIRE Step 4 page for a near-empty success screen)
-  // — reported directly by the user during live testing as disorienting
-  // ("shows the full page"). Now a small popup over the still-visible Step 4
-  // page instead, naming the property/unit, with a single "Done" button
-  // that goes back to the unit page (same destination Save & Exit already
-  // used) — see the PublishedModal render, inserted as a sibling of
-  // ListingPageShell further down, right before the component's closing
-  // brace.
+  // — reported directly by the user during live testing (of the PM Portal
+  // twin of this file) as disorienting ("shows the full page"). Now a small
+  // popup over the still-visible Step 4 page instead, naming the property/
+  // unit, with a single "Done" button that goes back to the unit page (same
+  // destination Save & Exit already used) — see the popup render, inserted
+  // as a sibling of ListingPageShell further down, right before the
+  // component's closing brace. Mirrors the identical fix in
+  // PMListingStep4_Publish.jsx.
   const handleDone = () => navigate(`/pm-portal/properties/${propId}/units/${unitId}`);
 
-  return (
+  // ── v2 render ────────────────────────────────────────────────────────────
+  // Preview photo: the listing's cover photo (media rows point at the unit's gallery items — same source Step 2
+  // selects from), else the first selected photo, else the placeholder.
+  const gallery = unit.gallery_images || [];
+  const photoMedia = media.filter(m => m.media_type === 'PHOTO');
+  const coverMedia = photoMedia.find(m => m.is_cover) || photoMedia[0];
+  const coverUrl = coverMedia ? (gallery.find(g => g.id === coverMedia.source_gallery_item)?.file_url || null) : null;
+
+  const totalLabel = amountDueToday === 0 ? (selectedSubscriptionId ? 'Already Paid' : 'Free') : `$${amountDueToday.toFixed(2)}`;
+
+  const editLink = (step) => <EditLink onClick={() => goToStep(step)} />;
+
+  return shell(
     <>
-    <ListingPageShell
-      propertyName={propertyName}
-      unitLabel={`Unit ${unit.unit_number}`}
-      current={4}
-      pageSub="Confirm everything looks right before this listing goes live."
-      footer={
-        <ListingFooter
-          current={4}
-          onBack={handleBack}
-          onSaveExit={handleSaveExit}
-          onContinue={handlePublish}
-          continueLabel={publishing ? 'Publishing…' : 'Pay & Publish'}
-          continueDisabled={hasBlockingIssues || publishing || published}
-          leftContent={
-            <>
-              <span style={LS.footerTotalLbl}>Total Due Today</span>
-              <span style={LS.footerTotalVal}>{amountDueToday === 0 ? (selectedSubscriptionId ? 'Already Paid' : 'Free') : `$${amountDueToday.toFixed(2)}`}</span>
-            </>
-          }
-          noteContent={publishError || 'Payment failure keeps this listing in Draft — nothing publishes until payment succeeds.'}
-        />
-      }
-    >
-      <div style={LS.split}>
+      <Grid layout="wideLeft">
 
         {/* ── LEFT COLUMN ─────────────────────────────────────────── */}
-        <div style={LS.splitCol}>
+        <div style={WZ.col}>
 
           {/* Listing Preview */}
-          <div style={LS.card}>
-            <SectionHead
-              icon="ti-eye"
-              bg={C.blueLight}
-              color={C.blue}
-              title="Listing Preview"
-              note="How this will appear to prospects on the marketplace"
-              action={
-                <span style={LS.editLink} onClick={() => goToStep(2)}>
-                  <i className="ti ti-pencil" aria-hidden="true" />Edit
-                </span>
-              }
-            />
-            <div style={LS.previewWrap}>
-              <div style={LS.previewCard}>
-                <div style={LS.previewImg}>
-                  {badgeLabel && <span style={LS.previewBadge}>{badgeLabel}</span>}
-                  <i className="ti ti-photo" style={{ fontSize: 28, color: 'rgba(255,255,255,0.75)' }} aria-hidden="true" />
-                </div>
-                <div style={LS.previewBody}>
-                  <div style={LS.previewPrice}>
-                    {priceValue ? `$${priceValue}` : '—'}
-                    {priceSuffix && <span style={LS.previewPriceSub}> {priceSuffix}</span>}
-                  </div>
-                  <div style={LS.previewTitle}>{listing.title || 'Untitled Listing'}</div>
-                  <div style={LS.previewAddr}>
-                    {addressLine1 && <div>{addressLine1}</div>}
-                    {addressLine2 && <div>{addressLine2}</div>}
-                    {!addressLine1 && !addressLine2 && '—'}
-                  </div>
-                  <div style={LS.previewMeta}>
-                    <span style={LS.previewMetaItem}><i className="ti ti-bed" style={{ fontSize: 12, color: C.txtMuted }} aria-hidden="true" />{unit.total_rooms ?? '—'} bed</span>
-                    <span style={LS.previewMetaItem}><i className="ti ti-bath" style={{ fontSize: 12, color: C.txtMuted }} aria-hidden="true" />{unit.total_baths ?? '—'} bath</span>
-                    <span style={LS.previewMetaItem}><i className="ti ti-ruler-2" style={{ fontSize: 12, color: C.txtMuted }} aria-hidden="true" />{unit.total_area ? `${unit.total_area} sq ft` : '—'}</span>
-                  </div>
-                </div>
-              </div>
-              <div style={LS.summaryCols(false)}>
-                <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Listing Type</span><span style={LS.summaryVal(false)}>{listingType === 'RENT' ? 'For Rent' : 'For Sale'}</span></div>
-                <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Available Date</span><span style={LS.summaryVal(!availableDateDisplay)}>{availableDateDisplay || 'Not set'}</span></div>
-                <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Photos</span><span style={LS.summaryVal(false)}>{selectedPhotoCount} selected</span></div>
-                <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Floor Plan</span><span style={LS.summaryVal(!unit.floor_plan_name)}>{unit.floor_plan_name || 'Not set'}</span></div>
-                <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Video / Virtual Tour</span><span style={LS.summaryVal(!hasVideoOrTour)}>{hasVideoOrTour ? 'Added' : 'Not added'}</span></div>
-                <div style={LS.summaryRow(true)}><span style={LS.summaryLbl}>Highlights</span><span style={LS.summaryVal(!listing.highlights?.length)}>{highlightsText}</span></div>
-              </div>
-            </div>
-          </div>
+          <SectionCard
+            title="Listing Preview"
+            subtitle="How this will appear to prospects on the marketplace"
+            action={editLink(2)}
+            pattern={false}
+            decoration={<CornerArt />}
+          >
+            <Grid layout="wideRight" as="div" style={{ ...S.preview, ...WZ.body }}>
+              {/* marketplace card */}
+              <PreviewCard
+                cover={coverUrl}
+                badge={badgeLabel}
+                price={priceValue ? fmtMoney(priceValue) : '—'}
+                suffix={priceSuffix}
+                title={listing.title || 'Untitled Listing'}
+                addressLines={[addressLine1, addressLine2]}
+                meta={[
+                  { icon: 'ti-bed', text: `${unit.total_rooms ?? '—'} bed` },
+                  { icon: 'ti-bath', text: `${unit.total_baths ?? '—'} bath` },
+                  { icon: 'ti-ruler-2', text: unit.total_area ? `${Number(unit.total_area)} sq ft` : '—' },
+                ]}
+              />
+
+              {/* summary items */}
+              <Grid layout="two" as="div" style={S.items}>
+                <Item icon="ti-building" label="Listing Type" value={listingType === 'RENT' ? 'For Rent' : 'For Sale'} wrap full />
+                <Item icon="ti-calendar" label="Available Date" value={availableDateDisplay || 'Not set'} muted={!availableDateDisplay} wrap full />
+                <Item icon="ti-photo" label="Photos" value={`${selectedPhotoCount} selected`} wrap full />
+                <Item icon="ti-stack-2" label="Floor Plan" value={unit.floor_plan_name || 'Not set'} muted={!unit.floor_plan_name} wrap full />
+                <Item icon="ti-player-play" label="Video / Virtual Tour" value={hasVideoOrTour ? 'Added' : 'Not added'} muted={!hasVideoOrTour} wrap full />
+                <Item icon="ti-star" label="Highlights" value={highlightsText} muted={!listing.highlights?.length} wrap full />
+              </Grid>
+            </Grid>
+          </SectionCard>
 
           {/* Lead & Showing Summary */}
-          <div style={LS.card}>
-            <SectionHead
-              icon="ti-headset"
-              bg={C.greenLight}
-              color={C.green}
-              title="Lead & Showing Summary"
-              action={
-                <span style={LS.editLink} onClick={() => goToStep(3)}>
-                  <i className="ti ti-pencil" aria-hidden="true" />Edit
-                </span>
-              }
-            />
-            <div style={LS.summaryCols(false)}>
-              <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Contact</span><span style={LS.summaryVal(false)}>{leadSettings.contact_name || '—'} · {leadSettings.preferred_contact_method === 'PHONE' ? 'Phone' : 'Email'}</span></div>
-              <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Showing Method</span><span style={LS.summaryVal(false)}>{leadSettings.showing_method === 'SCHEDULED' ? 'Scheduled' : 'Self-Guided'}</span></div>
-              <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Available Days</span><span style={LS.summaryVal(false)}>{formatAvailableDays(leadSettings.available_days)}</span></div>
-              <div style={LS.summaryRow(true)}><span style={LS.summaryLbl}>Auto-Response</span><span style={LS.summaryVal(!leadSettings.auto_response)}>{leadSettings.auto_response ? 'Enabled' : 'Disabled'}</span></div>
-            </div>
-          </div>
+          <SectionCard
+            title="Lead & Showing Summary"
+            action={editLink(3)}
+            pattern={false}
+            style={WZ.fill}
+            decoration={<CornerArt />}
+          >
+            <Grid layout="two" as="div" style={{ ...S.items, ...WZ.body }}>
+              <Item icon="ti-user" label="Contact" value={`${leadSettings.contact_name || '—'} · ${leadSettings.preferred_contact_method === 'PHONE' ? 'Phone' : 'Email'}`} />
+              <Item icon="ti-calendar-event" label="Showing Method" value={leadSettings.showing_method === 'SCHEDULED' ? 'Scheduled' : 'Self-Guided'} />
+              <Item icon="ti-calendar" label="Available Days" value={formatAvailableDays(leadSettings.available_days)} />
+              <Item icon="ti-bolt" label="Auto-Response" value={leadSettings.auto_response ? 'Enabled' : 'Disabled'} muted={!leadSettings.auto_response} />
+            </Grid>
+          </SectionCard>
         </div>
 
         {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
-        <div style={LS.splitCol}>
+        <div style={WZ.col}>
 
           {/* Distribution & Promotion Summary */}
-          <div style={LS.card}>
-            <SectionHead
-              icon="ti-share"
-              bg={C.blueLight}
-              color={C.blue}
-              title="Distribution & Promotion Summary"
-              action={
-                <span style={LS.editLink} onClick={() => goToStep(3)}>
-                  <i className="ti ti-pencil" aria-hidden="true" />Edit
-                </span>
-              }
-            />
-            <div style={LS.summaryCols(true)}>
-              <div style={LS.summaryRow(false)}>
-                <span style={LS.summaryLbl}>Published To</span>
-                {channelSelections.length > 0 ? (
-                  <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {channelSelections.map(cs => (
-                      <span key={cs.id} style={LS.channelTag(true)}><i className="ti ti-check" style={{ fontSize: 10 }} aria-hidden="true" />{cs.channel_detail?.name}</span>
-                    ))}
-                  </span>
-                ) : (
-                  <span style={LS.channelTag(false)}>None selected</span>
-                )}
-              </div>
-              <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Promotion Plan</span><span style={LS.summaryVal(false)}>{plan.name} ({plan.durationDays} days)</span></div>
-              <div style={LS.summaryRow(false)}><span style={LS.summaryLbl}>Promotion Cost</span><span style={LS.summaryVal(false)}>{plan.priceValue === 0 ? 'Free' : `$${plan.priceValue.toFixed(2)}`}</span></div>
-              <div style={LS.summaryRow(true)}><span style={LS.summaryLbl}>Listing Expires</span><span style={LS.summaryVal(false)}>{expiryDateFromToday(plan.durationDays)}</span></div>
-            </div>
-          </div>
+          <DistributionCard
+            standard
+            subtitle="Where this listing will appear and what it costs"
+            channels={channelSelections}
+            action={editLink(3)}
+            rows={[
+              ['Promotion Plan', `${plan.name} (${plan.durationDays} days)`],
+              ['Promotion Cost', plan.priceValue === 0 ? 'Free' : `$${plan.priceValue.toFixed(2)}`],
+              ['Listing Expires', expiryDateFromToday(plan.durationDays)],
+            ]}
+          />
 
           {/* Compliance & Validation */}
-          <div style={LS.card}>
-            <SectionHead
-              icon="ti-alert-triangle"
-              bg={C.amberLight}
-              color={C.amber}
-              title="Compliance & Validation"
-              note="All items must be resolved before this listing can go live"
-            />
-            <div style={LS.checkList}>
-              {checks.map((c, i) => (
-                <div key={i} style={LS.checkItem(i === checks.length - 1)}>
-                  <div style={LS.checkIcon(c.status)}>
-                    <i className={`ti ${c.status === 'ok' ? 'ti-check' : 'ti-exclamation-mark'}`} aria-hidden="true" />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={LS.checkTitle(c.status)}>{c.title}</div>
-                    {c.sub && <div style={LS.checkSub}>{c.sub}</div>}
-                  </div>
-                  {c.status === 'warn' && c.fixStep && (
-                    <span style={LS.checkFix} onClick={() => goToStep(c.fixStep)}>
-                      Fix now<i className="ti ti-arrow-right" style={{ fontSize: 10 }} aria-hidden="true" />
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <ComplianceCard
+            tidy
+            blocked={hasBlockingIssues}
+            checks={checks.map(c => ({ ok: c.status === 'ok', title: c.title, sub: c.sub, onFix: c.fixStep ? () => goToStep(c.fixStep) : null }))}
+          />
         </div>
+      </Grid>
 
-      </div>
-    </ListingPageShell>
+      <WizardFooter
+        left={<TotalDue value={totalLabel} />}
+        note={publishError || undefined}
+        info="Payment failure keeps this listing in Draft — nothing publishes until payment succeeds."
+        onBack={handleBack}
+        onSaveExit={handleSaveExit}
+        onContinue={handlePublish}
+        continueLabel="Pay & Publish"
+        continueIcon={null}
+        busy={publishing}
+        busyLabel="Publishing…"
+        continueDisabled={hasBlockingIssues || published}
+      />
 
-    {published && (
-      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999 }}>
-        <div style={{ ...LS.card, width: 400, maxWidth: '90vw', margin: 0, textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.2)' }}>
-          <div style={{ width: 44, height: 44, borderRadius: '50%', background: C.greenLight, color: C.greenDark, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', fontSize: 20 }}>
-            <i className="ti ti-check" aria-hidden="true" />
-          </div>
-          <p style={{ fontSize: 17, fontWeight: 700, color: C.txtPrimary, margin: '0 0 6px' }}>Listing Published</p>
-          <p style={{ fontSize: 13, color: C.txtSec, margin: '0 0 4px' }}>
-            {propertyName} · Unit {unit.unit_number} is now live on the marketplace.
-          </p>
+      {/* Published — a small popup over the still-visible Step 4 page (Session 47 fix), Done → unit page */}
+      {/* Published — a small popup over the still-visible Step 4 page, Done → unit page */}
+      {published && (
+        <PanelModal
+          compact
+          layout="glass"
+          icon="ti-circle-check"
+          title="Listing Published"
+          subtitle={`${propertyName} · Unit ${unit.unit_number} is now live on the marketplace.`}
+          onClose={handleDone}
+          footer={<button type="button" className="un2-btn" style={{ ...UI2.btn.brand, flex: 1 }} onClick={handleDone}>Done</button>}
+        >
           {publishedListing?.expires_at && (
-            <p style={{ fontSize: 12, color: C.txtMuted, margin: '0 0 16px' }}>Runs through {formatDateTime(publishedListing.expires_at)}</p>
+            <div style={{ ...UI2.text.label, marginBottom: SP2.xs }}>Runs through {formatDateTime(publishedListing.expires_at)}</div>
           )}
-          <button
-            onClick={handleDone}
-            style={{ ...LS.btn, ...LS.btnPrimary, width: '100%', marginTop: 6, justifyContent: 'center' }}
-          >
-            Done
-          </button>
-        </div>
-      </div>
-    )}
+        </PanelModal>
+      )}
     </>
   );
 }

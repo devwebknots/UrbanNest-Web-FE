@@ -65,7 +65,7 @@ const S = PUBLISH_S;
 export function Item({ icon, label, value, muted = false, wrap = false, full = false }) {
   return (
     <div style={full ? { ...S.item, gridColumn: '1 / -1' } : S.item}>
-      <span style={S.itemL}><i className={`ti ${icon}`} style={S.itemIcon} aria-hidden="true" /><span style={UI2.truncate}>{label}</span></span>
+      <span style={full ? { ...S.itemL, flexShrink: 0 } : S.itemL}><i className={`ti ${icon}`} style={S.itemIcon} aria-hidden="true" /><span style={UI2.truncate}>{label}</span></span>
       <span style={wrap ? { ...S.itemV(muted), flexShrink: 1, minWidth: 0 } : S.itemV(muted)}>{value}</span>
     </div>
   );

@@ -41,11 +41,11 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
 import {
   SectionCard, CornerArt, FormField, ReadField, FIELD2,
-  Switch, Checkbox, RadioPill, ChoiceTile, MapPreview, WizardFooter, TextLink,
+  Switch, Checkbox, RadioPill, ChoiceTile, MapPreview, WizardFooter,
 } from '../../../components/ui';
-import { C2, TONES2, FS2, SP2, SZ2, LAYOUT2, UI2 } from '../../../constants';
+import { TONES2, SP2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
-import { WizardPage, AiAssist, ChipInput, WZ } from './listingWizardV2';   // shared v2 frame (backdrop · breadcrumb · header · stepper)
+import { WizardPage, AiAssist, ChipInput, WZ, PoiGroup } from './listingWizardV2';   // shared v2 frame (backdrop · breadcrumb · header · stepper)
 import { MAP_PILLS } from './mockListingData';
 import {
   getProperty, patchProperty, getUnit, getAmenityCatalog,
@@ -54,32 +54,6 @@ import {
   getListingNeighborhood, patchListingNeighborhood,
 } from './listingApi';
 
-// ── Page-specific layout (tokens only) ──────────────────────────────────────
-const S = {
-  col:       UI2.stack(LAYOUT2.gridGap),                                   // stacked cards in one column
-  body:      { paddingTop: SP2.md },                                       // card body under the header line
-  fields:    { columnGap: SP2.lg, rowGap: SP2.lg },                        // <Grid two> of form fields
-  tiles:     { gap: SP2.sm },                                              // <Grid three> of amenity tiles
-  full:      { gridColumn: '1 / -1' },
-  changed:   { ...UI2.pill(TONES2.primary), marginLeft: SP2.sm, textTransform: 'none', letterSpacing: 0 },
-  labelWrap: { display: 'inline-flex', alignItems: 'center' },
-  checkGap:  { marginTop: SP2.md },
-  rule:      { ...UI2.divider, margin: pad2(SP2.lg) },
-  hint:      { ...UI2.text.meta, marginTop: SP2.xxs },
-  // POI groups (Schools / Restaurants / Transportation)
-  poi:       { marginTop: SP2.lg },
-  poiHead:   { ...UI2.row(SP2.sm), ...UI2.capsLabel },
-  poiIcon:   { fontSize: FS2.lg, color: C2.textSecondary },
-  poiItem:   { ...UI2.row(SP2.sm), justifyContent: 'space-between', padding: `${SP2.xs}px 0` },
-  poiName:   { ...UI2.text.rowTitle, minWidth: 0, ...UI2.truncate },
-  poiDist:   { ...UI2.text.label, flexShrink: 0 },
-  poiX:      { ...UI2.btn.icon(SZ2.control.sm), fontSize: FS2.md, color: C2.textSecondary },
-  poiAdd:    { ...UI2.row(SP2.sm), marginTop: SP2.sm },
-  poiIn:     (grow) => ({ ...FIELD2.inputSm, flex: grow, minWidth: 0 }),
-  stateBox:  { ...UI2.empty },
-};
-
-function pad2(v) { return `${v}px 0`; }
 
 
 export default function ListingStep1_Property() {
@@ -286,12 +260,12 @@ export default function ListingStep1_Property() {
   );
 
   if (loading) {
-    return shell(<div style={S.stateBox}>Loading property…</div>);
+    return shell(<div style={WZ.stateBox}>Loading property…</div>);
   }
 
   if (loadError || !property) {
     return shell(
-      <div style={S.stateBox}>
+      <div style={WZ.stateBox}>
         <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {loadError || 'This property could not be loaded.'}</div>
         <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, marginTop: SP2.md }} onClick={() => window.location.reload()}>Retry</button>
       </div>
@@ -305,7 +279,7 @@ export default function ListingStep1_Property() {
       <Grid layout="wideLeft">
 
         {/* ── LEFT COLUMN ─────────────────────────────────────────── */}
-        <div style={S.col}>
+        <div style={WZ.col}>
 
           {/* Property Information */}
           <SectionCard
@@ -315,7 +289,7 @@ export default function ListingStep1_Property() {
             pattern={false}
             decoration={<CornerArt />}
           >
-            <Grid layout="two" as="div" style={{ ...S.fields, ...S.body }}>
+            <Grid layout="two" as="div" style={{ ...WZ.fields, ...WZ.body }}>
               <FormField label="Property Name"><ReadField value={property.property_name} /></FormField>
               <FormField label="Property Type"><ReadField value={property.property_type} icon="ti-chevron-down" /></FormField>
               <FormField label="Address Line 1" full><ReadField value={property.street_address} /></FormField>
@@ -330,10 +304,10 @@ export default function ListingStep1_Property() {
               <FormField
                 full
                 label={(
-                  <span style={S.labelWrap}>
+                  <span style={WZ.labelWrap}>
                     Property Description
                     {descChanged && (
-                      <span style={S.changed}><i className="ti ti-check" aria-hidden="true" />Changed for this listing</span>
+                      <span style={WZ.changed}><i className="ti ti-check" aria-hidden="true" />Changed for this listing</span>
                     )}
                   </span>
                 )}
@@ -365,17 +339,17 @@ export default function ListingStep1_Property() {
             decoration={<CornerArt />}
             style={WZ.fill}
           >
-            <div style={S.body}>
+            <div style={WZ.body}>
               {amenities.length === 0 ? (
                 <div style={UI2.emptyInline}>No property amenities configured yet.</div>
               ) : (
-                <Grid layout="three" as="div" style={S.tiles}>
+                <Grid layout="three" as="div" style={WZ.tiles}>
                   {amenities.map(a => (
                     <ChoiceTile key={a.id} icon={a.icon} label={a.name} selected={a.selected} onClick={() => toggleAmenity(a.id)} />
                   ))}
                 </Grid>
               )}
-              <div style={S.rule} />
+              <div style={WZ.rule} />
               <Checkbox
                 strong
                 checked={syncAmenitiesToProperty}
@@ -388,7 +362,7 @@ export default function ListingStep1_Property() {
         </div>
 
         {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
-        <div style={S.col}>
+        <div style={WZ.col}>
 
           {/* Listing Type */}
           <SectionCard icon="ti-tag" title="Listing Type" subtitle="What do you want to do with this unit?" pattern={false}>
@@ -397,22 +371,22 @@ export default function ListingStep1_Property() {
               <RadioPill label="Sell" on={listingType === 'SALE'} onClick={() => setListingType('SALE')} />
             </div>
             {listingId && (
-              <p style={{ ...S.hint, marginTop: SP2.md }}>Listing type is locked once this listing is created — start a new listing to change it.</p>
+              <p style={{ ...WZ.hint, marginTop: SP2.md }}>Listing type is locked once this listing is created — start a new listing to change it.</p>
             )}
           </SectionCard>
 
           {/* Location & Marketing */}
           <SectionCard icon="ti-map-pin" title="Location & Marketing" pattern={false}>
-            <div style={S.body}>
+            <div style={WZ.body}>
               <div style={WZ.rowBetween}>
                 <div>
                   <div style={WZ.strong}>Show exact address publicly</div>
-                  <p style={S.hint}>Otherwise only the neighborhood is shown to prospects</p>
+                  <p style={WZ.hint}>Otherwise only the neighborhood is shown to prospects</p>
                 </div>
                 <Switch on={showExactAddress} onChange={() => setShowExactAddress(v => !v)} label="Show exact address publicly" />
               </div>
 
-              <div style={S.rule} />
+              <div style={WZ.rule} />
 
               <div style={WZ.hoodRow}>
                 <h3 style={WZ.hood}>Neighborhood</h3>
@@ -421,7 +395,7 @@ export default function ListingStep1_Property() {
                 )}
               </div>
               <div style={WZ.areas}>Areas of Interest</div>
-              <p style={S.hint}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
+              <p style={WZ.hint}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
               <div style={WZ.mapGap}><MapPreview /></div>
               <div style={WZ.mapChips}>
                 {MAP_PILLS.map(p => (
@@ -443,7 +417,7 @@ export default function ListingStep1_Property() {
             <PoiGroup icon="ti-tools-kitchen-2" label="Restaurants" items={neighborhoodInfo.restaurants} onAdd={item => addPoi('restaurants', item)} onRemove={idx => removePoi('restaurants', idx)} />
             <PoiGroup icon="ti-bus" label="Transportation" items={neighborhoodInfo.transportation} onAdd={item => addPoi('transportation', item)} onRemove={idx => removePoi('transportation', idx)} />
 
-            <div style={S.rule} />
+            <div style={WZ.rule} />
 
             <div style={UI2.stack(SP2.lg)}>
               <FormField label="Nearby Landmarks">
@@ -484,40 +458,3 @@ export default function ListingStep1_Property() {
   );
 }
 
-function PoiGroup({ icon, label, items, onAdd, onRemove }) {
-  const [nameDraft, setNameDraft] = useState('');
-  const [subDraft, setSubDraft] = useState('');
-  const [distDraft, setDistDraft] = useState('');
-
-  const submit = () => {
-    const name = nameDraft.trim();
-    if (!name) return;
-    onAdd({ name, sub: subDraft.trim(), distance: distDraft.trim() });
-    setNameDraft('');
-    setSubDraft('');
-    setDistDraft('');
-  };
-  const onDraftKeyDown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-
-  return (
-    <div style={S.poi}>
-      <div style={S.poiHead}><i className={`ti ${icon}`} style={S.poiIcon} aria-hidden="true" />{label}</div>
-      {(!items || items.length === 0) && <p style={S.hint}>None added yet</p>}
-      {(items || []).map((it, i) => (
-        <div key={i} style={S.poiItem}>
-          <span style={S.poiName}>{it.name}{it.sub && <span style={UI2.text.meta}> · {it.sub}</span>}</span>
-          <span style={UI2.row(SP2.xs)}>
-            {it.distance && <span style={S.poiDist}>{it.distance}</span>}
-            <button type="button" style={S.poiX} onClick={() => onRemove(i)} aria-label={`Remove ${it.name}`}><i className="ti ti-x" aria-hidden="true" /></button>
-          </span>
-        </div>
-      ))}
-      <div style={S.poiAdd}>
-        <input className="un2-focus-ring" style={S.poiIn(2)} placeholder="Name" value={nameDraft} onChange={e => setNameDraft(e.target.value)} onKeyDown={onDraftKeyDown} aria-label={`${label} name`} />
-        <input className="un2-focus-ring" style={S.poiIn(2)} placeholder="Type (optional)" value={subDraft} onChange={e => setSubDraft(e.target.value)} onKeyDown={onDraftKeyDown} aria-label={`${label} type`} />
-        <input className="un2-focus-ring" style={S.poiIn(1.4)} placeholder="Distance" value={distDraft} onChange={e => setDistDraft(e.target.value)} onKeyDown={onDraftKeyDown} aria-label={`${label} distance`} />
-        <TextLink arrow={false} onClick={submit}>+ Add</TextLink>
-      </div>
-    </div>
-  );
-}

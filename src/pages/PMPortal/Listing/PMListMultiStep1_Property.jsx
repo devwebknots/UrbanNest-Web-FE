@@ -41,9 +41,9 @@ import {
   SectionCard, CornerArt, FormField, ReadField, FIELD2,
   Switch, Checkbox, RadioPill, ChoiceCard, MapPreview, WizardFooter,
 } from '../../../components/ui';
-import { SP2, UI2 } from '../../../constants';
+import { SP2, SZ2, UI2 } from '../../../constants';
 import { MULTI_STEPS } from './pmListingWizardShared';
-import PMWizardPage from './PMWizardPage';
+import PMWizardPage, { MAP_PINS } from './PMWizardPage';
 import { AiAssist, ChipInput, WZ } from '../../Landlord/Listing/listingWizardV2';
 import { MAP_PILLS } from '../../Landlord/Listing/mockListingData';
 import { getProperty, getAmenityCatalog } from '../../Landlord/Listing/listingApi';
@@ -310,10 +310,10 @@ export default function PMListMultiStep1_Property() {
               <FormField label="Zip / Postal Code"><ReadField value={property.zip_code} /></FormField>
               <FormField label="Country"><ReadField value={property.country} icon="ti-chevron-down" /></FormField>
 
-              <FormField full label="Shared Listing Description" action={<AiAssist />}>
+              <FormField full label="Shared Listing Description" action={<AiAssist solid />}>
                 <textarea
                   className="un2-focus-ring"
-                  style={FIELD2.textarea}
+                  style={{ ...FIELD2.textarea, minHeight: SZ2.textarea * 2 }}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   aria-label="Shared listing description"
@@ -342,13 +342,15 @@ export default function PMListMultiStep1_Property() {
                 </Grid>
               )}
               <div style={WZ.rule} />
-              <Checkbox
-                strong
-                checked={syncAmenitiesToProperty}
-                onChange={() => setSyncAmenitiesToProperty(v => !v)}
-                label="Also update the property record"
-                hint="Syncs these amenity selections back to the property's saved amenity list — otherwise this only affects the listing group."
-              />
+              <div style={{ marginTop: SP2.xs }}>
+                <Checkbox
+                  strong
+                  checked={syncAmenitiesToProperty}
+                  onChange={() => setSyncAmenitiesToProperty(v => !v)}
+                  label="Also update the property record"
+                  hint="Syncs these amenity selections back to the property's saved amenity list — otherwise this only affects the listing group."
+                />
+              </div>
             </div>
           </SectionCard>
         </div>
@@ -386,9 +388,9 @@ export default function PMListMultiStep1_Property() {
                   <span style={WZ.zipTag}><i className="ti ti-map-pin" aria-hidden="true" />{property.zip_code}</span>
                 )}
               </div>
-              <div style={WZ.areas}>Areas of Interest</div>
-              <p style={WZ.hint}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
-              <div style={WZ.mapGap}><MapPreview /></div>
+              <span style={WZ.areasLabel}>Areas of Interest</span>
+              <p style={WZ.areasNote}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
+              <div style={WZ.mapGap}><MapPreview pins={MAP_PINS} /></div>
               <div style={WZ.mapChips}>
                 {MAP_PILLS.map(p => (
                   <button key={p} type="button" style={UI2.filterChip(activePill === p)} onClick={() => setActivePill(p)} aria-pressed={activePill === p}>{p}</button>

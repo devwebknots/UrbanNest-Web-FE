@@ -8,10 +8,15 @@
 
 import React from 'react';
 import { PMPageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
-import { WizardHeader } from '../../Landlord/Listing/listingWizardV2';
+import { WizardHeader, DEFAULT_SUB } from '../../Landlord/Listing/listingWizardV2';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
 
-export default function PMWizardPage({ propertyName, unitLabel, title, subtitle, current, steps, children }) {
+// map preview pins kept clear of the map's top edge (the default top pin touches it)
+export const MAP_PINS = [
+  { x: '22%', y: '32%' }, { x: '68%', y: '40%' }, { x: '34%', y: '72%' }, { x: '48%', y: '56%', active: true },
+];
+
+export default function PMWizardPage({ propertyName, unitLabel, title = 'Create Listing', subtitle = DEFAULT_SUB, current, steps, children }) {
   return (
     <PMPageShell activeId="listings" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder={null}>
       <Breadcrumb items={[
