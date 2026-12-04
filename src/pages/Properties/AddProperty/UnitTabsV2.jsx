@@ -7,7 +7,7 @@
 //                     Add / Edit Room pop-up = PanelModal (layout 'curve' — forms)
 //   Amenities       = Amenities tab      — ChoiceCard picker (left) │ Selected Amenities (ChoiceTile) + About card (right)
 //   Gallery         = Basic tab media    — photo / video tiles (UI2.photoTile, glass tags, round play) + dashed add tiles;
-//                     viewer = PanelModal 'photo' (same as the property video player)
+//                     photos / videos open in MediaViewer
 //   Ownership       = Ownership tab      — same rows, fields, form, equity ring + guide; + "same as property" step
 //   Bank Account    = Bank Account tab   — list card │ account card (small Cancel · Save in the header), short descriptions
 // Styles: only shared ones (UI2 / T2 / FIELD2 + the Property tab's ADD_S / AM / OW / BK), arranged — no own sizes or colours.
@@ -15,7 +15,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Grid } from '../../../components/layout';
 import {
-  SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, PanelModal, PanelSection, RadioPill, Switch,
+  SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, PanelModal, MediaViewer, PanelSection, RadioPill, Switch,
   ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, ListRow, MetricBar, TabBar, DataTable,
 } from '../../../components/ui';
 import { C2, SP2, SZ2, UI2, TONES2, GSTOPS2, pad } from '../../../constants';
@@ -76,9 +76,6 @@ const U = {
   fillCard:  { display: 'flex', flexDirection: 'column' },
   fillBody:  { ...S.body, flex: 1, display: 'flex', flexDirection: 'column' },
   addDesc:   { ...UI2.text.meta, color: C2.textSecondary, textAlign: 'center' },   // description line in the wide tile
-  view:      { ...S.player, objectFit: 'contain' },
-  viewWrap:  S.slotWrap,
-  viewTag:   { ...S.galTags, justifyContent: 'center' },
   count:     UI2.pill(TONES2.primary),
 };
 // ── Photo previews: the SAME optimisation as the Property tab ──────────────────
@@ -532,7 +529,7 @@ function UnitAmenitiesV2({ unit, onChange, unitAmenities = [] }) {
 
 // ═════════════════════════════════════════════════════════════════════════════
 // GALLERY — v1 UnitGalleryTab (up to 8 images · 2 videos · remove · open in a viewer with ‹ ›)
-// Tiles = the Basic tab's photo / video tiles; viewer = PanelModal 'photo' (same as the property video player)
+// Tiles = the Basic tab's photo / video tiles; photos / videos open in MediaViewer
 // ═════════════════════════════════════════════════════════════════════════════
 // picked video = a short wide rectangle (user 2026-12-03: "not bulky, just rectangles one under the other") — height = the
 // Property tab's video slot (SZ2.propertyCardPhoto): first frame · round play · name + size glass tags · ×
@@ -587,7 +584,6 @@ function UnitGalleryV2({ unit, onChange }) {
   );
   // option C (user 2026-12-03): Photos │ Videos ALWAYS side by side (photos wider, <Grid wideLeft>) — also once files are added,
   // with smaller tiles to fit, no inner scroll (photos 4 across — max 8 = always two short rows; videos one column, max 2). The row grows to the page footer; an empty card's tile fills it.
-  const step = d => setLightbox(l => ({ ...l, index: (l.index + d + images.length) % images.length }));
   const cur = lightbox && (lightbox.type === 'image' ? images[lightbox.index] : videos[lightbox.index]);
 
   const photoCard = (
@@ -643,23 +639,12 @@ function UnitGalleryV2({ unit, onChange }) {
       <Grid layout="wideLeft" as="div" style={U.fillRow}>{photoCard}{videoCard}</Grid>
 
       {lightbox && cur && (
-        <PanelModal layout="photo" icon={lightbox.type === 'image' ? 'ti-photo' : 'ti-video'}
-          title={lightbox.type === 'image' ? 'Unit Photo' : 'Unit Video'} subtitle={cur.name} onClose={() => setLightbox(null)}>
-          {lightbox.type === 'image' ? (
-            <div style={U.viewWrap}>
-              <img src={cur.url} alt={cur.name} style={U.view} />
-              {images.length > 1 && (
-                <>
-                  <button type="button" style={S.galArrow('left')} onClick={() => step(-1)} aria-label="Previous photo"><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-                  <button type="button" style={S.galArrow('right')} onClick={() => step(1)} aria-label="Next photo"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-                  <div style={U.viewTag}><span style={UI2.photoTagGlass}>{lightbox.index + 1} / {images.length}</span></div>
-                </>
-              )}
-            </div>
-          ) : (
-            <video src={cur.url} controls autoPlay playsInline style={S.player} />
-          )}
-        </PanelModal>
+        <MediaViewer
+          items={lightbox.type === 'image' ? images : [{ url: cur.url, type: 'video', name: cur.name }]}
+          index={lightbox.type === 'image' ? lightbox.index : 0}
+          onIndex={i => setLightbox({ type: 'image', index: i })}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </div>
   );

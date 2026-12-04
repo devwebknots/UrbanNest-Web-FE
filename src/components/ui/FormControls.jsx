@@ -76,7 +76,7 @@ const S = {
   // only the one-line cut is swapped for the 2-line wrap
   cardLabel: (on) => ({ ...S.tileLabel(on), whiteSpace: 'normal', textOverflow: 'clip', lineHeight: LH2.heading,
     display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }),
-  cardCheck: { fontSize: FS2.lg, lineHeight: LH2.none, color: C2.primaryLight, flexShrink: 0 },
+  cardCheck: { fontSize: FS2.lg, lineHeight: LH2.none, color: C2.successBright, flexShrink: 0 },   // the light green at the end of our success button gradient (G2.successButton)
 
   disabled: { opacity: 0.5, cursor: 'not-allowed' },
 };

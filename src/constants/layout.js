@@ -235,4 +235,4 @@ export const BLUR2 = {
 export const OP2 = { faint: 0.25, muted: 0.45, soft: 0.7, pattern: 0.55, backdrop: 0.8, cornerArt: 0.45 };   // pattern = CardPattern corner art strength · backdrop = ImageBackdrop art strength · cornerArt = CornerArt strength (light, so card text stays clear)
 
 // Stacking order for floating layers (rendered in a portal on document.body)
-export const ZI2 = { menu: 1000, sticky: 10, modal: 900 };   // menu: FilterMenu dropdown — above cards, top bar and sidebar · sticky: WizardFooter bar over the scrolling content · modal: v2 Modal (menus still open above it)
+export const ZI2 = { menu: 1000, sticky: 10, modal: 900, viewer: 3000 };   // viewer: MediaViewer — above every page header · menu: FilterMenu dropdown — above cards, top bar and sidebar · sticky: WizardFooter bar over the scrolling content · modal: v2 Modal (menus still open above it)

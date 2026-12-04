@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { PageShell, Grid, Breadcrumb, PageFooter } from '../../components/layout';
-import {
+import { MediaViewer,
   SectionCard, TabBar, ListRow, EmptyState,
   DataTable, MetricBar, BarChart, Gauge, TextLink, ActionTray, FilterMenu, DetailHeader, StatGroup, StatSpark, PhotoBento, AssetRow,
   Modal, ModalSection, FormField, SelectField, IconField, FIELD2, ChoiceTile, SuccessModal, Checkbox,
 } from '../../components/ui';
 import { C2, G2, GSTOPS2, TONES2, ACCENT2, T2, FS2, FW2, SP2, SZ2, SH2, R2, BLUR2, LAYOUT2, OP2, pad, UI2 } from '../../constants';
-import { C, F } from './landlordTokens';
+import { C } from './landlordTokens';
 import LandlordUnitSelection from './Listing/LandlordUnitSelection';
 import propertyPlaceholder from '../../assets/landlord/property-placeholder.jpg';
 import { PROPERTY_DEMO, withDemo, orDemo, isDemoId } from './propertyDemoData';
@@ -163,39 +163,6 @@ const unitPillCfg = s => {
   if (s === 'OVERDUE') return { bg:C.redLight, col:C.red, label:'OVERDUE' };
   return { bg:C.stdBg, col:C.stdTx, label:'VACANT' };
 };
-
-// Session 53 fix: same large click-to-enlarge lightbox used on
-// LandlordUnitDetailPage.jsx / PMUnitDetailPage.jsx / PMPropertyDetailPage.jsx.
-function GalleryLightbox({ items, index, onClose, onNav }) {
-  const item = items[index];
-  const total = items.length;
-  const go = (delta) => { if (total < 1) return; onNav(((index + delta) % total + total) % total); };
-  const isVideo = item?.file_type === 'VIDEO';
-  const src = item?.file_url;
-  return (
-    <div onClick={onClose} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.88)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:999 }}>
-      <button onClick={onClose} style={{ position:'absolute', top:20, right:20, width:38, height:38, borderRadius:'50%', background:'rgba(255,255,255,0.15)', border:'1px solid rgba(255,255,255,0.3)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', zIndex:1000 }}>
-        <i className="ti ti-x" style={{ fontSize:18, color:'#fff' }} />
-      </button>
-      {isVideo ? (
-        <video src={src} controls autoPlay onClick={e => e.stopPropagation()} style={{ maxWidth:'90vw', maxHeight:'88vh', borderRadius:10, outline:'none', display:'block' }} />
-      ) : (
-        <img src={src} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth:'90vw', maxHeight:'88vh', borderRadius:10, objectFit:'contain', display:'block' }} />
-      )}
-      {total > 1 && (
-        <>
-          <button onClick={e => { e.stopPropagation(); go(-1); }} style={{ position:'absolute', left:20, top:'50%', transform:'translateY(-50%)', width:40, height:40, borderRadius:'50%', background:'rgba(255,255,255,0.15)', border:'1px solid rgba(255,255,255,0.3)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
-            <i className="ti ti-chevron-left" style={{ fontSize:20, color:'#fff' }} />
-          </button>
-          <button onClick={e => { e.stopPropagation(); go(1); }} style={{ position:'absolute', right:20, top:'50%', transform:'translateY(-50%)', width:40, height:40, borderRadius:'50%', background:'rgba(255,255,255,0.15)', border:'1px solid rgba(255,255,255,0.3)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
-            <i className="ti ti-chevron-right" style={{ fontSize:20, color:'#fff' }} />
-          </button>
-          <div style={{ position:'absolute', bottom:20, left:'50%', transform:'translateX(-50%)', color:'rgba(255,255,255,0.7)', fontSize:13, fontFamily:F.sans }}>{index + 1} / {total}</div>
-        </>
-      )}
-    </div>
-  );
-}
 
 // ─── Filter Properties — standard v2 Modal (no photo: a short dialog) ───────────
 // Same six filters and options as before, now v2 SelectFields (caps label · 36px field · FilterMenu list)
@@ -1639,7 +1606,7 @@ export default function LandlordPropertyDetailPage() {
       </PageShell>
 
       {galLightboxIdx !== null && galHasRealItems && (
-        <GalleryLightbox items={galLightboxItems} index={galLightboxIdx} onClose={() => setGalLightboxIdx(null)} onNav={setGalLightboxIdx} />
+        <MediaViewer items={galLightboxItems} index={galLightboxIdx} onIndex={setGalLightboxIdx} onClose={() => setGalLightboxIdx(null)} />
       )}
       {showFilter && <FilterModal onClose={() => setShowFilter(false)} />}
       {showUnitSelection && (

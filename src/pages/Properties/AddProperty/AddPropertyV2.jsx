@@ -19,7 +19,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { Grid } from '../../../components/layout';
-import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, PanelSection, RadioPill, ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, TextLink, ListRow, MetricBar } from '../../../components/ui';
+import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, PanelSection, RadioPill, ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, TextLink, ListRow, MetricBar, MediaViewer } from '../../../components/ui';
 import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2, GSTOPS2 } from '../../../constants';
 import headerArt from '../../../assets/pm/add-property-art.png';
 
@@ -108,12 +108,11 @@ const S = {
   slotTitle: { ...UI2.text.title, color: C2.primary },
   slotHint:  { ...UI2.text.meta, textAlign: 'center' },
   photo:     (h) => ({ ...UI2.photoTile, height: h, cursor: 'pointer' }),
-  // picked video: its own first frame as the tile (no black box) · round white play button · name tag · click = small player pop-up
+  // picked video: its own first frame as the tile (no black box) · round white play button · name tag · click = MediaViewer
   video:     (h) => ({ ...UI2.photoTile, height: h, width: '100%', padding: 0, border: 'none', cursor: 'pointer', display: 'block' }),
   videoPlay: { ...UI2.carouselArrow(false), position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none' },
   videoTag:  { position: 'absolute', left: SP2.sm, right: SP2.sm, bottom: SP2.sm, display: 'flex', pointerEvents: 'none' },
   videoName: { ...UI2.photoTagGlass, ...UI2.truncate, maxWidth: '100%', display: 'block', lineHeight: `${SZ2.photoTagSm}px` },
-  player:    { width: '100%', maxHeight: '60vh', borderRadius: R2.lg, background: C2.navyDeep, display: 'block', outline: 'none' },
   remove:    { ...UI2.photoRemove, zIndex: 2 },                  // standard small white × on a photo
   hidden:    { display: 'none' },
 
@@ -348,7 +347,7 @@ const ImageGallery = memo(function ImageGallery({ mainPrev, thumbPrevs, actions,
 });
 
 // ── Video card (memo, same reason) ───────────────────────────────────────────
-// Picked video = its own first frame (local preview URL, freed on change / leave) + play button; click = small player pop-up
+// Picked video = its own first frame (local preview URL, freed on change / leave) + play button; click = MediaViewer
 const VideoCard = memo(function VideoCard({ videoPrev, videoFile, actions }) {
   const url = useMemo(() => (videoFile ? URL.createObjectURL(videoFile) : null), [videoFile]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
@@ -373,9 +372,7 @@ const VideoCard = memo(function VideoCard({ videoPrev, videoFile, actions }) {
         )}
       </div>
       {playing && url && (
-        <PanelModal layout="photo" icon="ti-video" title="Property Video" subtitle={videoPrev} onClose={() => setPlaying(false)}>
-          <video src={url} controls autoPlay playsInline style={S.player} />
-        </PanelModal>
+        <MediaViewer items={[{ url, type: 'video', name: videoPrev }]} onClose={() => setPlaying(false)} />
       )}
     </SectionCard>
   );
