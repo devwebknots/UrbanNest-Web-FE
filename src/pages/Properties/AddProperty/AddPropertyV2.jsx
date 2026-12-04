@@ -20,7 +20,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import { createPortal } from 'react-dom';
 import { Grid } from '../../../components/layout';
 import { TabBar, SectionCard, CornerArt, FormField, IconField, SelectField, ReadField, FIELD2, MENU_LIST, PanelModal, PanelSection, RadioPill, ChoiceCard, ChoiceTile, EmptyState, Checkbox, ProgressRing, TextLink, ListRow, MetricBar, MediaViewer } from '../../../components/ui';
-import { C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2, GSTOPS2 } from '../../../constants';
+import { LH2, C2, G2, R2, SH2, FS2, SP2, SZ2, LAYOUT2, pad, T2, UI2, TONES2, GSTOPS2 } from '../../../constants';
 import headerArt from '../../../assets/pm/add-property-art.png';
 
 // ── Address → coordinates (OpenStreetMap Nominatim), debounced 900ms — unchanged from the v1 LiveMap ──
@@ -1345,21 +1345,36 @@ export function BankAccountV2({ accounts, setAccounts, reserveExtras, setReserve
 //   pop-up" + "left image and logo mandatory", 2026-12-03): glass panel (art · logo) │ ✓ icon · title · message · question · two equal buttons
 // Same text + same two choices as v1 SavePropertyModal; ✕ / Esc / outside click = "No Units Yet" (the property is already saved).
 // ═════════════════════════════════════════════════════════════════════════════
-const SV = { btnIcon: { fontSize: FS2.sm } };   // buttons = the standard SMALL button (UI2.btnSm), right-aligned — user 2026-12-03
+const SV = {
+  btnIcon: { fontSize: FS2.sm },
+  btn:     { ...UI2.btnSm, width: 'auto' },   // standard SMALL button at its own width, centred — never stretched over the picture
+  stack:   UI2.stack(SP2.md),
+  note:    { ...UI2.row(SP2.md), padding: SP2.md, borderRadius: R2.lg, background: C2.primaryTint, textAlign: 'left' },
+  noteIcon: UI2.iconBox(SZ2.icon.md, TONES2.primary),
+  noteText: { ...UI2.text.label, lineHeight: LH2.body },
+};
 
 export function SavePropertyV2({ propName, onAddUnit, onNoUnits, isLandlord }) {
   return (
-    <PanelModal layout="glass" compact icon="ti-circle-check" title="Property Saved Successfully" onClose={onNoUnits}
+    <PanelModal layout="photo" compact centered icon="ti-check" title="Property Saved Successfully" onClose={onNoUnits}
       footer={<>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...UI2.btnSm }} onClick={onNoUnits}>No Units Yet</button>
-        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...UI2.btnSm }} onClick={onAddUnit}><i className="ti ti-plus" style={SV.btnIcon} aria-hidden="true" />Add Unit</button>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, ...SV.btn }} onClick={onNoUnits}>No Units Yet</button>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, ...SV.btn }} onClick={onAddUnit}><i className="ti ti-plus" style={SV.btnIcon} aria-hidden="true" />Add Unit</button>
       </>}>
       <PanelSection>
-        <p style={UI2.popup.text}>
-          <span style={UI2.strong}>{propName || 'Your property'}</span>{' '}
-          {isLandlord ? 'is now live on UrbanNest.' : 'has been registered. An ownership verification email has been sent to the property owner.'}
-        </p>
-        <p style={UI2.popup.rowTitle}>Would you like to add units now?</p>
+        <div style={SV.stack}>
+          <p style={UI2.popup.text}>
+            <span style={UI2.strong}>{propName || 'Your property'}</span>{' '}
+            {isLandlord ? 'is now live on UrbanNest.' : 'has been registered.'}
+          </p>
+          {!isLandlord && (
+            <div style={SV.note}>
+              <span style={SV.noteIcon}><i className="ti ti-mail-check" aria-hidden="true" /></span>
+              <span style={SV.noteText}>An ownership verification email has been sent to the property owner.</span>
+            </div>
+          )}
+          <p style={UI2.popup.rowTitle}>Would you like to add units now?</p>
+        </div>
       </PanelSection>
     </PanelModal>
   );

@@ -31,6 +31,7 @@ import { C as LC, F as LF } from '../../Landlord/landlordTokens'; // Session 39 
 // every state, validation, API call and navigation stays in this file.
 import { PMPageShell, PageShell, ImageBackdrop } from '../../../components/layout';
 import { AddPropertyHeader, PrimaryInfoV2, AmenitiesV2, OwnershipV2, BankAccountV2, SavePropertyV2, FOOT, useGeocode, makePreviewUrl } from './AddPropertyV2';
+import { preview } from '../../../testVariables';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (same art as the other PM v2 headers)
 
 
@@ -1478,7 +1479,7 @@ export default function AddNewProperty({ persona = 'INDEPENDENT_PM',initialPrope
   const [mePersona, setMePersona] = useState(null); // Phase 1A
   const [orgNodes, setOrgNodes]   = useState([]);   // Phase 1A — active nodes of the caller's org
   const [nodeId, setNodeId]       = useState('');   // Phase 1A — selected organisation node
-  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(preview('SHOW_PROPERTY_SAVED_MODAL'));   // UI preview switch (testVariables.js)
   const [showDeclaration, setShowDeclaration] = useState(false); // Session 39
   const [pendingDeclarationTarget, setPendingDeclarationTarget] = useState(null); // Session 39 — 'property' | 'unit'
   const [propId, setPropId]     = useState(null);

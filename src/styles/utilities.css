@@ -770,6 +770,27 @@
   .un2-success-tick path { animation: none; stroke-dashoffset: 0; }
 }
 
+/* centred success badge (PanelModal `centered`): keeps moving while the pop-up is open — rings pulse on and on,
+   the badge breathes, the ✓ keeps drawing itself */
+.un2-success-ring.is-loop { animation: un2-success-ring 2.2s ease-out 0.4s infinite both; }
+.un2-success-ring.is-loop.is-late { animation-delay: 1.5s; }
+.un2-success-breathe { animation: un2-success-breathe 2.2s ease-in-out 0.9s infinite; }
+@keyframes un2-success-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+/* ✓ draws itself, stays, then the WHOLE tick fades away (never pulled back from its end) and draws again */
+.un2-success-tick.is-loop path { animation: un2-success-redraw 3.3s var(--un2-ease) 0.55s infinite both; }
+@keyframes un2-success-redraw {
+  0%    { stroke-dashoffset: 1; opacity: 0; }
+  3%    { opacity: 1; }
+  18%   { stroke-dashoffset: 0; }
+  88%   { stroke-dashoffset: 0; opacity: 1; }
+  97%   { stroke-dashoffset: 0; opacity: 0; }
+  100%  { stroke-dashoffset: 1; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .un2-success-ring.is-loop, .un2-success-breathe { animation: none; }
+  .un2-success-tick.is-loop path { animation: none; stroke-dashoffset: 0; }
+}
+
 /* ── Create Listing stepper (ui/Stepper): the current step's badge breathes a soft brand-blue ring,
    finished connectors fill left → right one after another, the ✓ pops in. ── */
 @keyframes un2-step-pulse { 0% { opacity: 0.55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }

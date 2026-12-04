@@ -1,4 +1,4 @@
-// testVariables.js — TEST SWITCHES (one place for every "skip this while testing" flag)
+// testVariables.js — TEST SWITCHES (THE ONE place for every testing flag: skip a step, or force a pop-up open)
 // ─────────────────────────────────────────────────────────────────────────────
 //   true  = bypass: that check / save is SKIPPED and the flow goes straight to the next screen
 //   false = normal: the real flow runs, nothing is skipped
@@ -36,6 +36,10 @@ export const TEST_VARIABLES = {
   VERIFY_OWNERSHIP_TEST_SCENARIO: 'NEW_USER',  // 'NEW_USER' | 'EXISTING_USER' | 'PENDING_LANDLORD' | 'EXISTING_LANDLORD'
   VERIFY_OWNERSHIP_TEST_SCREEN:   'FORM',      // 'FORM' | 'OTP' (NEW_USER only) | 'DONE' | 'LOADING'
                                                // | 'TOKEN_INVALID' | 'TOKEN_EXPIRED' | 'TOKEN_ALREADY_USED'
+
+  // UI preview: true = the pop-up is forced open so its look can be checked (no payment, no save needed)
+  SHOW_LISTING_PUBLISHED_MODAL: false,   // Create Listing Step 4 success  (/landlord-portal/property/<id>/unit/<uid>/list/step-4)
+  SHOW_PROPERTY_SAVED_MODAL:    false,   // Add Property success, as soon as the page loads  (/landlord-portal/add-property · /pm-portal/properties/add)
 };
 
 // master switch → the switches it covers (by name prefix)
@@ -51,6 +55,9 @@ export function bypass(name) {
   if (TEST_VARIABLES[name] === true) return true;
   return Object.keys(MASTERS).some(m => TEST_VARIABLES[m] === true && name.startsWith(MASTERS[m]));
 }
+
+// Same rule (development only), named for the SHOW_… switches.
+export const preview = bypass;
 
 // For non-true/false test settings (e.g. which sample scenario to show). Development only, like bypass().
 export function testValue(name) {

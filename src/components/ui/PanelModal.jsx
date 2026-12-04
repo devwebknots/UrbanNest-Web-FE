@@ -41,6 +41,8 @@ import nightPhoto from '../../assets/brand/panel-building-night.jpg';
 // Props: layout (above, default 'panel') · title · subtitle · icon · image (own photo) · art (node: 'light' picture) ·
 //        points [{ icon, text }] ('curve') · label (heading of the sheet) · badge (pill) · status (left side of the footer) ·
 //        note (red error, replaces status) · footer (buttons) · long · centerBody (empty states: content centred in the sheet) · onClose · children
+//        centered (opt-in, with compact): success badge (icon on our brand blue) · title · text · small buttons centred · opens with motion
+//        (badge pops, then keeps moving: rings pulse, badge breathes, the ✓ keeps drawing itself; title → text → buttons rise in)
 //        compact (opt-in, default false — no existing pop-up changes): SMALL success / confirmation pop-up (SZ2.panelModal.compact):
 //          the layout's side panel (picture + UrbanNest logo) kept but narrow, no least height; the sheet = the old 440px success
 //          card — icon ABOVE the title, footer buttons on the right (give each flex: 1 to share the width) — Add Property "Property Saved"
@@ -122,6 +124,15 @@ const S = {
   headCompact:     { position: 'relative', flexShrink: 0, padding: pad(SP2.xxl, SP2.xxl + SZ2.control.md, UI2.popup.contentGap, SP2.xxl) },
   headIconCompact: { ...UI2.stack(SP2.lg), alignItems: 'flex-start' },
   actsFull:        { ...UI2.row(SP2.sm), width: '100%', justifyContent: 'flex-end' },   // buttons on the right; a button with flex: 1 still fills the width
+  // compact + `centered` (opt-in): success badge · title · text in one centred column
+  headCentered:    { position: 'relative', flexShrink: 0, padding: pad(SP2.xxxl, SP2.xxxl, UI2.popup.contentGap, SP2.xs), ...UI2.stack(SP2.lg), alignItems: 'center', textAlign: 'center' },
+  badge:           { ...UI2.center, position: 'absolute', inset: 0, borderRadius: R2.round, background: G2.brandButton, color: C2.white, fontSize: FS2.xxxl, boxShadow: SH2.brandButton },
+  badgeWrap:       { position: 'relative', width: SZ2.icon.lg + SP2.lg, height: SZ2.icon.lg + SP2.lg },
+  ring:            { position: 'absolute', inset: 0, borderRadius: R2.round, border: `2px solid ${C2.primaryLight}`, opacity: 0, pointerEvents: 'none' },
+  tick:            { width: '55%', height: '55%' },
+  bodyCentered:    { textAlign: 'center', paddingLeft: SP2.xs, paddingRight: SP2.xxxl },
+  actsCentered:    { justifyContent: 'center', gap: SP2.xl },
+  footCentered:    { paddingLeft: SP2.xs, paddingRight: SP2.xxxl, paddingBottom: SP2.xxxl },
   note:     { ...UI2.row(SP2.xs), flex: '1 1 0', minWidth: 0, fontSize: FS2.sm, lineHeight: LH2.body, color: C2.errorDark },
   section:  { display: 'flex', flexDirection: 'column', gap: UI2.popup.contentGap },
 };
@@ -242,12 +253,12 @@ function Brand({ dark }) {
 }
 
 export default function PanelModal({
-  layout = 'panel', title, subtitle, icon, image, art, points = [], label, badge, status, note, footer, long = false, centerBody = false, compact = false, onClose, children,
+  layout = 'panel', title, subtitle, icon, image, art, points = [], label, badge, status, note, footer, long = false, centerBody = false, compact = false, centered = false, onClose, children,
 }) {
   const cardRef = useRef(null);
   const pageLeft = usePageLeft();
   useModalChrome(onClose, cardRef);
-  const d = compact ? { ...(DIM[layout] || DIM.panel), ...PM.compact } : (DIM[layout] || DIM.panel);
+  const d = compact ? { ...(DIM[layout] || DIM.panel), ...PM.compact, ...(centered ? PM.centered : {}) } : (DIM[layout] || DIM.panel);
   const onTop = layout === 'header';
   const glass = layout === 'glass';
   const inSheet = layout === 'photo' || glass;   // title on the white side
@@ -262,7 +273,25 @@ export default function PanelModal({
   const hasHead = !onTop || label;
   const content = (
     <>
-      {hasHead && (
+      {centered && (
+        <div style={S.headCentered}>
+          {icon && (
+            <div className="un2-success-breathe" style={S.badgeWrap} aria-hidden="true">
+              <span className="un2-success-ring is-loop" style={S.ring} />
+              <span className="un2-success-ring is-loop is-late" style={S.ring} />
+              <span className="un2-success-badge" style={S.badge}>
+                {icon === 'ti-check' ? (
+                  <svg className="un2-success-tick is-loop" style={S.tick} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" />
+                  </svg>
+                ) : <i className={`ti ${icon}`} />}
+              </span>
+            </div>
+          )}
+          <div className="un2-success-rise" style={{ '--k': 1 }}>{titles(false)}</div>
+        </div>
+      )}
+      {hasHead && !centered && (
         <div style={onTop ? S.headTop : compact ? S.headCompact : glass ? { ...S.head, ...S.headWide, ...S.headGlass } : inSheet ? { ...S.head, ...S.headWide } : S.head}>
           {!onTop && !inSheet && <div className="un2-panel-title" style={S.narrow}>{titles(false)}</div>}
           {inSheet && (
@@ -274,11 +303,11 @@ export default function PanelModal({
           {labelRow}
         </div>
       )}
-      <div style={{ ...S.body(hasHead ? 0 : SP2.xl), ...(centerBody ? S.bodyCenter : {}) }}>{children}</div>
+      <div className={centered ? 'un2-success-rise' : undefined} style={{ ...S.body(hasHead ? 0 : SP2.xl), ...(centerBody ? S.bodyCenter : {}), ...(centered ? { ...S.bodyCentered, '--k': 3 } : {}) }}>{children}</div>
       {(status || note || footer) && (
-        <div style={inSheet ? { ...S.foot, ...S.footOpen } : S.foot}>
+        <div className={centered ? 'un2-success-rise' : undefined} style={{ ...S.foot, ...(inSheet ? S.footOpen : {}), ...(centered ? { ...S.footCentered, '--k': 5 } : {}) }}>
           {note ? <span style={S.note} role="alert"><i className="ti ti-alert-circle" aria-hidden="true" />{note}</span> : status}
-          {footer && <div style={compact ? S.actsFull : S.acts}>{footer}</div>}
+          {footer && <div style={compact ? { ...S.actsFull, ...(centered ? S.actsCentered : {}) } : S.acts}>{footer}</div>}
         </div>
       )}
     </>
@@ -333,7 +362,7 @@ export default function PanelModal({
     ),
     photo: () => (
       <>
-        <img src={image || roundArt} alt="" className="un2-modal-media" style={S.glassArt} />
+        <img src={image || roundArt} alt="" className={centered ? 'un2-modal-media un2-modal-media-img' : 'un2-modal-media'} style={S.glassArt} />
         <BlueCorner />
         <div className="un2-modal-media" style={S.side(d.panel, d.minH)}>
           <div style={S.roundSide}>

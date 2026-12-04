@@ -40,7 +40,7 @@ import { WizardPage, WZ } from './listingWizardV2';
 import { Item, EditLink, PreviewCard, DistributionCard, ComplianceCard, TotalDue, PUBLISH_S as S } from './listingPublishV2';
 import { MIN_REQUIRED_PHOTOS } from './mockListingData';
 import { getListing, getUnit, getPromotionPlanCatalog, publishListing } from './listingApi';
-import { TEST_CASES } from '../../../testCases';
+import { preview } from '../../../testVariables';
 import photoPlaceholder from '../../../assets/landlord/unit-placeholder.jpg';
 
 const fmtMoney = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -410,7 +410,7 @@ export default function ListingStep4_Publish() {
       />
 
       {/* Published — a small popup over the still-visible Step 4 page (Session 47 fix), Done → unit page */}
-      {(published || TEST_CASES.showListingPublishedModal) && (
+      {(published || preview('SHOW_LISTING_PUBLISHED_MODAL')) && (
         <PanelModal
           compact
           layout="glass"
