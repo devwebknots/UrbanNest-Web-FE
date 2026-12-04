@@ -533,6 +533,11 @@ export const UI2 = {
   // Status in tables / lists: coloured dot + coloured word, NO box / background — ● Active / ● Overdue.
   //   <span style={UI2.statusPill(TONES2.success)}><span style={UI2.statusDot(TONES2.success)} />Collected</span>
   statusPill: (tone = TONES2.success) => ({ display: 'inline-flex', alignItems: 'center', gap: SP2.sm, padding: 0, background: 'none', color: tone.fg, fontFamily: F2.body, fontSize: FS2.base, fontWeight: FW2.regular, lineHeight: LH2.heading, whiteSpace: 'nowrap' }),   // same 13px Regular as table cells
+  // Status CHIP on a page header / picture (listing wizards "● Listing Status: Draft", user 2026-12-04): white pill · soft
+  // shadow · dot · label 500 + value semibold.
+  //   <span style={UI2.statusChip()}><span style={UI2.statusDot(TONES2.neutral)} /><span><span style={UI2.statusChipLabel}>Listing Status:</span> Draft</span></span>
+  statusChip: (tone = TONES2.neutral) => ({ ...UI2.pill(tone), minHeight: SZ2.control.md, padding: `0 ${SP2.lg}px`, gap: SP2.sm, background: C2.white, color: C2.textPrimary, fontSize: FS2.base, fontWeight: FW2.semibold, boxShadow: SH2.control, flexShrink: 0 }),
+  statusChipLabel: { fontWeight: FW2.medium },
   // Colour-only sign for amounts inside tables / text (no size or weight change): UI2.signColor(isPositive)
   signColor: (positive = true) => ({ color: positive ? C2.successStrong : C2.errorDark }),
   amount:    (positive = true) => ({ fontSize: FS2.base, fontWeight: FW2.semibold, color: positive ? C2.successStrong : C2.errorDark }),

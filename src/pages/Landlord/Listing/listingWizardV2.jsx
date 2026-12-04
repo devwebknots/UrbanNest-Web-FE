@@ -12,15 +12,15 @@
 //   </WizardPage>
 //
 //   WizardPage  PageShell (+ ImageBackdrop waves) · Breadcrumb · header (Create Listing 24px · subtitle │
-//               Listing Status pill) · Stepper
+//               Listing Status pill) · StepBar
 //   AiAssist    "AI Assist" soft button — disabled with a tooltip until AI Assist is wired up
 //   WZ          page-layout styles shared by the steps (tokens only)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
 import { PageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
-import { Stepper, FIELD2, SelectField, TextLink } from '../../../components/ui';
-import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, LAYOUT2, T2, UI2, LH2 } from '../../../constants';
+import { StepBar, FIELD2, SelectField, TextLink } from '../../../components/ui';
+import { C2, TONES2, FS2, SP2, SZ2, R2, SH2, LAYOUT2, T2, UI2, LH2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // Downloads/image 86.png — waves behind the header
 
@@ -32,7 +32,8 @@ export const WZ = {
   fields:    { columnGap: SP2.lg, rowGap: SP2.lg },                        // <Grid two> of form fields
   tiles:     { gap: SP2.sm },                                              // <Grid three> of amenity tiles
   // "Listing Status: Draft" — white pill on the wave art (grey dot · dark semibold text · soft shadow)
-  statusPill:{ ...UI2.pill(TONES2.neutral), minHeight: SZ2.control.md, padding: `0 ${SP2.lg}px`, gap: SP2.sm, background: C2.white, color: C2.textPrimary, fontSize: FS2.base, fontWeight: FW2.semibold, boxShadow: SH2.control, flexShrink: 0 },
+  statusPill:  UI2.statusChip(TONES2.neutral),                               // standard v2 status chip
+  statusLabel: UI2.statusChipLabel,                                         // "Listing Status:" 500 · "Draft" stays semibold
   aiBtn:     { ...UI2.btn.soft, ...UI2.btnSm, opacity: 0.5, cursor: 'not-allowed' },
   rule:      { ...UI2.divider, margin: `${SP2.lg}px 0` },
   hint:      { ...UI2.text.meta, marginTop: SP2.xxs },
@@ -139,9 +140,9 @@ export function WizardHeader({ title, subtitle, current, steps = STEPS }) {
           <h1 style={WZ.pageTitle}>{title}</h1>
           <div style={WZ.pageSub}>{subtitle}</div>
         </div>
-        <span style={WZ.statusPill}><span style={UI2.statusDot(TONES2.neutral)} />Listing Status: Draft</span>
+        <span style={WZ.statusPill}><span style={UI2.statusDot(TONES2.neutral)} /><span><span style={WZ.statusLabel}>Listing Status:</span> Draft</span></span>
       </section>
-      <Stepper steps={steps} current={current} />
+      <StepBar steps={steps} current={current} />
     </>
   );
 }
@@ -157,7 +158,7 @@ export const MAP_PINS = [
 export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, title = 'Create Listing', subtitle = DEFAULT_SUB, children }) {
   return (
     <PageShell animate backdrop={<ImageBackdrop image={backdropArt} />} activePage="listings" title="UrbanNest Landlord">
-      <Breadcrumb items={[
+      <Breadcrumb regular items={[
         { label: 'Properties', href: '/landlord-portal/portfolio' },
         { label: propertyName || '…', onClick: () => window.history.back() },
         { label: unitLabel },

@@ -121,7 +121,8 @@ export { BarChart, DonutChart, Sparkline, LineChart, Gauge, ProgressRing, MiniBa
 // Forms + wizards (Create Listing is the reference) — VERSION 2 FORM STANDARD documented at the top of FormField.jsx:
 //   Stepper (numbered steps) · FormField + ReadField + FIELD2 (caps label · standard field boxes) ·
 //   Switch · Checkbox · RadioPill · ChoiceTile (small choice tile) · ChoiceCard (★ THE standard BIG choice tile — every big selectable tile) · MapPreview (static map) · WizardFooter (sticky bar)
-export { default as Stepper } from './Stepper';
+export { default as Stepper } from './Stepper';     // earlier horizontal bar — reference only, use StepBar
+export { default as StepBar } from './StepBar';     // ★ horizontal progress bar of the v2 wizards (StepList look in a row)
 export { default as StepList } from './StepList';   // VERTICAL step list beside a form (PM My Profile) — <Grid layout="steps">
 export { default as BankArt } from './BankArt';     // bank empty-state illustration (blob · bank · "+" badge) — PM Bank Accounts
 export { default as BankHeroArt } from './BankHeroArt';   // flat 2D bank building for a page header (PM Bank Accounts)

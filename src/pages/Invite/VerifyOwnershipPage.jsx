@@ -12,7 +12,7 @@
 // SZ2.inviteCard) — dressed like the app itself:
 //   left  = the app sidebar (G2.sidebar · UI2.sidebarBrand · invite tile · trust rows · UI2.sidebarPromo building photo
 //           + frosted panel holding the intro text and copyright)
-//   right = the app's page / form look: Stepper bar on top, then a scrolling page — page heading (T2.heroHeading /
+//   right = the app's page / form look: StepBar on top, then a scrolling page — page heading (T2.heroHeading /
 //           T2.lead) and white SectionCards holding the standard v2 form (FormField · IconField · ReadField ·
 //           SelectField 36px · FileRow document rows · PasswordMeter · OtpInput), main button bottom-right.
 // Link problems + loading = v1's small centred card (SZ2.modal.sm). Invite check, validation, submit, OTP and resend
@@ -22,7 +22,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Grid, ImageBackdrop, AUTH } from '../../components/layout';
-import { SectionCard, FormField, IconField, ReadField, SelectField, FIELD2, ListRow, Stepper, TextLink, PasswordMeter, OtpInput } from '../../components/ui';
+import { SectionCard, FormField, IconField, ReadField, SelectField, FIELD2, ListRow, StepBar, TextLink, PasswordMeter, OtpInput } from '../../components/ui';
 import { FileRow } from '../OrgPMSOnboarding/onboardingFields';   // shared v2 file row (picked document)
 import { C2, G2, TONES2, ACCENT2, accentTone, F2, FS2, FW2, R2, SP2, SZ2, T2, UI2, LAYOUT2, pad } from '../../constants';
 import { bypass, testValue } from '../../testVariables';
@@ -697,7 +697,7 @@ export default function VerifyOwnershipPage() {
         {/* ── MAIN — step bar + the app's page / form look ── */}
         <main style={S.main}>
           <div style={S.stepBar}>
-            <Stepper current={step} steps={cfg.stepperSteps.map((label, i) => ({ n: i + 1, label }))} />
+            <StepBar current={step} steps={cfg.stepperSteps.map((label, i) => ({ n: i + 1, label }))} />
           </div>
 
           <div style={S.scroll} className="un2-scroll-thin">

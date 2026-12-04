@@ -114,6 +114,8 @@ export const T2 = {
   pageTitle:     { fontFamily: F2.heading, fontSize: FS2.xl, fontWeight: FW2.semibold, lineHeight: LH2.heading, letterSpacing: LS2.snug, color: C2.textPrimary },
   sectionTitle:   { fontFamily: F2.heading, fontSize: FS2.lg, fontWeight: FW2.semibold, lineHeight: LH2.heading, letterSpacing: LS2.snug, color: C2.textPrimary },
   brandTitle:     { fontFamily: F2.heading, fontSize: FS2.xl, fontWeight: FW2.semibold, color: C2.white },
+  // Playfair 500 — small editorial name (StepBar step names, user 2026-12-04)
+  headingMedium:  { fontFamily: F2.heading, fontSize: FS2.md, fontWeight: FW2.medium, lineHeight: LH2.heading, letterSpacing: LS2.snug, color: C2.textPrimary },
   // Playfair: greeting / tagline under a hero title (upright) · quoted message text (italic — quotes only)
   lead:           { fontFamily: F2.heading, fontSize: FS2.base, fontWeight: FW2.regular, lineHeight: LH2.body, color: C2.textSecondary },
   insight:        { fontFamily: F2.body, fontStyle: 'italic', fontSize: FS2.sm, fontWeight: FW2.regular, lineHeight: LH2.body },

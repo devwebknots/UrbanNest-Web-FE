@@ -257,7 +257,7 @@ export default function PMListMultiStep1_Property() {
   };
 
   const shell = (children) => (
-    <PMWizardPage
+    <PMWizardPage liftCrumbs
       propertyName={property?.property_name}
       unitLabel="List Multiple Units"
       title="List Multiple Units"

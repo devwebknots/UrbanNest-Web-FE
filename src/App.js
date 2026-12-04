@@ -88,6 +88,7 @@ import WebsiteTemplateVisualPreview from './pages/UNAdminPortal/Configurations/W
 import PMSOnboardingStep1   from './PMS_Onboarding_Step1';
 
 // Org PMS Onboarding
+import StepBarPatterns from './pages/Preview/StepBarPatterns';   // DEV preview — remove after pick
 import OrgPMS_Step1_CompanyPortfolio   from './pages/OrgPMSOnboarding/OrgPMS_Step1_CompanyPortfolio';
 import OrgPMS_Step2_DocumentUpload     from './pages/OrgPMSOnboarding/OrgPMS_Step2_DocumentUpload';
 import OrgPMS_Step3_IntegrationMethod  from './pages/OrgPMSOnboarding/OrgPMS_Step3_IntegrationMethod';
@@ -492,6 +493,7 @@ function AppRoutes() {
       <Route path="/org-onboarding/step-6"   element={<OrgPMS_Step6_Payment />} />
       <Route path="/org-onboarding/step-7"   element={<OrgPMS_Step7_ReviewSubmit />} />
       {/* Standalone pending/waiting screen — shown when user clicks PENDING persona card */}
+      <Route path="/preview/step-bars" element={<StepBarPatterns />} />
       <Route path="/org-onboarding/pending"  element={<OrgPMS_PendingStatus />} />
 
       {/* ── Properties  ──────────────────────────── */}

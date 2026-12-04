@@ -10,15 +10,23 @@ import React from 'react';
 import { PMPageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
 import { WizardHeader, DEFAULT_SUB } from '../../Landlord/Listing/listingWizardV2';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
+import { LAYOUT2 } from '../../../constants';
 
-export default function PMWizardPage({ propertyName, unitLabel, title = 'Create Listing', subtitle = DEFAULT_SUB, current, steps, children }) {
+// liftCrumbs (opt-in, List Multiple Units only): breadcrumb moved up to sit just under the top bar (user 2026-12-04); the bottom margin gives the space back,
+// so the header and everything under it stay exactly where they were
+const LIFT = LAYOUT2.pageTop;
+const S = { crumbs: { marginTop: -LIFT, marginBottom: LIFT } };
+
+export default function PMWizardPage({ propertyName, unitLabel, title = 'Create Listing', subtitle = DEFAULT_SUB, current, steps, liftCrumbs = false, children }) {
   return (
     <PMPageShell activeId="listings" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder={null}>
-      <Breadcrumb items={[
-        { label: 'Properties', href: '/pm-portal/properties' },
-        { label: propertyName || '…', onClick: () => window.history.back() },
-        { label: unitLabel },
-      ]} />
+      <div style={liftCrumbs ? S.crumbs : undefined}>
+        <Breadcrumb regular items={[
+          { label: 'Properties', href: '/pm-portal/properties' },
+          { label: propertyName || '…', onClick: () => window.history.back() },
+          { label: unitLabel },
+        ]} />
+      </div>
       <WizardHeader title={title} subtitle={subtitle} current={current} steps={steps} />
       {children}
     </PMPageShell>
