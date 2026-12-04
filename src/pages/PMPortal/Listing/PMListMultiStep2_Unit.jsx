@@ -47,15 +47,23 @@
 //  - Per-unit "Internal Notes" has no backend field anywhere (neither
 //    Listing nor Unit) — stays local-only, same honesty convention as the
 //    AI Assist buttons (visibly not persisted, not silently discarded).
+//
+// 2026-12-04 — REDESIGNED on Design System v2 (data loading, saving and navigation unchanged):
+//   PMWizardPage · <Grid steps> sticky navigation card │ Common Listing Details · Unit Matrix (DataTable) ·
+//   Edit Unit Specifics (underline tabs) · Preview All Listings · WizardFooter · remove confirm = PanelModal
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { C } from './pmListingTokens';
-import { CustomDropdown } from '../../../components/ui';
+import { Grid } from '../../../components/layout';
 import {
-  LS, ListingPageShell, ListingFooter, Checkbox, RadioPillButton, MULTI_STEPS,
-} from './pmListingWizardShared';
+  SectionCard, CornerArt, FormField, SelectField, FIELD2, Checkbox, RadioPill, TabBar, DataTable,
+  WizardFooter, TextLink, PanelModal,
+} from '../../../components/ui';
+import { C2, G2, TONES2, FS2, SP2, SZ2, R2, SH2, LAYOUT2, UI2 } from '../../../constants';
+import { MULTI_STEPS } from './pmListingWizardShared';
+import PMWizardPage from './PMWizardPage';
+import { AiAssist, ChipInput, WZ } from '../../Landlord/Listing/listingWizardV2';
 import {
   getProperty, getAmenityCatalog, getPropertyUnits, getUnit, patchUnit,
   getListing, patchListing,
@@ -79,6 +87,54 @@ const UTILITY_KEYS = [
 ];
 
 const READINESS_LABEL = { ready: 'Ready', editing: 'Editing', needs_info: 'Needs Info', draft: 'Draft' };
+const READINESS_TONE = { ready: TONES2.success, editing: TONES2.primary, needs_info: TONES2.error, draft: TONES2.neutral };
+
+// ── Page-specific layout (tokens only) ──────────────────────────────────────
+const S = {
+  rail:      { ...UI2.card, ...UI2.stack(SP2.xxs), position: 'sticky', top: 0, alignSelf: 'start', minWidth: 0 },
+  railLabel: { ...UI2.capsLabel, display: 'block', margin: `${SP2.sm}px 0 ${SP2.xs}px` },
+  railItem:  (on) => ({ ...UI2.row(SP2.sm), width: '100%', minHeight: SZ2.control.lg, boxSizing: 'border-box', padding: `0 ${SP2.sm}px`, border: 'none', borderRadius: R2.lg, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', background: on ? C2.chipBlueHover : 'transparent' }),
+  railIcon:  { fontSize: FS2.lg, color: C2.primary, flexShrink: 0 },
+  railName:  { ...UI2.text.rowTitle, flex: 1, minWidth: 0, ...UI2.truncate },
+  railState: (tone) => ({ ...UI2.statusPill(tone), fontSize: FS2.sm }),
+  main:      { ...UI2.stack(LAYOUT2.gridGap), minWidth: 0 },
+  anchor:    { scrollMarginTop: SZ2.topbar + SP2.lg },
+  actions:   { ...UI2.row(SP2.sm) },
+  soft:      { ...UI2.btn.soft, ...UI2.btnSm },
+  brand:     { ...UI2.btn.brand, ...UI2.btnSm },
+  soon:      { cursor: 'not-allowed' },          // unavailable: full look, tooltip says so
+  addPanel:  { ...UI2.inset, ...UI2.stack(SP2.sm), marginBottom: SP2.lg },
+  addHead:   { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.md },
+  error:     { ...FIELD2.error },
+  cellInput: { ...FIELD2.inputSm, width: SZ2.thumbLg.w, boxSizing: 'border-box' },
+  dateInput: { ...FIELD2.inputSm, width: 'auto', boxSizing: 'border-box' },
+  low:       { color: C2.errorDark },
+  status:    (tone) => ({ ...UI2.statusPill(tone), fontSize: 'inherit' }),
+  iconBtn:   (color) => ({ ...UI2.btn.icon(SZ2.control.sm), color }),
+  rowActions: { ...UI2.row(SP2.sm), justifyContent: 'flex-end' },
+  rowIcon:   (tone) => UI2.btn.rowIcon(tone),   // = the round tinted row action of the other tables
+  tabs:      { marginBottom: SP2.lg },
+  gap:       { marginTop: SP2.lg },
+  photoWrap: { position: 'relative', minWidth: 0 },
+  star:      (on) => ({ ...UI2.btn.icon(SZ2.control.sm), position: 'absolute', left: SP2.sm, bottom: SP2.sm, boxShadow: SH2.control, background: on ? G2.primaryButton : C2.white, color: on ? C2.white : C2.textSecondary }),
+  videoTile: { position: 'relative', width: '100%', border: 'none', padding: 0, cursor: 'pointer', overflow: 'hidden' },
+  videoEl:   { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
+  videoPlay: { position: 'relative' },
+  previewHead: { ...WZ.title, marginBottom: SP2.md },
+  preview:   { ...UI2.card, ...UI2.stack(SP2.sm), padding: SP2.md, minWidth: 0 },
+  pvTop:     { ...UI2.stack(SP2.xxs), minWidth: 0 },
+  pvName:    { ...UI2.text.rowTitle, ...UI2.truncate },
+  pvSpecs:   { ...UI2.text.meta, ...UI2.truncate },
+  pvPhoto:   { position: 'relative', height: SZ2.thumbLg.w, borderRadius: R2.md, overflow: 'hidden', background: C2.surfaceMuted },
+  pvImg:     { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
+  pvArrow:   (side) => ({ ...UI2.carouselArrow(false), width: SZ2.control.sm, height: SZ2.control.sm, minWidth: 0, minHeight: 0, padding: 0, fontSize: FS2.md, position: 'absolute', top: '50%', transform: 'translateY(-50%)', [side]: SP2.xs }),
+  pvDesc:    { ...UI2.text.meta, margin: 0 },
+};
+
+// text input in the standard field box
+function Field({ value, onChange, label, ...rest }) {
+  return <input className="un2-focus-ring" style={FIELD2.input} value={value} onChange={e => onChange(e.target.value)} aria-label={label} {...rest} />;
+}
 
 // Session 48 (continued) fix — was a local, still-hardcoded
 // `const MIN_REQUIRED_PHOTOS = 4`, same bug as ListMultiUnits.jsx (this
@@ -146,23 +202,6 @@ function termsToBackend(terms) {
     rent_concession: terms.rentConcession,
     concession_amount: numOrNull(terms.concessionAmount),
   };
-}
-
-const AMENITY_ICONS = {
-  'swimming pool': 'ti-pool', 'fitness center': 'ti-barbell', 'on-site laundry': 'ti-wash',
-  'secure parking': 'ti-parking', elevator: 'ti-building-arch',
-};
-const amenityIcon = (name) => AMENITY_ICONS[(name || '').toLowerCase()] || 'ti-check';
-
-function AiPill() {
-  return (
-    <span style={{ ...LS.btnAi, opacity: 0.5, cursor: 'not-allowed', marginLeft: 8 }} title="AI Assist isn't available yet — coming soon">
-      <i className="ti ti-sparkles" style={{ fontSize: 10 }} aria-hidden="true" />AI Assist
-    </span>
-  );
-}
-function lblWithAi(text) {
-  return <span style={LS.lbl}>{text}<AiPill /></span>;
 }
 
 // Loads one unit-listing row's full detail (rental terms, description,
@@ -669,768 +708,502 @@ export default function PMListMultiStep2_Unit() {
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', fontFamily: 'inherit', color: C.txtSec }}>
-        Loading listing group…
-      </div>
-    );
-  }
-  if (loadError || !group) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 10, color: C.txtSec }}>
-        <div>{loadError || 'This listing group could not be loaded.'}</div>
-        <span style={{ color: C.blue, cursor: 'pointer', fontWeight: 600 }} onClick={() => window.location.reload()}>Retry</span>
-      </div>
-    );
-  }
-
-  return (
-    <>
-    <ListingPageShell
+  const shell = (children) => (
+    <PMWizardPage
       propertyName={property?.property_name || 'Property'}
       unitLabel="List Multiple Units"
       title="List Multiple Units"
-      pageSub="Configure shared listing details and manage unit-specific pricing and availability."
+      subtitle="Configure shared listing details and manage unit-specific pricing and availability."
       current={2}
       steps={MULTI_STEPS}
-      footer={
-        <ListingFooter
-          current={2}
-          leftContent={`${readyCount} of ${units.length} units ready`}
-          onBack={handleBack}
-          onSaveExit={handleSaveExit}
-          onContinue={handleContinue}
-          continueLabel={saving ? 'Saving…' : 'Continue to Promote →'}
-          continueDisabled={saving || selectedRowIds.length === 0}
-          noteContent={
-            saveError || removeError
-              || (selectedRowIds.length === 0 ? 'Check at least one unit to continue.' : undefined)
-          }
-        />
-      }
     >
-      <div style={LS.railLayout}>
+      {children}
+    </PMWizardPage>
+  );
+
+  if (loading) {
+    return shell(<div style={WZ.stateBox}>Loading listing group…</div>);
+  }
+  if (loadError || !group) {
+    return shell(
+      <div style={WZ.stateBox}>
+        <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {loadError || 'This listing group could not be loaded.'}</div>
+        <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, marginTop: SP2.md }} onClick={() => window.location.reload()}>Retry</button>
+      </div>
+    );
+  }
+
+  const terms = activeUnit?.rentalTerms;
+  const setTerm = (patch) => updateUnitTerms(activeUnit.id, patch);
+  const termField = (label, key, extra) => (
+    <FormField label={label}><Field label={label} value={terms[key]} onChange={v => setTerm({ [key]: v })} {...extra} /></FormField>
+  );
+  const termSelect = (label, value, options, onChange) => (
+    <FormField label={label}><SelectField label={label} options={options} value={value} onChange={v => onChange(v ?? '')} /></FormField>
+  );
+  const yesNo = (label, key) => (
+    <div>
+      <span style={WZ.group}>{label}</span>
+      <div style={WZ.radios} role="radiogroup" aria-label={label}>
+        <RadioPill label="Yes" on={terms[key]} onClick={() => setTerm({ [key]: true })} />
+        <RadioPill label="No" on={!terms[key]} onClick={() => setTerm({ [key]: false })} />
+      </div>
+    </div>
+  );
+  const updateOtherFee = (idx, field, value) =>
+    setTerm({ otherFees: terms.otherFees.map((f, i) => (i === idx ? { ...f, [field]: value } : f)) });
+
+  // width = what the column holds + one equal gap, so the space between columns is even; actions hug the right
+  const columns = [
+    { key: 'pick', label: '', render: u => <Checkbox checked={selectedRowIds.includes(u.id)} onChange={() => toggleRowSelected(u.id)} /> },
+    { key: 'unit', label: 'Unit', width: 0.61, type: 'primary', fit: true, render: u => u.unitName.replace(/^Unit\s+/i, '') },
+    { key: 'beds', label: 'Beds / baths', width: 1.27, type: 'secondary', fit: true, render: u => u.bedsBaths },
+    { key: 'rent', label: 'Rent' /* (override) */, width: 0.65, fit: true, render: u => (activeUnitId === u.id
+      ? <input className="un2-focus-ring" style={S.cellInput} value={u.rentalTerms.monthlyRent} onChange={e => updateUnitTerms(u.id, { monthlyRent: e.target.value })} aria-label="Rent" />
+      : `$${Number(u.rentalTerms.monthlyRent || 0).toLocaleString()}`) },
+    { key: 'date', label: 'Available', width: 1, type: 'secondary', fit: true, render: u => (activeUnitId === u.id
+      ? <input type="date" className="un2-focus-ring" style={S.dateInput} value={u.availableDate} onChange={e => updateUnit(u.id, { availableDate: e.target.value })} aria-label="Available date" />
+      : (u.availableDate || '—')) },
+    { key: 'photos', label: 'Photos', width: 0.85, type: 'secondary', fit: true, render: u => (
+      <>{u.photoCount}{u.photoCount < MIN_REQUIRED_PHOTOS && <span style={S.low}> (min {MIN_REQUIRED_PHOTOS})</span>}</>
+    ) },
+    { key: 'common', label: 'Common desc', width: 1.42, fit: true, render: u => (
+      <Checkbox checked={!u.description} onChange={() => updateUnit(u.id, { description: u.description ? '' : common.description })} />
+    ) },
+    { key: 'status', label: 'Status', width: 0.86, type: 'status', fit: true, render: u => {
+      const r = activeUnitId === u.id ? 'editing' : unitReadiness(u);
+      return <span style={S.status(READINESS_TONE[r])}><span style={UI2.statusDot(READINESS_TONE[r])} />{READINESS_LABEL[r]}</span>;
+    } },
+    { key: 'actions', label: 'Actions', width: 0.01, align: 'right', render: u => (
+      <span style={S.rowActions}>
+        {activeUnitId === u.id ? (
+          <>
+            <button type="button" style={S.rowIcon(TONES2.primary)} onClick={handleSaveUnit} title="Save changes" aria-label="Save changes"><i className="ti ti-check" aria-hidden="true" /></button>
+            <button type="button" style={S.rowIcon(TONES2.neutral)} onClick={handleCancelUnit} title="Discard changes" aria-label="Discard changes"><i className="ti ti-x" aria-hidden="true" /></button>
+          </>
+        ) : (
+          <>
+            <button type="button" style={S.rowIcon(TONES2.primary)} onClick={() => openUnit(u.id)} title="Edit specifics" aria-label="Edit specifics"><i className="ti ti-pencil" aria-hidden="true" /></button>
+            <button type="button" style={{ ...S.rowIcon(TONES2.error), ...(removingId ? S.soon : {}) }} onClick={() => requestRemoveUnit(u)}
+              title={removingId === u.id ? 'Removing…' : 'Remove this unit from the group'} aria-label="Remove unit"><i className="ti ti-trash" aria-hidden="true" /></button>
+          </>
+        )}
+      </span>
+    ) },
+  ];
+
+  return shell(
+    <>
+      <Grid layout="steps">
 
         {/* ── LEFT NAVIGATION RAIL ─────────────────────────────────────── */}
-        <div style={LS.railCol}>
-          <div style={LS.railLabel}>Navigation</div>
-          <div style={LS.railItem(!activeUnitId)} onClick={() => scrollTo(commonRef)}>
-            <i className="ti ti-file-text" aria-hidden="true" />Common Listing Info
-          </div>
+        <nav style={S.rail} aria-label="Navigation">
+          <span style={S.railLabel}>Navigation</span>
+          <button type="button" style={S.railItem(!activeUnitId)} onClick={() => scrollTo(commonRef)}>
+            <i className="ti ti-file-text" style={S.railIcon} aria-hidden="true" /><span style={S.railName}>Common Listing Info</span>
+          </button>
 
-          <div style={LS.railSectionLbl}>Unit Specific</div>
+          <span style={S.railLabel}>Unit Specific</span>
           {units.map(u => {
             const readiness = activeUnitId === u.id ? 'editing' : unitReadiness(u);
             return (
-              <div key={u.id} style={LS.railUnitItem(activeUnitId === u.id)} onClick={() => openUnit(u.id)}>
-                <i className="ti ti-building" aria-hidden="true" style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1 }}>{u.unitName}</span>
-                <span style={LS.matrixStatus(readiness)}>{READINESS_LABEL[readiness]}</span>
-              </div>
+              <button key={u.id} type="button" style={S.railItem(activeUnitId === u.id)} onClick={() => openUnit(u.id)}>
+                <i className="ti ti-building" style={S.railIcon} aria-hidden="true" />
+                <span style={S.railName}>{u.unitName}</span>
+                <span style={S.railState(READINESS_TONE[readiness])}><span style={UI2.statusDot(READINESS_TONE[readiness])} />{READINESS_LABEL[readiness]}</span>
+              </button>
             );
           })}
 
-          <div style={LS.railDivider} />
-          <div style={LS.railItem(false)} onClick={() => scrollTo(previewRef)}>
-            <i className="ti ti-eye" aria-hidden="true" />Preview All Listings
-          </div>
-        </div>
+          <div style={WZ.rule} />
+          <button type="button" style={S.railItem(false)} onClick={() => scrollTo(previewRef)}>
+            <i className="ti ti-eye" style={S.railIcon} aria-hidden="true" /><span style={S.railName}>Preview All Listings</span>
+          </button>
+        </nav>
 
         {/* ── MAIN COLUMN ──────────────────────────────────────────────── */}
-        <div style={LS.mainCol}>
+        <div style={S.main}>
 
           {/* Common Listing Details */}
-          <div style={LS.card} ref={commonRef}>
-            <div style={LS.cardHdrRow}>
-              <div style={LS.cardHdrTitle}>Common Listing Details</div>
-              <div style={LS.cardHdrActions}>
-                <button style={{ ...LS.btnSm, ...LS.btnSmOutline }} title="Not wired yet — coming soon">
-                  <i className="ti ti-copy" aria-hidden="true" />Add Bulk Items
-                </button>
-                <button style={{ ...LS.btnSm, ...LS.btnSmNavySolid }} onClick={persistCommon} title="Save the shared description + amenities now">
-                  <i className="ti ti-check" aria-hidden="true" />Apply Change
-                </button>
-              </div>
-            </div>
-
-            <div style={{ ...LS.field, ...LS.fieldFull, marginTop: 16 }}>
-              {lblWithAi('Listing Description (Shared)')}
-              <textarea
-                style={LS.txtarea}
-                value={common.description}
-                onChange={e => setCommon(c => ({ ...c, description: e.target.value }))}
-              />
-            </div>
-
-            <div style={{ ...LS.grid2, marginTop: 16 }}>
-              <div style={LS.field}>
-                {lblWithAi('Highlights & Amenities')}
-                <div style={LS.amenityGrid2}>
-                  {common.amenities.map(a => (
-                    <div key={a} style={LS.amenityTile(true)} onClick={() => removeAmenity(a)} title="Click to remove">
-                      <div style={LS.amenityIcon}><i className={`ti ${amenityIcon(a)}`} aria-hidden="true" /></div>
-                      <span style={LS.amenityLabel}>{a}</span>
-                      <i className="ti ti-x" style={{ fontSize: 11, color: C.txtMuted, marginLeft: 'auto' }} aria-hidden="true" />
-                    </div>
-                  ))}
-                  <div style={{ ...LS.amenityTile(true), ...LS.amenityTileAdd, cursor: 'text' }}>
-                    <i className="ti ti-plus" aria-hidden="true" />
-                    <input
-                      style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: 13, fontFamily: 'inherit', flex: 1, minWidth: 0, color: C.txtSec }}
-                      placeholder="Add amenity…"
-                      value={common.amenityDraft}
-                      onChange={e => setCommon(c => ({ ...c, amenityDraft: e.target.value }))}
-                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addAmenity(common.amenityDraft); } }}
-                    />
-                  </div>
+          <div ref={commonRef} style={S.anchor}>
+            <SectionCard
+              title="Common Listing Details"
+              subtitle="Shared by every unit in this listing."
+              pattern={false}
+              decoration={<CornerArt />}
+              action={(
+                <div style={S.actions}>
+                  <button type="button" style={{ ...S.soft, ...S.soon }} title="Not wired yet — coming soon">
+                    <i className="ti ti-copy" style={UI2.btnIcon} aria-hidden="true" /> Add Bulk Items
+                  </button>
+                  <button type="button" className="un2-btn" style={S.brand} onClick={persistCommon} title="Save the shared description + amenities now">
+                    <i className="ti ti-check" style={UI2.btnIcon} aria-hidden="true" /> Apply Change
+                  </button>
                 </div>
-                <p style={LS.hint}>Amenity names are matched against the UN Reference catalog when saved — a name that doesn't match anything in the catalog won't be saved.</p>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={LS.field}>
-                  {lblWithAi('Standard Lease Terms')}
-                  <CustomDropdown
-                    options={leaseTermOptions}
-                    value={common.leaseTermMonths}
-                    onChange={v => setCommon(c => ({ ...c, leaseTermMonths: v }))}
+              )}
+            >
+              <Grid layout="two" as="div" style={{ ...WZ.fields, ...WZ.body }}>
+                <FormField full label="Listing Description (Shared)" action={<AiAssist />}>
+                  <textarea className="un2-focus-ring" style={FIELD2.textarea} value={common.description}
+                    onChange={e => setCommon(c => ({ ...c, description: e.target.value }))} aria-label="Shared listing description" />
+                </FormField>
+                <FormField label="Highlights & Amenities" action={<AiAssist />}>
+                  <ChipInput
+                    items={common.amenities}
+                    draft={common.amenityDraft}
+                    onDraft={v => setCommon(c => ({ ...c, amenityDraft: v }))}
+                    onAdd={() => addAmenity(common.amenityDraft)}
+                    onRemove={i => removeAmenity(common.amenities[i])}
+                    placeholder="Add amenity…"
+                    label="Add amenity"
                   />
-                  <p style={LS.hint}>Used to pre-fill newly added units below — no shared backend field exists for lease terms (each unit's terms are its own).</p>
+                  <p style={WZ.hint}>Amenity names are matched against the UN Reference catalog when saved — a name that doesn't match anything in the catalog won't be saved.</p>
+                </FormField>
+                <div style={UI2.stack(SP2.lg)}>
+                  <FormField label="Standard Lease Terms" action={<AiAssist />}>
+                    <SelectField label="Standard lease terms" options={leaseTermOptions} value={common.leaseTermMonths} onChange={v => setCommon(c => ({ ...c, leaseTermMonths: v ?? '' }))} />
+                    <p style={WZ.hint}>Used to pre-fill newly added units below — no shared backend field exists for lease terms (each unit's terms are its own).</p>
+                  </FormField>
+                  <FormField label="Application Fee" action={<AiAssist />}>
+                    <Field label="Application fee" value={common.applicationFee} onChange={v => setCommon(c => ({ ...c, applicationFee: v }))} placeholder="$50 per applicant" />
+                  </FormField>
                 </div>
-                <div style={LS.field}>
-                  {lblWithAi('Application Fee')}
-                  <input
-                    style={LS.inp}
-                    value={common.applicationFee}
-                    onChange={e => setCommon(c => ({ ...c, applicationFee: e.target.value }))}
-                    placeholder="$50 per applicant"
-                  />
-                </div>
-              </div>
-            </div>
+              </Grid>
+            </SectionCard>
           </div>
 
           {/* Unit Matrix */}
-          <div style={LS.card} ref={matrixRef}>
-            <div style={LS.cardHdrRow}>
-              <div>
-                <div style={LS.cardHdrTitle}>Unit Matrix ({units.length} units)</div>
-                <p style={LS.cardHdrNote}>Configure individual unit specifics below</p>
-              </div>
-              <div style={LS.cardHdrActions}>
-                <button style={{ ...LS.btnSm, ...LS.btnSmOutline }} title="Not wired yet — coming soon">
-                  <i className="ti ti-filter" aria-hidden="true" />Filter
-                </button>
-                <button style={{ ...LS.btnSm, ...LS.btnSmNavySolid }} onClick={openAddUnits}>
-                  <i className="ti ti-plus" aria-hidden="true" />Add Units
-                </button>
-              </div>
-            </div>
-
-            {addingUnits && (
-              <div style={{ ...LS.card, background: '#f7f9fc', marginTop: 12, marginBottom: 0 }}>
-                <div style={LS.cardHdrRow}>
-                  <div style={LS.cardHdrTitle}>Add Units to This Group</div>
-                  <i className="ti ti-x" style={{ cursor: 'pointer', color: C.txtMuted }} onClick={() => setAddingUnits(false)} aria-hidden="true" />
+          <div ref={matrixRef} style={S.anchor}>
+            <SectionCard
+              title={`Unit Matrix (${units.length} units)`}
+              subtitle="Configure individual unit specifics below"
+              pattern={false}
+              action={(
+                <div style={S.actions}>
+                  <button type="button" style={{ ...S.soft, ...S.soon }} title="Not wired yet — coming soon">
+                    <i className="ti ti-filter" style={UI2.btnIcon} aria-hidden="true" /> Filter
+                  </button>
+                  <button type="button" className="un2-btn" style={S.brand} onClick={openAddUnits}>
+                    <i className="ti ti-plus" style={UI2.btnIcon} aria-hidden="true" /> Add Units
+                  </button>
                 </div>
-                {availableUnits.length === 0 ? (
-                  <p style={{ ...LS.hint, marginTop: 8 }}>Every unit on this property is already part of this listing group.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
-                    {availableUnits.map(u => (
-                      <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Checkbox checked={pickedUnitIds.includes(u.id)} onChange={() => togglePickedUnit(u.id)} />
-                        <span style={LS.cktext}>Unit {u.unit_number} — {u.total_rooms ?? '—'} bd / {u.total_baths ?? '—'} ba, {u.status}</span>
-                      </div>
-                    ))}
+              )}
+            >
+              <div style={WZ.body}>
+                {addingUnits && (
+                  <div style={S.addPanel}>
+                    <div style={S.addHead}>
+                      <span style={WZ.strong}>Add Units to This Group</span>
+                      <button type="button" style={S.iconBtn(C2.textSecondary)} onClick={() => setAddingUnits(false)} aria-label="Close"><i className="ti ti-x" aria-hidden="true" /></button>
+                    </div>
+                    {availableUnits.length === 0 ? (
+                      <p style={WZ.hint}>Every unit on this property is already part of this listing group.</p>
+                    ) : (
+                      availableUnits.map(u => (
+                        <Checkbox key={u.id} checked={pickedUnitIds.includes(u.id)} onChange={() => togglePickedUnit(u.id)}
+                          label={`Unit ${u.unit_number} — ${u.total_rooms ?? '—'} bd / ${u.total_baths ?? '—'} ba, ${u.status}`} />
+                      ))
+                    )}
+                    {addUnitsError && <span style={S.error}>{addUnitsError}</span>}
+                    <div>
+                      <button type="button" className="un2-btn" style={{ ...S.brand, ...(!pickedUnitIds.length || addUnitsBusy ? S.soon : {}) }}
+                        onClick={confirmAddUnits} disabled={!pickedUnitIds.length || addUnitsBusy}>
+                        {addUnitsBusy ? 'Adding…' : `Add ${pickedUnitIds.length || ''} Unit(s)`}
+                      </button>
+                    </div>
                   </div>
                 )}
-                {addUnitsError && <p style={{ ...LS.hint, color: C.red, marginTop: 8 }}>{addUnitsError}</p>}
-                <button
-                  style={{ ...LS.btn, ...LS.btnPrimary, marginTop: 12 }}
-                  onClick={confirmAddUnits}
-                  disabled={!pickedUnitIds.length || addUnitsBusy}
-                >
-                  {addUnitsBusy ? 'Adding…' : `Add ${pickedUnitIds.length || ''} Unit(s)`}
-                </button>
+                <DataTable
+                  size="sm"
+                  columns={columns}
+                  rows={units}
+                  rowKey={u => u.id}
+                  empty={<div style={UI2.emptyInline}>No units in this group yet — use Add Units above.</div>}
+                />
               </div>
-            )}
-
-            <div style={{ overflowX: 'auto', marginTop: 12 }}>
-              <table style={LS.matrixTable}>
-                <thead>
-                  <tr>
-                    <th style={LS.matrixTh} />
-                    <th style={LS.matrixTh}>Unit</th>
-                    <th style={LS.matrixTh}>Beds / Baths</th>
-                    <th style={LS.matrixTh}>Rent (Override)</th>
-                    <th style={LS.matrixTh}>Available Date</th>
-                    <th style={LS.matrixTh}>Photos</th>
-                    <th style={LS.matrixTh}>Common Desc</th>
-                    <th style={LS.matrixTh}>Status</th>
-                    <th style={LS.matrixTh}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {units.map(u => {
-                    const isEditing = activeUnitId === u.id;
-                    const readiness = isEditing ? 'editing' : unitReadiness(u);
-                    return (
-                      <tr key={u.id} style={LS.matrixTr(isEditing)}>
-                        <td style={LS.matrixTd}>
-                          <Checkbox checked={selectedRowIds.includes(u.id)} onChange={() => toggleRowSelected(u.id)} />
-                        </td>
-                        <td style={LS.matrixTd}>
-                          <div style={LS.matrixUnitName}>{u.unitName.replace(/^Unit\s+/i, '')}</div>
-                        </td>
-                        <td style={LS.matrixTd}>{u.bedsBaths}</td>
-                        <td style={LS.matrixTd}>
-                          {isEditing ? (
-                            <input
-                              style={LS.matrixInlineInp}
-                              value={u.rentalTerms.monthlyRent}
-                              onChange={e => updateUnitTerms(u.id, { monthlyRent: e.target.value })}
-                            />
-                          ) : (
-                            <>${Number(u.rentalTerms.monthlyRent || 0).toLocaleString()}</>
-                          )}
-                        </td>
-                        <td style={LS.matrixTd}>
-                          {isEditing ? (
-                            <input
-                              type="date"
-                              style={LS.matrixInlineInp}
-                              value={u.availableDate}
-                              onChange={e => updateUnit(u.id, { availableDate: e.target.value })}
-                            />
-                          ) : (u.availableDate || '—')}
-                        </td>
-                        <td style={LS.matrixTd}>
-                          {u.photoCount} photos
-                          {u.photoCount < MIN_REQUIRED_PHOTOS && (
-                            <span style={{ color: C.amber, fontWeight: 700 }}> (min {MIN_REQUIRED_PHOTOS})</span>
-                          )}
-                        </td>
-                        <td style={LS.matrixTd}>
-                          <Checkbox
-                            checked={!u.description}
-                            onChange={() => updateUnit(u.id, { description: u.description ? '' : common.description })}
-                          />
-                        </td>
-                        <td style={LS.matrixTd}>
-                          <span style={LS.matrixStatus(readiness)}>{READINESS_LABEL[readiness]}</span>
-                        </td>
-                        <td style={LS.matrixTd}>
-                          {isEditing ? (
-                            <span style={{ display: 'flex', gap: 10 }}>
-                              <i className="ti ti-check" style={{ color: C.greenDark, cursor: 'pointer' }} onClick={handleSaveUnit} aria-hidden="true" title="Save changes" />
-                              <i className="ti ti-x" style={{ color: C.txtMuted, cursor: 'pointer' }} onClick={handleCancelUnit} aria-hidden="true" title="Discard changes" />
-                            </span>
-                          ) : (
-                            <span style={{ display: 'flex', gap: 10 }}>
-                              <i className="ti ti-pencil" style={{ color: C.blue, cursor: 'pointer' }} onClick={() => openUnit(u.id)} aria-hidden="true" title="Edit specifics" />
-                              <i
-                                className="ti ti-trash"
-                                style={{
-                                  color: C.red,
-                                  cursor: removingId ? 'not-allowed' : 'pointer',
-                                  opacity: removingId === u.id ? 0.4 : (removingId ? 0.5 : 1),
-                                }}
-                                onClick={() => requestRemoveUnit(u)}
-                                aria-hidden="true"
-                                title={removingId === u.id ? 'Removing…' : 'Remove this unit from the group'}
-                              />
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {units.length === 0 && (
-                    <tr><td style={LS.matrixTd} colSpan={9}>No units in this group yet — use Add Units above.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            </SectionCard>
           </div>
 
           {/* Inline Edit Unit Specifics */}
           {activeUnit && (
-            <div style={LS.specCard} ref={specRef}>
-              <div style={LS.specHdr}>
-                <div>
-                  <h3 style={LS.specTitle}>Edit {activeUnit.unitName} Specifics</h3>
-                  <p style={LS.specSub}>Overrides common property values for {activeUnit.unitName} only.</p>
-                </div>
-                <div style={LS.cardHdrActions}>
-                  <button style={{ ...LS.btn, ...LS.btnSecondary }} onClick={handleCancelUnit}>Cancel</button>
-                  <button style={{ ...LS.btn, ...LS.btnPrimary }} onClick={handleSaveUnit} disabled={saving}>
-                    {saving ? 'Saving…' : 'Save Changes'}
-                  </button>
-                </div>
-              </div>
-              {saveError && <p style={{ ...LS.hint, color: C.red, marginTop: -8, marginBottom: 12 }}>{saveError}</p>}
-
-              <div style={LS.specTabBar}>
-                <button style={LS.specTab(activeTab === 'details')} onClick={() => setActiveTab('details')}>Unit Details</button>
-                <button style={LS.specTab(activeTab === 'photos')} onClick={() => setActiveTab('photos')}>Photos ({activeUnit.selectedPhotoIds.length})</button>
-                <button style={LS.specTab(activeTab === 'fees')} onClick={() => setActiveTab('fees')}>Fees &amp; Policies</button>
-              </div>
-
-              <div style={LS.specBody}>
-                {activeTab === 'details' && (
-                  <>
-                    <div style={LS.grid2}>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Monthly Rent ($)</span>
-                        <input
-                          style={LS.inp}
-                          value={activeUnit.rentalTerms.monthlyRent}
-                          onChange={e => updateUnitTerms(activeUnit.id, { monthlyRent: e.target.value })}
-                        />
-                      </div>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Available Date</span>
-                        <input
-                          type="date"
-                          style={LS.inp}
-                          value={activeUnit.availableDate}
-                          onChange={e => updateUnit(activeUnit.id, { availableDate: e.target.value })}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ ...LS.field, ...LS.fieldFull, marginTop: 16 }}>
-                      <span style={LS.lbl}>Description Override (Optional)</span>
-                      <textarea
-                        style={LS.txtarea}
-                        value={activeUnit.description}
-                        onChange={e => updateUnit(activeUnit.id, { description: e.target.value })}
-                        placeholder="Leave blank to use the shared listing description above"
-                      />
-                    </div>
-
-                    <div style={{ ...LS.grid2, marginTop: 16 }}>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Floor Plan Name</span>
-                        <input
-                          style={LS.inp}
-                          value={activeUnit.floorPlanName}
-                          onChange={e => updateUnit(activeUnit.id, { floorPlanName: e.target.value })}
-                        />
-                        <p style={LS.hint}>Saved on the Unit record, not the listing — same field the single-unit flow's Step 2 uses.</p>
-                      </div>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Internal Notes</span>
-                        <input
-                          style={LS.inp}
-                          value={activeUnit.internalNotes}
-                          onChange={e => updateUnit(activeUnit.id, { internalNotes: e.target.value })}
-                        />
-                        <p style={LS.hint}>Not saved yet — no backend field exists for internal notes.</p>
-                      </div>
-                    </div>
-                  </>
+            <div ref={specRef} style={S.anchor}>
+              <SectionCard
+                title={`Edit ${activeUnit.unitName} Specifics`}
+                subtitle={`Overrides common property values for ${activeUnit.unitName} only.`}
+                pattern={false}
+                action={(
+                  <div style={S.actions}>
+                    <button type="button" className="un2-btn" style={S.soft} onClick={handleCancelUnit}>Cancel</button>
+                    <button type="button" className="un2-btn" style={S.brand} onClick={handleSaveUnit} disabled={saving}>
+                      {saving ? 'Saving…' : 'Save Changes'}
+                    </button>
+                  </div>
                 )}
+              >
+                <div style={WZ.body}>
+                  {saveError && <p style={S.error}>{saveError}</p>}
+                  <div style={S.tabs}>
+                    <TabBar
+                      variant="underline"
+                      value={activeTab}
+                      onChange={setActiveTab}
+                      tabs={[
+                        { id: 'details', label: 'Unit Details' },
+                        { id: 'photos', label: `Photos (${activeUnit.selectedPhotoIds.length})` },
+                        { id: 'fees', label: 'Fees & Policies' },
+                      ]}
+                    />
+                  </div>
 
-                {activeTab === 'photos' && (
-                  <>
-                    <div style={LS.lblRow}>
-                      <span style={LS.lbl}>Unit Images &amp; Videos</span>
-                      <AiPill />
-                    </div>
+                  {activeTab === 'details' && (
+                    <Grid layout="two" as="div" style={WZ.fields}>
+                      {termField('Monthly Rent ($)', 'monthlyRent')}
+                      <FormField label="Available Date">
+                        <Field type="date" label="Available date" value={activeUnit.availableDate} onChange={v => updateUnit(activeUnit.id, { availableDate: v })} />
+                      </FormField>
+                      <FormField full label="Description Override (Optional)">
+                        <textarea className="un2-focus-ring" style={FIELD2.textarea} value={activeUnit.description}
+                          onChange={e => updateUnit(activeUnit.id, { description: e.target.value })}
+                          placeholder="Leave blank to use the shared listing description above" aria-label="Description override" />
+                      </FormField>
+                      <FormField label="Floor Plan Name">
+                        <Field label="Floor plan name" value={activeUnit.floorPlanName} onChange={v => updateUnit(activeUnit.id, { floorPlanName: v })} />
+                        <p style={WZ.hint}>Saved on the Unit record, not the listing — same field the single-unit flow's Step 2 uses.</p>
+                      </FormField>
+                      <FormField label="Internal Notes">
+                        <Field label="Internal notes" value={activeUnit.internalNotes} onChange={v => updateUnit(activeUnit.id, { internalNotes: v })} />
+                        <p style={WZ.hint}>Not saved yet — no backend field exists for internal notes.</p>
+                      </FormField>
+                    </Grid>
+                  )}
 
-                    {/* Session 54 fix: this tab now shows the unit's actual
-                        gallery (photos + videos, from its own Gallery tab)
-                        instead of empty placeholder tiles sized only by a
-                        count. Clicking a photo includes/excludes it from
-                        THIS listing (doesn't touch the unit's gallery
-                        itself); the star sets the cover photo used on
-                        marketplace cards and the Preview below. Only one
-                        video can go on a listing (Listing.video_url), so
-                        videos are single-select. */}
-                    {activeUnit.galleryImages.length === 0 && activeUnit.galleryVideos.length === 0 && !activeUnit.floorPlanUrl ? (
-                      <p style={LS.hint}>
-                        This unit has no photos, videos, or floor plan yet. Add them from the unit's own
-                        Gallery tab (Properties → this unit → Edit → Gallery), then come back here to choose
-                        which ones appear on this listing.
-                      </p>
-                    ) : (
-                      <>
-                        {activeUnit.galleryImages.length > 0 && (
-                          <>
-                            <p style={{ ...LS.hint, marginTop: 2, marginBottom: 6 }}>Click a photo to include/exclude it on this listing. The star sets the cover photo.</p>
-                            <div style={LS.photoGrid}>
-                              {activeUnit.galleryImages.map(img => {
-                                const isSelected = activeUnit.selectedPhotoIds.includes(img.id);
-                                const isCover = activeUnit.coverPhotoId === img.id;
-                                return (
-                                  <div
-                                    key={img.id}
-                                    onClick={() => toggleUnitPhoto(activeUnit.id, img.id)}
-                                    title={isSelected ? 'Click to remove from this listing' : 'Click to include on this listing'}
-                                    style={{ ...LS.photoTile(isSelected), backgroundImage: `url(${img.file_url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-                                  >
-                                    {isSelected && (
-                                      <button
-                                        onClick={e => { e.stopPropagation(); setUnitCoverPhoto(activeUnit.id, img.id); }}
-                                        title={isCover ? 'Cover photo' : 'Set as cover photo'}
-                                        style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isCover ? C.amber : 'rgba(0,0,0,0.45)' }}
-                                      >
-                                        <i className="ti ti-star" style={{ fontSize: 11, color: '#fff' }} aria-hidden="true" />
+                  {activeTab === 'photos' && (
+                    <>
+                      {/* the unit's real gallery: click = include / exclude on THIS listing · star = cover photo · one video */}
+                      <FormField label="Unit Images & Videos" action={<AiAssist />} />
+                      {activeUnit.galleryImages.length === 0 && activeUnit.galleryVideos.length === 0 && !activeUnit.floorPlanUrl ? (
+                        <p style={WZ.hint}>
+                          This unit has no photos, videos, or floor plan yet. Add them from the unit's own
+                          Gallery tab (Properties → this unit → Edit → Gallery), then come back here to choose
+                          which ones appear on this listing.
+                        </p>
+                      ) : (
+                        <>
+                          {activeUnit.galleryImages.length > 0 && (
+                            <>
+                              <p style={WZ.hint}>Click a photo to include/exclude it on this listing. The star sets the cover photo.</p>
+                              <Grid layout="four" as="div" style={{ ...WZ.tiles, ...WZ.body }}>
+                                {activeUnit.galleryImages.map(img => {
+                                  const on = activeUnit.selectedPhotoIds.includes(img.id);
+                                  const cover = activeUnit.coverPhotoId === img.id;
+                                  return (
+                                    <div key={img.id} style={S.photoWrap}>
+                                      <button type="button" style={WZ.photoTile(on, img.file_url)} onClick={() => toggleUnitPhoto(activeUnit.id, img.id)}
+                                        role="checkbox" aria-checked={on} aria-label="Include this photo"
+                                        title={on ? 'Click to remove from this listing' : 'Click to include on this listing'}>
+                                        {on && <span style={WZ.photoCheck}><i className="ti ti-check" aria-hidden="true" /></span>}
                                       </button>
-                                    )}
-                                    {isSelected && (
-                                      <div style={{ position: 'absolute', bottom: 4, left: 4, width: 18, height: 18, borderRadius: '50%', background: C.green, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                        <i className="ti ti-check" style={{ fontSize: 11, color: '#fff' }} aria-hidden="true" />
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                              <div style={{ ...LS.uploadTile, opacity: 0.55, cursor: 'not-allowed' }} title="Uploading a new photo here isn't available yet — add it from the unit's own Gallery tab">
-                                <i className="ti ti-plus" aria-hidden="true" />
-                                Add More
-                              </div>
+                                      {on && (
+                                        <button type="button" style={S.star(cover)} onClick={() => setUnitCoverPhoto(activeUnit.id, img.id)}
+                                          title={cover ? 'Cover photo' : 'Set as cover photo'} aria-label={cover ? 'Cover photo' : 'Set as cover photo'}>
+                                          <i className="ti ti-star" aria-hidden="true" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                <div style={{ ...WZ.upload, opacity: 1 }} title="Uploading a new photo here isn't available yet — add it from the unit's own Gallery tab" aria-disabled="true">
+                                  <i className="ti ti-plus" style={UI2.addTileIcon} aria-hidden="true" />Add More
+                                </div>
+                              </Grid>
+                            </>
+                          )}
+
+                          {activeUnit.galleryVideos.length > 0 && (
+                            <div style={S.gap}>
+                              <p style={WZ.hint}>Video — only one can be used on this listing.</p>
+                              <Grid layout="four" as="div" style={{ ...WZ.tiles, ...WZ.body }}>
+                                {activeUnit.galleryVideos.map(v => {
+                                  const on = activeUnit.videoUrl === v.file_url;
+                                  return (
+                                    <button key={v.id} type="button" style={{ ...WZ.video, ...S.videoTile }}
+                                      onClick={() => updateUnit(activeUnit.id, { videoUrl: on ? '' : v.file_url })}
+                                      role="checkbox" aria-checked={on} aria-label="Use this video"
+                                      title={on ? 'Click to remove from this listing' : 'Click to use on this listing'}>
+                                      <video src={v.file_url} muted style={S.videoEl} />
+                                      <i className="ti ti-player-play-filled" style={S.videoPlay} aria-hidden="true" />
+                                      {on && <span style={WZ.photoCheck}><i className="ti ti-check" aria-hidden="true" /></span>}
+                                    </button>
+                                  );
+                                })}
+                              </Grid>
                             </div>
-                          </>
-                        )}
+                          )}
 
-                        {activeUnit.galleryVideos.length > 0 && (
-                          <>
-                            <p style={{ ...LS.hint, marginTop: 16, marginBottom: 6 }}>Video — only one can be used on this listing.</p>
-                            <div style={LS.photoGrid}>
-                              {activeUnit.galleryVideos.map(v => {
-                                const isSelected = activeUnit.videoUrl === v.file_url;
-                                return (
-                                  <div
-                                    key={v.id}
-                                    onClick={() => updateUnit(activeUnit.id, { videoUrl: isSelected ? '' : v.file_url })}
-                                    title={isSelected ? 'Click to remove from this listing' : 'Click to use on this listing'}
-                                    style={{ ...LS.photoTile(isSelected), background: '#000' }}
-                                  >
-                                    <video src={v.file_url} muted style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 6, position: 'absolute', inset: 0 }} />
-                                    <i className="ti ti-player-play-filled" style={{ fontSize: 20, color: '#fff', filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.6))', position: 'relative' }} aria-hidden="true" />
-                                    {isSelected && (
-                                      <div style={{ position: 'absolute', bottom: 4, left: 4, width: 18, height: 18, borderRadius: '50%', background: C.green, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                        <i className="ti ti-check" style={{ fontSize: 11, color: '#fff' }} aria-hidden="true" />
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                          {activeUnit.floorPlanUrl && (
+                            <div style={S.gap}>
+                              <span style={WZ.group}>Floor plan</span>
+                              <Grid layout="four" as="div" style={WZ.tiles}>
+                                <div style={{ ...WZ.plan, backgroundImage: `url(${activeUnit.floorPlanUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                              </Grid>
+                              <p style={WZ.hint}>Managed from the unit's own Gallery tab — shown here for reference.</p>
                             </div>
-                          </>
-                        )}
+                          )}
+                        </>
+                      )}
+                      {activeUnit.selectedPhotoIds.length < MIN_REQUIRED_PHOTOS && (
+                        <p style={S.error}>
+                          Include {MIN_REQUIRED_PHOTOS - activeUnit.selectedPhotoIds.length} more photo(s) to mark this unit Ready.
+                        </p>
+                      )}
+                    </>
+                  )}
 
-                        {activeUnit.floorPlanUrl && (
-                          <>
-                            <p style={{ ...LS.hint, marginTop: 16, marginBottom: 6 }}>Floor plan</p>
-                            <div style={{ width: 160 }}>
-                              <div style={{ ...LS.photoTile(false), cursor: 'default', backgroundImage: `url(${activeUnit.floorPlanUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                            </div>
-                            <p style={LS.hint}>Managed from the unit's own Gallery tab — shown here for reference.</p>
-                          </>
-                        )}
-                      </>
-                    )}
-                    {activeUnit.selectedPhotoIds.length < MIN_REQUIRED_PHOTOS && (
-                      <p style={{ ...LS.hint, color: C.amber, fontWeight: 600, marginTop: 8 }}>
-                        Include {MIN_REQUIRED_PHOTOS - activeUnit.selectedPhotoIds.length} more photo(s) to mark this unit Ready.
-                      </p>
-                    )}
-                  </>
-                )}
+                  {activeTab === 'fees' && (
+                    <>
+                      <Grid layout="two" as="div" style={WZ.fields}>
+                        {termField('Monthly Rent ($)', 'monthlyRent')}
+                        {termField('Security Deposit ($)', 'securityDeposit', { id: 'un-multi-security-deposit' })}
+                        {termSelect('Lease Term (Months)', terms.leaseTermMonths, leaseTermOptions, v => setTerm({ leaseTermMonths: v }))}
+                        {termField('Application Fee ($)', 'applicationFee')}
+                      </Grid>
 
-                {activeTab === 'fees' && (
-                  <>
-                    <div style={LS.grid2}>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Monthly Rent ($)</span>
-                        <input
-                          style={LS.inp}
-                          value={activeUnit.rentalTerms.monthlyRent}
-                          onChange={e => updateUnitTerms(activeUnit.id, { monthlyRent: e.target.value })}
-                        />
-                      </div>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Security Deposit ($)</span>
-                        <input
-                          style={LS.inp}
-                          id="un-multi-security-deposit"
-                          value={activeUnit.rentalTerms.securityDeposit}
-                          onChange={e => updateUnitTerms(activeUnit.id, { securityDeposit: e.target.value })}
-                        />
-                      </div>
-                    </div>
+                      <div style={WZ.rule} />
 
-                    <div style={{ ...LS.grid2, marginTop: 16 }}>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Lease Term (Months)</span>
-                        <CustomDropdown
-                          options={leaseTermOptions}
-                          value={activeUnit.rentalTerms.leaseTermMonths}
-                          onChange={v => updateUnitTerms(activeUnit.id, { leaseTermMonths: v })}
-                        />
+                      <span style={WZ.group}>Pet Policy</span>
+                      <div style={WZ.radios} role="radiogroup" aria-label="Pet policy">
+                        <RadioPill label="Allowed" on={terms.petPolicy === 'ALLOWED'} onClick={() => setTerm({ petPolicy: 'ALLOWED' })} />
+                        <RadioPill label="Not Allowed" on={terms.petPolicy === 'NOT_ALLOWED'} onClick={() => setTerm({ petPolicy: 'NOT_ALLOWED' })} />
                       </div>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Application Fee ($)</span>
-                        <input
-                          style={LS.inp}
-                          value={activeUnit.rentalTerms.applicationFee}
-                          onChange={e => updateUnitTerms(activeUnit.id, { applicationFee: e.target.value })}
-                        />
-                      </div>
-                    </div>
+                      <Grid layout="two" as="div" style={{ ...WZ.fields, ...WZ.body }}>
+                        {termField('Pet Deposit ($)', 'petDeposit')}
+                        {termField('Pet Rent ($ / Month)', 'petRent')}
+                      </Grid>
 
-                    <div style={{ marginTop: 16 }}>
-                      <span style={LS.lbl}>Pet Policy</span>
-                      <div style={{ ...LS.radiopill, marginTop: 6 }}>
-                        <RadioPillButton label="Allowed" on={activeUnit.rentalTerms.petPolicy === 'ALLOWED'} onClick={() => updateUnitTerms(activeUnit.id, { petPolicy: 'ALLOWED' })} />
-                        <RadioPillButton label="Not Allowed" on={activeUnit.rentalTerms.petPolicy === 'NOT_ALLOWED'} onClick={() => updateUnitTerms(activeUnit.id, { petPolicy: 'NOT_ALLOWED' })} />
-                      </div>
-                    </div>
+                      <div style={WZ.rule} />
 
-                    <div style={{ ...LS.grid2, marginTop: 16 }}>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Pet Deposit ($)</span>
-                        <input style={LS.inp} value={activeUnit.rentalTerms.petDeposit} onChange={e => updateUnitTerms(activeUnit.id, { petDeposit: e.target.value })} />
-                      </div>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Pet Rent ($ / Month)</span>
-                        <input style={LS.inp} value={activeUnit.rentalTerms.petRent} onChange={e => updateUnitTerms(activeUnit.id, { petRent: e.target.value })} />
-                      </div>
-                    </div>
-
-                    <div style={{ marginTop: 16 }}>
-                      <span style={LS.ckGroupLbl}>Utilities Included in Rent</span>
-                      <div style={LS.ckRow}>
-                        {UTILITY_KEYS.map(u => (
-                          <div key={u.key} style={LS.ckItem}>
-                            <Checkbox
-                              checked={!!activeUnit.rentalTerms.utilitiesIncluded[u.key]}
-                              onChange={() => updateUnitTerms(activeUnit.id, {
-                                utilitiesIncluded: { ...activeUnit.rentalTerms.utilitiesIncluded, [u.key]: !activeUnit.rentalTerms.utilitiesIncluded[u.key] },
-                              })}
-                            />
-                            <span style={LS.cktext}>{u.label}</span>
+                      <div style={UI2.stack(SP2.lg)}>
+                        <div>
+                          <span style={WZ.group}>Utilities Included in Rent</span>
+                          <div style={WZ.checks}>
+                            {UTILITY_KEYS.map(u => (
+                              <Checkbox key={u.key} label={u.label} checked={!!terms.utilitiesIncluded[u.key]}
+                                onChange={() => setTerm({ utilitiesIncluded: { ...terms.utilitiesIncluded, [u.key]: !terms.utilitiesIncluded[u.key] } })} />
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div style={{ marginTop: 16 }}>
-                      <span style={LS.ckGroupLbl}>Smoking Policy</span>
-                      <div style={LS.ckItem}>
-                        <Checkbox
-                          checked={activeUnit.rentalTerms.smokingAllowed}
-                          onChange={() => updateUnitTerms(activeUnit.id, { smokingAllowed: !activeUnit.rentalTerms.smokingAllowed })}
-                        />
-                        <span style={LS.cktext}>Smoking Allowed</span>
-                      </div>
-                    </div>
-
-                    <div style={{ marginTop: 16 }}>
-                      <span style={LS.lbl}>Parking Fees</span>
-                      <div style={{ ...LS.radiopill, marginTop: 6 }}>
-                        <RadioPillButton label="Yes" on={activeUnit.rentalTerms.parkingFeeEnabled} onClick={() => updateUnitTerms(activeUnit.id, { parkingFeeEnabled: true })} />
-                        <RadioPillButton label="No" on={!activeUnit.rentalTerms.parkingFeeEnabled} onClick={() => updateUnitTerms(activeUnit.id, { parkingFeeEnabled: false })} />
-                      </div>
-                    </div>
-                    {activeUnit.rentalTerms.parkingFeeEnabled && (
-                      <div style={{ ...LS.grid2, marginTop: 12 }}>
-                        <div style={LS.field}>
-                          <span style={LS.lbl}>Parking Items</span>
-                          <CustomDropdown
-                            options={parkingFeeTypeOptions}
-                            value={activeUnit.rentalTerms.parkingFeeType}
-                            onChange={v => updateUnitTerms(activeUnit.id, { parkingFeeType: v })}
-                          />
                         </div>
-                        <div style={LS.field}>
-                          <span style={LS.lbl}>Amount ($)</span>
-                          <input style={LS.inp} value={activeUnit.rentalTerms.parkingFeeAmount} onChange={e => updateUnitTerms(activeUnit.id, { parkingFeeAmount: e.target.value })} />
+                        <div>
+                          <span style={WZ.group}>Smoking Policy</span>
+                          <Checkbox label="Smoking Allowed" checked={terms.smokingAllowed} onChange={() => setTerm({ smokingAllowed: !terms.smokingAllowed })} />
                         </div>
                       </div>
-                    )}
 
-                    <div style={{ marginTop: 16 }}>
-                      <span style={LS.lbl}>Other Fees</span>
-                      <div style={{ ...LS.radiopill, marginTop: 6 }}>
-                        <RadioPillButton label="Yes" on={activeUnit.rentalTerms.otherFeesEnabled} onClick={() => updateUnitTerms(activeUnit.id, { otherFeesEnabled: true })} />
-                        <RadioPillButton label="No" on={!activeUnit.rentalTerms.otherFeesEnabled} onClick={() => updateUnitTerms(activeUnit.id, { otherFeesEnabled: false })} />
-                      </div>
-                    </div>
-                    {activeUnit.rentalTerms.otherFeesEnabled && (
-                      <>
-                        {activeUnit.rentalTerms.otherFees.map((fee, idx) => (
-                          <div key={idx} style={{ ...LS.grid2, marginTop: 12 }}>
-                            <div style={LS.field}>
-                              <span style={LS.lbl}>Other Items</span>
-                              <CustomDropdown
-                                options={otherFeeTypeOptions}
-                                value={fee.type}
-                                onChange={v => {
-                                  const next = [...activeUnit.rentalTerms.otherFees];
-                                  next[idx] = { ...next[idx], type: v };
-                                  updateUnitTerms(activeUnit.id, { otherFees: next });
-                                }}
-                              />
-                            </div>
-                            <div style={LS.field}>
-                              <span style={LS.lbl}>Amount ($)</span>
-                              <input
-                                style={LS.inp}
-                                value={fee.amount}
-                                onChange={e => {
-                                  const next = [...activeUnit.rentalTerms.otherFees];
-                                  next[idx] = { ...next[idx], amount: e.target.value };
-                                  updateUnitTerms(activeUnit.id, { otherFees: next });
-                                }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                        <span
-                          style={{ ...LS.addLink, display: 'block', textAlign: 'right', marginTop: 8 }}
-                          onClick={() => updateUnitTerms(activeUnit.id, { otherFees: [...activeUnit.rentalTerms.otherFees, { type: '', amount: '' }] })}
-                        >
-                          + Add Fees
-                        </span>
-                      </>
-                    )}
+                      <div style={WZ.rule} />
 
-                    <div style={{ ...LS.grid2, marginTop: 16 }}>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Rent Concession</span>
-                        <input style={LS.inp} value={activeUnit.rentalTerms.rentConcession} onChange={e => updateUnitTerms(activeUnit.id, { rentConcession: e.target.value })} placeholder="e.g. 1 Month Free on 13 Month Lease" />
+                      <div style={UI2.stack(SP2.lg)}>
+                        {yesNo('Parking Fees', 'parkingFeeEnabled')}
+                        {terms.parkingFeeEnabled && (
+                          <Grid layout="two" as="div" style={WZ.fields}>
+                            {termSelect('Parking Items', terms.parkingFeeType, parkingFeeTypeOptions, v => setTerm({ parkingFeeType: v }))}
+                            {termField('Amount ($)', 'parkingFeeAmount')}
+                          </Grid>
+                        )}
+                        {yesNo('Other Fees', 'otherFeesEnabled')}
+                        {terms.otherFeesEnabled && (
+                          <>
+                            {terms.otherFees.map((fee, idx) => (
+                              <Grid key={idx} layout="two" as="div" style={WZ.fields}>
+                                {termSelect('Other Items', fee.type, otherFeeTypeOptions, v => updateOtherFee(idx, 'type', v))}
+                                <FormField label="Amount ($)"><Field label="Other fee amount" value={fee.amount} onChange={v => updateOtherFee(idx, 'amount', v)} /></FormField>
+                              </Grid>
+                            ))}
+                            <div>
+                              <TextLink arrow={false} onClick={() => setTerm({ otherFees: [...terms.otherFees, { type: '', amount: '' }] })}>+ Add Fees</TextLink>
+                            </div>
+                          </>
+                        )}
                       </div>
-                      <div style={LS.field}>
-                        <span style={LS.lbl}>Concession Amount ($)</span>
-                        <input style={LS.inp} value={activeUnit.rentalTerms.concessionAmount} onChange={e => updateUnitTerms(activeUnit.id, { concessionAmount: e.target.value })} />
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+
+                      <div style={WZ.rule} />
+
+                      <Grid layout="two" as="div" style={WZ.fields}>
+                        {termField('Rent Concession', 'rentConcession', { placeholder: 'e.g. 1 Month Free on 13 Month Lease' })}
+                        {termField('Concession Amount ($)', 'concessionAmount')}
+                      </Grid>
+                    </>
+                  )}
+                </div>
+              </SectionCard>
             </div>
           )}
 
           {/* Preview All Listings */}
-          <div ref={previewRef}>
-            <div style={{ ...LS.cardHdrTitle, marginBottom: 12 }}>Preview All Listings</div>
-            <div style={LS.previewGrid2}>
-              {units.map(u => {
-                // Session 55 fix: arrows now actually cycle through this
-                // unit's selected photos (cover photo shown first on load,
-                // same as before) instead of being decorative.
-                const previewPhotos = previewPhotosFor(u);
-                const idx = previewPhotos.length ? (previewIdxByUnit[u.id] || 0) % previewPhotos.length : 0;
-                const coverImg = previewPhotos.length
-                  ? previewPhotos[idx]
-                  : (u.galleryImages.find(g => g.id === u.coverPhotoId) || u.galleryImages[0]);
-                return (
-                <div key={u.id} style={LS.previewCard2(activeUnitId === u.id)}>
-                  <div style={LS.previewMetaRow2}>
-                    <span style={LS.previewName2}>{u.unitName}</span>
-                    <span style={LS.previewSpecs2}>{u.bedsBaths} · ${Number(u.rentalTerms.monthlyRent || 0).toLocaleString()}</span>
-                  </div>
-                  <div style={LS.previewImgWrap2}>
-                    {coverImg ? (
-                      <img src={coverImg.file_url} alt={u.unitName} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    ) : null}
-                    {previewPhotos.length > 1 && (
-                      <>
-                        <button
-                          style={LS.previewArrow2('left')}
-                          title="Previous photo"
-                          onClick={() => cyclePreview(u.id, -1, previewPhotos.length)}
-                        ><i className="ti ti-chevron-left" aria-hidden="true" /></button>
-                        <button
-                          style={LS.previewArrow2('right')}
-                          title="Next photo"
-                          onClick={() => cyclePreview(u.id, 1, previewPhotos.length)}
-                        ><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-                      </>
-                    )}
-                  </div>
-                  <p style={LS.previewDesc2}>
-                    {u.description || common.description}
-                  </p>
-                </div>
-                );
-              })}
-              {units.length === 0 && (
-                <p style={{ fontSize: 12, color: C.txtMuted }}>Add units above to preview their listings here.</p>
-              )}
-            </div>
+          <div ref={previewRef} style={S.anchor}>
+            <h3 style={S.previewHead}>Preview All Listings</h3>
+            {units.length === 0 ? (
+              <div style={UI2.emptyInline}>Add units above to preview their listings here.</div>
+            ) : (
+              <Grid layout="four" as="div">
+                {units.map(u => {
+                  // arrows cycle this unit's selected photos (cover shown first on load)
+                  const previewPhotos = previewPhotosFor(u);
+                  const idx = previewPhotos.length ? (previewIdxByUnit[u.id] || 0) % previewPhotos.length : 0;
+                  const coverImg = previewPhotos.length
+                    ? previewPhotos[idx]
+                    : (u.galleryImages.find(g => g.id === u.coverPhotoId) || u.galleryImages[0]);
+                  return (
+                    <article key={u.id} style={S.preview}>
+                      <div style={S.pvTop}>
+                        <span style={S.pvName}>{u.unitName}</span>
+                        <span style={S.pvSpecs}>{u.bedsBaths} · ${Number(u.rentalTerms.monthlyRent || 0).toLocaleString()}</span>
+                      </div>
+                      <div style={S.pvPhoto}>
+                        {coverImg && <img src={coverImg.file_url} alt={u.unitName} style={S.pvImg} />}
+                        {previewPhotos.length > 1 && (
+                          <>
+                            <button type="button" style={S.pvArrow('left')} title="Previous photo" aria-label="Previous photo" onClick={() => cyclePreview(u.id, -1, previewPhotos.length)}><i className="ti ti-chevron-left" aria-hidden="true" /></button>
+                            <button type="button" style={S.pvArrow('right')} title="Next photo" aria-label="Next photo" onClick={() => cyclePreview(u.id, 1, previewPhotos.length)}><i className="ti ti-chevron-right" aria-hidden="true" /></button>
+                          </>
+                        )}
+                      </div>
+                      <p style={S.pvDesc}>{u.description || common.description}</p>
+                    </article>
+                  );
+                })}
+              </Grid>
+            )}
           </div>
         </div>
-      </div>
-    </ListingPageShell>
+      </Grid>
 
-    {/* Remove-unit confirmation — in-app modal (Session 45 continuation),
-        replacing window.confirm()'s browser-native "localhost:3000 says"
-        dialog, which looked like an error rather than part of the product. */}
-    {pendingRemoval && (
-      <div
-        role="presentation"
-        onClick={cancelRemoveUnit}
-        style={{
-          position: 'fixed', inset: 0, background: 'rgba(13,27,46,0.55)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 1000, padding: 16,
-        }}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="remove-unit-modal-title"
-          onClick={e => e.stopPropagation()}
-          style={{
-            background: C.cardBg, borderRadius: 12, maxWidth: 420, width: '100%',
-            padding: 24, boxShadow: '0 20px 40px rgba(13,27,46,0.25)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-            <div style={{
-              width: 36, height: 36, borderRadius: '50%', background: C.redLight, color: C.red,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 16,
-            }}>
-              <i className="ti ti-trash" aria-hidden="true" />
-            </div>
-            <div>
-              <div id="remove-unit-modal-title" style={{ fontSize: 15, fontWeight: 700, color: C.txtPrimary, marginBottom: 4 }}>
-                Remove {pendingRemoval.unitName} from this listing group?
-              </div>
-              <div style={{ fontSize: 13, color: C.txtSec, lineHeight: 1.5 }}>
-                It will not be published with this group, and returns to List Ready — you can add it back later via "Add Units".
-              </div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-            <button
-              onClick={cancelRemoveUnit}
-              style={{
-                padding: '8px 16px', borderRadius: 8, border: `1px solid ${C.cardBdr}`,
-                background: C.cardBg, color: C.txtPrimary, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={confirmRemoveUnit}
-              style={{
-                padding: '8px 16px', borderRadius: 8, border: 'none',
-                background: C.red, color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              }}
-            >
-              Remove Unit
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
+      <WizardFooter
+        left={`${readyCount} of ${units.length} units ready`}
+        note={saveError || removeError || (selectedRowIds.length === 0 ? 'Check at least one unit to continue.' : undefined)}
+        onBack={handleBack}
+        onSaveExit={handleSaveExit}
+        onContinue={handleContinue}
+        continueLabel="Continue to Promote"
+        busy={saving}
+        continueDisabled={selectedRowIds.length === 0}
+      />
+
+      {/* Remove-unit confirmation */}
+      {pendingRemoval && (
+        <PanelModal
+          compact
+          layout="photo"
+          icon="ti-trash"
+          title={`Remove ${pendingRemoval.unitName} from this listing group?`}
+          subtitle={'It will not be published with this group, and returns to List Ready — you can add it back later via "Add Units".'}
+          onClose={cancelRemoveUnit}
+          footer={(
+            <>
+              <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={cancelRemoveUnit}>Cancel</button>
+              <button type="button" className="un2-btn" style={UI2.btn.danger} onClick={confirmRemoveUnit}>Remove Unit</button>
+            </>
+          )}
+        />
+      )}
     </>
   );
 }

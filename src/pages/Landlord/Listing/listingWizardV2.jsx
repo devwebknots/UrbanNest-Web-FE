@@ -20,7 +20,7 @@
 import React from 'react';
 import { PageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
 import { Stepper, FIELD2 } from '../../../components/ui';
-import { C2, TONES2, FS2, FW2, SP2, SZ2, SH2, LAYOUT2, T2, UI2 } from '../../../constants';
+import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, LAYOUT2, T2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // Downloads/image 86.png — waves behind the header
 
@@ -41,6 +41,27 @@ export const WZ = {
   radios:    { ...UI2.row(SP2.md), flexWrap: 'wrap' },
   checks:    { display: 'flex', flexWrap: 'wrap', columnGap: SP2.xl, rowGap: SP2.sm },
   stateBox:  { ...UI2.empty },
+  // listing media tiles (Step 2 photos · videos · floor plan) — selected = raised + blue ✓ badge
+  photoTile: (on, url) => ({
+    ...UI2.photoTile, aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, width: '100%', padding: 0, border: 'none', cursor: 'pointer',
+    ...UI2.center, borderRadius: R2.lg,
+    ...(url ? { backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}),
+    boxShadow: on ? SH2.controlHover : UI2.photoTile.boxShadow,   // selected = raised (our hover-lift shadow, visible on the white card) + blue ✓ badge, no ring
+  }),
+  photoIcon: { fontSize: FS2.xxl, color: C2.textSecondary },
+  photoCheck:{ ...UI2.checkBadge, position: 'absolute', top: SP2.sm, right: SP2.sm },   // standard selected-tick badge (UI2.checkBadge)
+  upload:    { ...UI2.addTile(false), aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, height: 'auto', opacity: 0.6, cursor: 'not-allowed', borderRadius: R2.lg },
+  video:     { ...UI2.photoTile, ...UI2.center, aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, borderRadius: R2.lg, background: C2.navyDeep, color: C2.white, fontSize: FS2.xxl },
+  plan:      { ...UI2.photoTile, ...UI2.center, aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, borderRadius: R2.lg, color: C2.textSecondary, fontSize: FS2.xxl },
+  rowBetween:{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.lg },   // text │ switch
+  typeRadios:{ ...UI2.row(SP2.md), flexWrap: 'wrap', paddingTop: SP2.md },  // radio pills as a card body
+  // Location block — Playfair title + the zip code beside it in plain Inter with a pin icon (Playfair's digits are old-style / uneven)
+  hoodRow:   { ...UI2.row(SP2.sm), alignItems: 'baseline', flexWrap: 'wrap' },   // baseline: the small zip sits on the title's text line
+  hood:      { ...T2.sectionTitle, margin: 0 },
+  zipTag:    { ...UI2.pill(TONES2.primary), gap: SP2.xs, padding: 0, background: 'none', fontVariantNumeric: 'tabular-nums' },   // pill text style, without the box
+  areas:     { ...UI2.text.title, marginTop: SP2.sm },
+  mapGap:    { marginTop: SP2.md },
+  mapChips:  { display: 'flex', flexWrap: 'wrap', gap: SP2.sm, marginTop: SP2.md },
   title:     { ...T2.sectionTitle, margin: 0 },
   // Page header — title = the standard page/hero title (Playfair 24 semibold, same as the Dashboard / Portfolio /
   // Listings banners) · subtitle = T2.label · status pill on the right of the title line
@@ -85,6 +106,22 @@ export function ChipInput({ items, draft, onDraft, onAdd, onRemove, placeholder,
   );
 }
 
+// Wizard header (title · subtitle │ Listing Status pill) + stepper — used by WizardPage and the PM portal frame (PMWizardPage)
+export function WizardHeader({ title, subtitle, current, steps = STEPS }) {
+  return (
+    <>
+      <section style={WZ.head}>
+        <div style={UI2.minWidth0}>
+          <h1 style={WZ.pageTitle}>{title}</h1>
+          <div style={WZ.pageSub}>{subtitle}</div>
+        </div>
+        <span style={WZ.statusPill}><span style={UI2.statusDot(TONES2.neutral)} />Listing Status: Draft</span>
+      </section>
+      <Stepper steps={steps} current={current} />
+    </>
+  );
+}
+
 // PageShell + wave backdrop + breadcrumb + "Create Listing" header (status pill) + stepper
 const DEFAULT_SUB = 'Define what is being offered and ensure information for prospects is correct.';
 
@@ -96,14 +133,7 @@ export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, su
         { label: propertyName || '…', onClick: () => window.history.back() },
         { label: unitLabel },
       ]} />
-      <section style={WZ.head}>
-        <div style={UI2.minWidth0}>
-          <h1 style={WZ.pageTitle}>Create Listing</h1>
-          <div style={WZ.pageSub}>{subtitle}</div>
-        </div>
-        <span style={WZ.statusPill}><span style={UI2.statusDot(TONES2.neutral)} />Listing Status: Draft</span>
-      </section>
-      <Stepper steps={steps} current={current} />
+      <WizardHeader title="Create Listing" subtitle={subtitle} current={current} steps={steps} />
       {children}
     </PageShell>
   );

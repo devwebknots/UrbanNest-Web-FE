@@ -1,0 +1,26 @@
+// src/pages/PMPortal/Listing/PMWizardPage.jsx
+//
+// VERSION 2 frame for the PM Portal listing wizards — the PM twin of WizardPage (listingWizardV2.jsx): same
+// waves, header, status pill and stepper, inside PMPageShell with the PM breadcrumb targets.
+// The v1 equivalent is ListingPageShell in pmListingWizardShared.jsx (steps not redesigned yet).
+//
+//   <PMWizardPage propertyName="…" unitLabel="List Multiple Units" title="…" subtitle="…" current={1} steps={MULTI_STEPS}>
+
+import React from 'react';
+import { PMPageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
+import { WizardHeader } from '../../Landlord/Listing/listingWizardV2';
+import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';
+
+export default function PMWizardPage({ propertyName, unitLabel, title, subtitle, current, steps, children }) {
+  return (
+    <PMPageShell activeId="listings" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder={null}>
+      <Breadcrumb items={[
+        { label: 'Properties', href: '/pm-portal/properties' },
+        { label: propertyName || '…', onClick: () => window.history.back() },
+        { label: unitLabel },
+      ]} />
+      <WizardHeader title={title} subtitle={subtitle} current={current} steps={steps} />
+      {children}
+    </PMPageShell>
+  );
+}

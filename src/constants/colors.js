@@ -385,6 +385,9 @@ export const G2 = {
   imageBackdropMaskX: 'linear-gradient(90deg, transparent 0%, transparent 45%, #000 72%)',
   // Promotion plan card (Create Listing step 3): building art on the right, fading in from the left
   planArtMask:  'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.35) 30%, #000 60%)',
+  // light finish over a plan-card photo so every photo matches the Listings art: soft sky haze + pale blue waves along the bottom
+  planArtWash:  'linear-gradient(180deg, rgba(235,244,255,0.62) 0%, rgba(235,244,255,0.18) 38%, rgba(235,244,255,0) 62%), linear-gradient(90deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 60%)',
+  planArtWave:  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 76C22 70 40 92 64 90S90 76 100 68V100H0Z' fill='%23dbeafe' fill-opacity='.7'/%3E%3Cpath d='M0 86C24 80 44 100 68 97S92 86 100 80V100H0Z' fill='%23eff6ff'/%3E%3C/svg%3E\")",
   // PanelModal (the standard pop-up): navy → blue brand panel · its photo melting in from the top
   panelModal:     `linear-gradient(180deg, ${C2.navyDeep} 0%, ${C2.navy} 34%, ${C2.primaryDark} 72%, ${C2.primaryLight} 100%)`,
   panelModalMask: 'linear-gradient(180deg, transparent 0%, #000 30%)',

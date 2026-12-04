@@ -38,7 +38,7 @@ import {
   SectionCard, CornerArt, FormField, ReadField, SelectField, FIELD2,
   Checkbox, RadioPill, ChoiceTile, WizardFooter, TextLink,
 } from '../../../components/ui';
-import { C2, TONES2, FS2, SP2, SZ2, R2, SH2, UI2 } from '../../../constants';
+import { TONES2, SP2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import { WizardPage, AiAssist, ChipInput, WZ } from './listingWizardV2';
 import {
@@ -69,17 +69,6 @@ const S = {
   labelRow:  { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.sm, marginBottom: SP2.sm },
   subtle:    { ...UI2.text.label },
   tiles:     { gap: SP2.sm },
-  photo:     (on, url) => ({
-    ...UI2.photoTile, aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, width: '100%', padding: 0, border: 'none', cursor: 'pointer',
-    ...UI2.center, borderRadius: R2.lg,
-    ...(url ? { backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}),
-    boxShadow: on ? SH2.controlHover : UI2.photoTile.boxShadow,   // selected = raised (our hover-lift shadow, visible on the white card) + blue ✓ badge, no ring
-  }),
-  photoIcon: { fontSize: FS2.xxl, color: C2.textSecondary },
-  photoCheck:{ ...UI2.checkBadge, position: 'absolute', top: SP2.sm, right: SP2.sm },   // standard selected-tick badge (UI2.checkBadge)
-  upload:    { ...UI2.addTile(false), aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, height: 'auto', opacity: 0.6, cursor: 'not-allowed', borderRadius: R2.lg },
-  video:     { ...UI2.photoTile, ...UI2.center, aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, borderRadius: R2.lg, background: C2.navyDeep, color: C2.white, fontSize: FS2.xxl },
-  plan:      { ...UI2.photoTile, ...UI2.center, aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, borderRadius: R2.lg, color: C2.textSecondary, fontSize: FS2.xxl },
   mediaGap:  { marginTop: SP2.lg },
 };
 
@@ -732,13 +721,13 @@ export default function ListingStep2_Unit() {
               </div>
               <Grid layout="three" as="div" style={S.tiles}>
                 {photos.map(p => (
-                  <button key={p.id} type="button" style={S.photo(p.selected, p.url)} onClick={() => togglePhoto(p.id)}
+                  <button key={p.id} type="button" style={WZ.photoTile(p.selected, p.url)} onClick={() => togglePhoto(p.id)}
                     role="checkbox" aria-checked={p.selected} aria-label="Include this photo">
-                    {!p.url && <i className="ti ti-photo" style={S.photoIcon} aria-hidden="true" />}
-                    {p.selected && <span style={S.photoCheck}><i className="ti ti-check" aria-hidden="true" /></span>}
+                    {!p.url && <i className="ti ti-photo" style={WZ.photoIcon} aria-hidden="true" />}
+                    {p.selected && <span style={WZ.photoCheck}><i className="ti ti-check" aria-hidden="true" /></span>}
                   </button>
                 ))}
-                <div style={S.upload} title="Uploading a new photo isn't available yet — coming soon" aria-disabled="true">
+                <div style={WZ.upload} title="Uploading a new photo isn't available yet — coming soon" aria-disabled="true">
                   <i className="ti ti-plus" style={UI2.addTileIcon} aria-hidden="true" />Upload New
                 </div>
               </Grid>
@@ -748,8 +737,8 @@ export default function ListingStep2_Unit() {
               <div style={S.mediaGap}>
                 <span style={WZ.group}>Videos</span>
                 <Grid layout="three" as="div" style={S.tiles}>
-                  <div style={S.video} aria-hidden="true"><i className="ti ti-player-play" /></div>
-                  <div style={S.upload} title="Uploading a new video isn't available yet — coming soon" aria-disabled="true">
+                  <div style={WZ.video} aria-hidden="true"><i className="ti ti-player-play" /></div>
+                  <div style={WZ.upload} title="Uploading a new video isn't available yet — coming soon" aria-disabled="true">
                     <i className="ti ti-plus" style={UI2.addTileIcon} aria-hidden="true" />Upload New
                   </div>
                 </Grid>
@@ -763,8 +752,8 @@ export default function ListingStep2_Unit() {
               <div style={S.mediaGap}>
                 <span style={WZ.group}>Floor Plan Image</span>
                 <Grid layout="three" as="div" style={S.tiles}>
-                  <div style={S.plan} aria-hidden="true"><i className="ti ti-layout-2" /></div>
-                  <div style={S.upload} title="Uploading a floor plan image isn't available yet — coming soon" aria-disabled="true">
+                  <div style={WZ.plan} aria-hidden="true"><i className="ti ti-layout-2" /></div>
+                  <div style={WZ.upload} title="Uploading a floor plan image isn't available yet — coming soon" aria-disabled="true">
                     <i className="ti ti-plus" style={UI2.addTileIcon} aria-hidden="true" />Upload
                   </div>
                 </Grid>

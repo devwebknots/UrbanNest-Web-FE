@@ -31,65 +31,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
-import { SectionCard, CornerArt, WizardFooter, TextLink, SuccessModal } from '../../../components/ui';
-import { C2, TONES2, F2, FS2, FW2, SP2, SZ2, R2, SH2, T2, UI2 } from '../../../constants';
+import { SectionCard, CornerArt, WizardFooter, SuccessModal } from '../../../components/ui';
+import { UI2 } from '../../../constants';
 import { WizardPage, WZ } from './listingWizardV2';
+import { Item, EditLink, PreviewCard, DistributionCard, ComplianceCard, TotalDue, PUBLISH_S as S } from './listingPublishV2';
 import { MIN_REQUIRED_PHOTOS } from './mockListingData';
 import { getListing, getUnit, getPromotionPlanCatalog, publishListing } from './listingApi';
 import { TEST_CASES } from '../../../testCases';
 import photoPlaceholder from '../../../assets/landlord/unit-placeholder.jpg';
-
-// ── Page-specific layout (tokens only) ──────────────────────────────────────
-const S = {
-  edit:      { ...UI2.btn.link },
-  // Listing Preview — preview card │ summary items
-  preview:   { alignItems: 'start' },                  // <Grid wideRight>: preview card │ summary items
-  pCard:     { overflow: 'hidden', borderRadius: R2.xl, background: C2.white, boxShadow: SH2.card },
-  pPhoto:    { position: 'relative', aspectRatio: `${SZ2.thumb.w} / ${SZ2.thumb.h}`, background: C2.surfaceMuted, backgroundSize: 'cover', backgroundPosition: 'center' },
-  pBadge:    { ...UI2.pill(TONES2.primary, { solid: true }), position: 'absolute', top: SP2.sm, left: SP2.sm },
-  pBody:     { padding: SP2.lg },
-  pPrice:    { ...UI2.text.stat },
-  pSuffix:   { ...UI2.text.label, marginLeft: SP2.xs },
-  pTitle:    { ...UI2.text.titleLg, marginTop: SP2.xs },
-  pAddr:     { ...UI2.row(SP2.xs), alignItems: 'flex-start', ...UI2.text.label, marginTop: SP2.sm },
-  // bed · bath · sq ft ALWAYS on one row (also on phones), nothing clipped: text + gaps scale with the CARD's width
-  // (container query units — the card is a un2-cq container): 13px when there's room, down to 10px on a narrow card
-  pMeta:     { ...UI2.row(`clamp(${SP2.xs}px, 3cqi, ${SP2.md}px)`), flexWrap: 'nowrap', minWidth: 0, marginTop: SP2.md, paddingTop: SP2.md, borderTop: `${SZ2.hairline}px solid ${C2.divider}`, fontSize: `clamp(${FS2.xxs}px, 4.6cqi, ${FS2.base}px)`, color: C2.textPrimary },
-  pMetaItem: { ...UI2.row(SP2.xs), flexShrink: 0, whiteSpace: 'nowrap' },
-  pMetaIcon: { color: C2.textSecondary, fontSize: '1.1em', flexShrink: 0 },   // scales with the row text
-  // summary item: icon · label … value
-  items:     { columnGap: SP2.xl, rowGap: 0 },
-  item:      { ...UI2.row(SP2.sm), justifyContent: 'space-between', padding: `${SP2.md}px 0`, borderBottom: `${SZ2.hairline}px solid ${C2.divider}`, minWidth: 0 },
-  itemL:     { ...UI2.row(SP2.sm), ...UI2.text.label, fontSize: FS2.base, minWidth: 0 },
-  itemIcon:  { fontSize: FS2.lg, color: C2.textSecondary, flexShrink: 0 },
-  itemV:     (muted) => ({ fontSize: FS2.base, fontWeight: muted ? FW2.regular : FW2.medium, color: muted ? C2.textMuted : C2.textPrimary, textAlign: 'right', flexShrink: 0 }),
-  // Distribution & Promotion rows
-  kv:        (first) => ({ ...UI2.kvRow(first), fontSize: FS2.base }),
-  kvVal:     { ...UI2.kvVal, fontSize: FS2.base },
-  chips:     { display: 'flex', gap: SP2.xs, flexWrap: 'wrap', justifyContent: 'flex-end' },
-  chip:      { ...UI2.pill(TONES2.primary) },
-  chipNone:  { ...UI2.pill(TONES2.neutral) },
-  // Compliance checks
-  check:     (last) => ({ display: 'flex', alignItems: 'flex-start', gap: SP2.md, padding: `${SP2.md}px 0`, ...(last ? {} : { borderBottom: `${SZ2.hairline}px solid ${C2.divider}` }) }),
-  // SOFT badge (pale tint + coloured glyph) — deliberately different from the stepper's solid ✓ circles:
-  // passed = pale blue + blue ✓ · needs attention = pale red + red !
-  checkIcon: (ok) => ({ ...UI2.iconBox(SZ2.icon.sm, ok ? TONES2.primary : TONES2.error, { round: true }), fontSize: FS2.md }),
-  checkT:    (ok) => ({ ...UI2.text.title, color: ok ? C2.textPrimary : C2.errorDark }),
-  // Footer — total due today
-  total:     { ...UI2.row(SP2.lg) },
-  totalLbl:  { ...UI2.capsLabel, display: 'block' },
-  totalVal:  { ...T2.kpiValue, fontFamily: F2.heading, fontWeight: FW2.semibold },   // 20 · Playfair · 600 — same as the Step 3 promotion cost
-};
-
-// Summary item — icon · label on the left, value on the right (muted when it's a "not set" placeholder)
-function Item({ icon, label, value, muted = false }) {
-  return (
-    <div style={S.item}>
-      <span style={S.itemL}><i className={`ti ${icon}`} style={S.itemIcon} aria-hidden="true" /><span style={UI2.truncate}>{label}</span></span>
-      <span style={S.itemV(muted)}>{value}</span>
-    </div>
-  );
-}
 
 const fmtMoney = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -356,11 +305,7 @@ export default function ListingStep4_Publish() {
 
   const totalLabel = amountDueToday === 0 ? (selectedSubscriptionId ? 'Already Paid' : 'Free') : `$${amountDueToday.toFixed(2)}`;
 
-  const editLink = (step) => (
-    <button type="button" style={S.edit} onClick={() => goToStep(step)}>
-      <i className="ti ti-pencil" style={UI2.btnIcon} aria-hidden="true" /> Edit
-    </button>
-  );
+  const editLink = (step) => <EditLink onClick={() => goToStep(step)} />;
 
   return shell(
     <>
@@ -380,31 +325,19 @@ export default function ListingStep4_Publish() {
           >
             <Grid layout="wideRight" as="div" style={{ ...S.preview, ...WZ.body }}>
               {/* marketplace card */}
-              <div className="un2-cq" style={S.pCard}>
-                <div style={{ ...S.pPhoto, backgroundImage: `url(${coverUrl || photoPlaceholder})` }}>
-                  {badgeLabel && <span style={S.pBadge}>{badgeLabel}</span>}
-                </div>
-                <div style={S.pBody}>
-                  <div>
-                    <span style={S.pPrice}>{priceValue ? fmtMoney(priceValue) : '—'}</span>
-                    {priceSuffix && <span style={S.pSuffix}>{priceSuffix}</span>}
-                  </div>
-                  <div style={S.pTitle}>{listing.title || 'Untitled Listing'}</div>
-                  <div style={S.pAddr}>
-                    <i className="ti ti-map-pin" style={S.pMetaIcon} aria-hidden="true" />
-                    <span>
-                      {addressLine1 && <span style={{ display: 'block' }}>{addressLine1}</span>}
-                      {addressLine2 && <span style={{ display: 'block' }}>{addressLine2}</span>}
-                      {!addressLine1 && !addressLine2 && '—'}
-                    </span>
-                  </div>
-                  <div style={S.pMeta}>
-                    <span style={S.pMetaItem}><i className="ti ti-bed" style={S.pMetaIcon} aria-hidden="true" />{unit.total_rooms ?? '—'} bed</span>
-                    <span style={S.pMetaItem}><i className="ti ti-bath" style={S.pMetaIcon} aria-hidden="true" />{unit.total_baths ?? '—'} bath</span>
-                    <span style={S.pMetaItem}><i className="ti ti-ruler-2" style={S.pMetaIcon} aria-hidden="true" />{unit.total_area ? `${Number(unit.total_area)} sq ft` : '—'}</span>
-                  </div>
-                </div>
-              </div>
+              <PreviewCard
+                cover={coverUrl}
+                badge={badgeLabel}
+                price={priceValue ? fmtMoney(priceValue) : '—'}
+                suffix={priceSuffix}
+                title={listing.title || 'Untitled Listing'}
+                addressLines={[addressLine1, addressLine2]}
+                meta={[
+                  { icon: 'ti-bed', text: `${unit.total_rooms ?? '—'} bed` },
+                  { icon: 'ti-bath', text: `${unit.total_baths ?? '—'} bath` },
+                  { icon: 'ti-ruler-2', text: unit.total_area ? `${Number(unit.total_area)} sq ft` : '—' },
+                ]}
+              />
 
               {/* summary items */}
               <Grid layout="two" as="div" style={S.items}>
@@ -440,63 +373,28 @@ export default function ListingStep4_Publish() {
         <div style={WZ.col}>
 
           {/* Distribution & Promotion Summary */}
-          <SectionCard icon="ti-speakerphone" title="Distribution & Promotion Summary" action={editLink(3)} pattern={false}>
-            <div style={WZ.body}>
-              <div style={S.kv(true)}>
-                <span>Published To</span>
-                {channelSelections.length > 0 ? (
-                  <span style={S.chips}>
-                    {channelSelections.map(cs => (
-                      <span key={cs.id} style={S.chip}><i className="ti ti-check" aria-hidden="true" />{cs.channel_detail?.name}</span>
-                    ))}
-                  </span>
-                ) : (
-                  <span style={S.chipNone}>None selected</span>
-                )}
-              </div>
-              <div style={S.kv(false)}><span>Promotion Plan</span><span style={S.kvVal}>{plan.name} ({plan.durationDays} days)</span></div>
-              <div style={S.kv(false)}><span>Promotion Cost</span><span style={S.kvVal}>{plan.priceValue === 0 ? 'Free' : `$${plan.priceValue.toFixed(2)}`}</span></div>
-              <div style={S.kv(false)}><span>Listing Expires</span><span style={S.kvVal}>{expiryDateFromToday(plan.durationDays)}</span></div>
-            </div>
-          </SectionCard>
+          <DistributionCard
+            icons
+            channels={channelSelections}
+            action={editLink(3)}
+            rows={[
+              ['Promotion Plan', `${plan.name} (${plan.durationDays} days)`],
+              ['Promotion Cost', plan.priceValue === 0 ? 'Free' : `$${plan.priceValue.toFixed(2)}`],
+              ['Listing Expires', expiryDateFromToday(plan.durationDays)],
+            ]}
+          />
 
           {/* Compliance & Validation */}
-          <SectionCard
-            icon="ti-shield-check"
-            tone={hasBlockingIssues ? TONES2.error : TONES2.primary}
-            title="Compliance & Validation"
-            subtitle="All items must be resolved before this listing can go live"
-            pattern={false}
-            style={WZ.fill}
-          >
-            <div style={WZ.body}>
-              {checks.map((c, i) => {
-                const ok = c.status === 'ok';
-                return (
-                  <div key={i} style={S.check(i === checks.length - 1)}>
-                    <span style={S.checkIcon(ok)}><i className={`ti ${ok ? 'ti-check' : 'ti-exclamation-mark'}`} aria-hidden="true" /></span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={S.checkT(ok)}>{c.title}</div>
-                      {c.sub && <div style={WZ.hint}>{c.sub}</div>}
-                    </div>
-                    {!ok && c.fixStep && <TextLink onClick={() => goToStep(c.fixStep)}>Fix now</TextLink>}
-                  </div>
-                );
-              })}
-            </div>
-          </SectionCard>
+          <ComplianceCard
+            icons
+            blocked={hasBlockingIssues}
+            checks={checks.map(c => ({ ok: c.status === 'ok', title: c.title, sub: c.sub, onFix: c.fixStep ? () => goToStep(c.fixStep) : null }))}
+          />
         </div>
       </Grid>
 
       <WizardFooter
-        left={(
-          <span style={S.total}>
-            <span>
-              <span style={S.totalLbl}>Total Due Today</span>
-              <span style={S.totalVal}>{totalLabel}</span>
-            </span>
-          </span>
-        )}
+        left={<TotalDue value={totalLabel} />}
         note={publishError || undefined}
         info="Payment failure keeps this listing in Draft — nothing publishes until payment succeeds."
         onBack={handleBack}

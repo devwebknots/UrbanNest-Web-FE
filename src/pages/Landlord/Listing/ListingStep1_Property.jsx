@@ -43,7 +43,7 @@ import {
   SectionCard, CornerArt, FormField, ReadField, FIELD2,
   Switch, Checkbox, RadioPill, ChoiceTile, MapPreview, WizardFooter, TextLink,
 } from '../../../components/ui';
-import { C2, TONES2, FS2, SP2, SZ2, LAYOUT2, T2, UI2 } from '../../../constants';
+import { C2, TONES2, FS2, SP2, SZ2, LAYOUT2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import { WizardPage, AiAssist, ChipInput, WZ } from './listingWizardV2';   // shared v2 frame (backdrop · breadcrumb · header · stepper)
 import { MAP_PILLS } from './mockListingData';
@@ -66,16 +66,6 @@ const S = {
   checkGap:  { marginTop: SP2.md },
   rule:      { ...UI2.divider, margin: pad2(SP2.lg) },
   hint:      { ...UI2.text.meta, marginTop: SP2.xxs },
-  rowBetween:{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SP2.lg },
-  strong:    { ...UI2.text.title },
-  // Playfair title + the zip code beside it in plain Inter with a pin icon (Playfair's digits are old-style / uneven)
-  hoodRow:   { ...UI2.row(SP2.sm), alignItems: 'baseline', flexWrap: 'wrap' },   // baseline: the small zip sits on the title's text line
-  hood:      { ...T2.sectionTitle, margin: 0 },
-  zipTag:    { ...UI2.pill(TONES2.primary), gap: SP2.xs, padding: 0, background: 'none', fontVariantNumeric: 'tabular-nums' },   // pill text style, without the box
-  areas:     { ...UI2.text.title, marginTop: SP2.sm },
-  mapGap:    { marginTop: SP2.md },
-  chips:     { display: 'flex', flexWrap: 'wrap', gap: SP2.sm, marginTop: SP2.md },
-  radios:    { ...UI2.row(SP2.md), flexWrap: 'wrap', paddingTop: SP2.md },
   // POI groups (Schools / Restaurants / Transportation)
   poi:       { marginTop: SP2.lg },
   poiHead:   { ...UI2.row(SP2.sm), ...UI2.capsLabel },
@@ -402,7 +392,7 @@ export default function ListingStep1_Property() {
 
           {/* Listing Type */}
           <SectionCard icon="ti-tag" title="Listing Type" subtitle="What do you want to do with this unit?" pattern={false}>
-            <div style={S.radios} role="radiogroup" aria-label="Listing type">
+            <div style={WZ.typeRadios} role="radiogroup" aria-label="Listing type">
               <RadioPill label="Rent" on={listingType === 'RENT'} onClick={() => setListingType('RENT')} />
               <RadioPill label="Sell" on={listingType === 'SALE'} onClick={() => setListingType('SALE')} />
             </div>
@@ -414,9 +404,9 @@ export default function ListingStep1_Property() {
           {/* Location & Marketing */}
           <SectionCard icon="ti-map-pin" title="Location & Marketing" pattern={false}>
             <div style={S.body}>
-              <div style={S.rowBetween}>
+              <div style={WZ.rowBetween}>
                 <div>
-                  <div style={S.strong}>Show exact address publicly</div>
+                  <div style={WZ.strong}>Show exact address publicly</div>
                   <p style={S.hint}>Otherwise only the neighborhood is shown to prospects</p>
                 </div>
                 <Switch on={showExactAddress} onChange={() => setShowExactAddress(v => !v)} label="Show exact address publicly" />
@@ -424,16 +414,16 @@ export default function ListingStep1_Property() {
 
               <div style={S.rule} />
 
-              <div style={S.hoodRow}>
-                <h3 style={S.hood}>Neighborhood</h3>
+              <div style={WZ.hoodRow}>
+                <h3 style={WZ.hood}>Neighborhood</h3>
                 {property.zip_code && (
-                  <span style={S.zipTag}><i className="ti ti-map-pin" aria-hidden="true" />{property.zip_code}</span>
+                  <span style={WZ.zipTag}><i className="ti ti-map-pin" aria-hidden="true" />{property.zip_code}</span>
                 )}
               </div>
-              <div style={S.areas}>Areas of Interest</div>
+              <div style={WZ.areas}>Areas of Interest</div>
               <p style={S.hint}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
-              <div style={S.mapGap}><MapPreview /></div>
-              <div style={S.chips}>
+              <div style={WZ.mapGap}><MapPreview /></div>
+              <div style={WZ.mapChips}>
                 {MAP_PILLS.map(p => (
                   <button key={p} type="button" style={UI2.filterChip(activePill === p)} onClick={() => setActivePill(p)} aria-pressed={activePill === p}>{p}</button>
                 ))}

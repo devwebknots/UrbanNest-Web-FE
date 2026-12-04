@@ -532,7 +532,7 @@ export const UI2 = {
   legendRow: { ...rowBetween(), fontSize: FS2.sm, color: C2.textSecondary, lineHeight: LH2.heading },
   // Label ……… value row in a details list (unit / lease facts): LAYOUT2.rowY padding, hairline between rows
   //   rows.map((r, i) => <div style={UI2.kvRow(i === 0)}><span>{r.lbl}</span><span style={UI2.kvVal}>{r.val}</span></div>)
-  kvRow: (first = false) => ({ ...rowBetween(), fontSize: FS2.sm, color: C2.textSecondary, lineHeight: LH2.heading, padding: pad(LAYOUT2.rowY, 0), ...(first ? {} : { borderTop: `1px solid ${C2.divider}` }) }),
+  kvRow: (first = false) => ({ ...rowBetween(), fontSize: FS2.sm, fontWeight: FW2.regular, color: C2.textSecondary, lineHeight: LH2.heading, padding: pad(LAYOUT2.rowY, 0), ...(first ? {} : { borderTop: `1px solid ${C2.divider}` }) }),
   kvVal: { ...rowBetween(SP2.sm), justifyContent: 'flex-end', fontWeight: FW2.semibold, color: C2.textPrimary, textAlign: 'right', minWidth: 0 },
   legendKey: { display: 'flex', alignItems: 'center', gap: SP2.sm },
   legendVal: { fontWeight: FW2.semibold, color: C2.textPrimary },
