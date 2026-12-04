@@ -20,7 +20,7 @@
 import React, { useState, useEffect } from 'react';
 import { PageShell, Breadcrumb, ImageBackdrop } from '../../../components/layout';
 import { Stepper, FIELD2, SelectField, TextLink } from '../../../components/ui';
-import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, LAYOUT2, T2, UI2 } from '../../../constants';
+import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, LAYOUT2, T2, UI2, LH2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import backdropArt from '../../../assets/landlord/wizard-backdrop.jpg';   // Downloads/image 86.png — waves behind the header
 
@@ -71,6 +71,8 @@ export const WZ = {
   head:      { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: SP2.lg, flexWrap: 'wrap' },
   pageTitle: { ...T2.heroHeading, margin: 0 },
   pageSub:   { ...UI2.text.label, marginTop: SP2.sm },
+  // the wizard's money value (Step 3 promotion cost · Step 4 total due): the v2 Playfair 400 style (T2.lead) at value size
+  amount:    { ...T2.lead, fontSize: FS2.xxl, lineHeight: LH2.none, color: C2.navyDeep },
   // "Changed for this listing" tag beside a field label · "NEW" tag
   changed:   { ...UI2.pill(TONES2.primary), marginLeft: SP2.sm, textTransform: 'none', letterSpacing: 0 },
   labelWrap: { display: 'inline-flex', alignItems: 'center' },

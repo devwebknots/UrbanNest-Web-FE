@@ -72,7 +72,6 @@ export const PROMOTE_S = {
   topDesc:    { marginTop: SP2.md },
   topActions: { ...UI2.row(SP2.lg), marginTop: 'auto', paddingTop: SP2.lg },   // button + Details sit at the bottom of the card
   topBtn:     { ...UI2.btnSm, width: 'auto', marginTop: 0 },
-  costValue:  { ...T2.kpiValue },   // standard value figure — 20px · 400
   costSuffix: { ...UI2.text.label, marginLeft: SP2.xs },
 
   // Lead Preferences rows
@@ -261,7 +260,7 @@ export function PlansCard({
         <div style={S.cost}>
           <span style={S.costLabel}>{costLabel}</span>
           <span>
-            <span style={S.costValue}>{costValue}</span>
+            <span style={WZ.amount}>{costValue}</span>
             {costSuffix && <span style={S.costSuffix}>{costSuffix}</span>}
           </span>
         </div>

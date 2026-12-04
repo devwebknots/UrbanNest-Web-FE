@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { SectionCard, TextLink } from '../../../components/ui';
-import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, T2, UI2 } from '../../../constants';
+import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, UI2 } from '../../../constants';
 import { WZ } from './listingWizardV2';
 import photoPlaceholder from '../../../assets/landlord/unit-placeholder.jpg';
 
@@ -63,7 +63,6 @@ export const PUBLISH_S = {
   // Footer — total due today
   total:     { ...UI2.row(SP2.lg) },
   totalLbl:  { ...UI2.capsLabel, display: 'block' },
-  totalVal:  { ...T2.kpiValue },   // standard value figure — 20px · 400, same as the Step 3 promotion cost
 };
 
 const S = PUBLISH_S;
@@ -177,7 +176,7 @@ export function TotalDue({ value }) {
     <span style={S.total}>
       <span>
         <span style={S.totalLbl}>Total Due Today</span>
-        <span style={S.totalVal}>{value}</span>
+        <span style={WZ.amount}>{value}</span>
       </span>
     </span>
   );
