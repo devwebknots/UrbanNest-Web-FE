@@ -10,8 +10,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Grid } from '../../../components/layout';
-import { SectionCard, CornerArt, FormField, SelectField, FIELD2, Checkbox, Switch, RadioPill, TextLink } from '../../../components/ui';
-import { C2, G2, TONES2, ACCENT2, F2, FS2, FW2, SP2, SZ2, R2, SH2, T2, UI2 } from '../../../constants';
+import { SectionCard, CornerArt, FormField, SelectField, FIELD2, Checkbox, Switch, RadioPill, TextLink, TicketCard } from '../../../components/ui';
+import { C2, G2, TONES2, ACCENT2, F2, FS2, SP2, SZ2, R2, SH2, T2, UI2 } from '../../../constants';
 import { AiAssist, WZ } from './listingWizardV2';
 import planArt from '../../../assets/landlord/listings-hero.jpg';   // building art on the plan cards (Listings banner art)
 import interiorArt from '../../../assets/pm/services/service-hd.jpg';
@@ -30,11 +30,8 @@ export const PROMOTE_S = {
   soon:       { ...UI2.pill(TONES2.neutral) },
   checkPad:   { paddingTop: SP2.xxs },
 
-  // "Already Paid" entitlement rows
+  // "Already Paid" entitlements (ui/TicketCard)
   paidList:   { ...UI2.stack(SP2.sm), marginBottom: SP2.lg },
-  paid:       (on) => ({ ...UI2.tintRow, justifyContent: 'space-between', cursor: 'pointer', border: 'none', width: '100%', textAlign: 'left', fontFamily: 'inherit', background: on ? TONES2.primary.soft : C2.background }),
-  paidName:   { ...UI2.text.title, ...UI2.row(SP2.xs) },
-  paidState:  (on) => ({ fontSize: FS2.sm, fontWeight: FW2.medium, color: on ? C2.primary : C2.textSecondary, flexShrink: 0 }),
 
   // Plan cards — sideways row
   planRow:    { ...UI2.row(SP2.sm), alignItems: 'stretch' },
@@ -75,7 +72,7 @@ export const PROMOTE_S = {
   topDesc:    { marginTop: SP2.md },
   topActions: { ...UI2.row(SP2.lg), marginTop: 'auto', paddingTop: SP2.lg },   // button + Details sit at the bottom of the card
   topBtn:     { ...UI2.btnSm, width: 'auto', marginTop: 0 },
-  costValue:  { ...T2.kpiValue, fontFamily: F2.heading, fontWeight: FW2.semibold },   // 20 · Playfair · 600
+  costValue:  { ...T2.kpiValue },   // standard value figure — 20px · 400
   costSuffix: { ...UI2.text.label, marginLeft: SP2.xs },
 
   // Lead Preferences rows
@@ -207,16 +204,8 @@ export function PlansCard({
               const selected = sub.id === selectedSubscriptionId;
               const expiresLabel = new Date(sub.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
-                <button key={sub.id} type="button" style={S.paid(selected)} onClick={() => onChooseSubscription(sub.id)} aria-pressed={selected}>
-                  <span style={UI2.minWidth0}>
-                    <span style={S.paidName}>
-                      <i className="ti ti-rosette-discount-check" style={{ color: C2.primary }} aria-hidden="true" />
-                      Already Paid — {planName}
-                    </span>
-                    <span style={{ ...WZ.hint, display: 'block' }}>Standing entitlement, purchased from My Services · Valid through {expiresLabel}</span>
-                  </span>
-                  <span style={S.paidState(selected)}>{selected ? '✓ Selected' : 'Use this'}</span>
-                </button>
+                <TicketCard key={sub.id} title={planName} sub={`Already paid · valid through ${expiresLabel}`}
+                  selected={selected} onClick={() => onChooseSubscription(sub.id)} hint="Standing entitlement, purchased from My Services" />
               );
             })}
           </div>

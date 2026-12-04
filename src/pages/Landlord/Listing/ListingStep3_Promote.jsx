@@ -29,11 +29,14 @@
 // The plan row now scrolls natively (arrows scroll it a card at a time) instead of the old fixed
 // 3-cards-per-view index — the plans, selection and what gets saved are the same.
 // ─────────────────────────────────────────────────────────────────────────────
+//
+// 2026-12-04 — REDESIGNED on Design System v2 with the PM Portal flow's approved look (WizardPage frame).
+//   Data loading, saving, validation and navigation are unchanged.
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
-import { WizardFooter, Modal } from '../../../components/ui';
+import { WizardFooter, PanelModal, PanelSection } from '../../../components/ui';
 import { UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import { WizardPage, WZ } from './listingWizardV2';
@@ -297,9 +300,11 @@ export default function ListingStep3_Promote() {
 
         {/* ── LEFT COLUMN ─────────────────────────────────────────── */}
         <div style={WZ.col}>
-          <ChannelsCard icons channels={channels} onToggle={toggleChannel} />
+          <ChannelsCard topLine channels={channels} onToggle={toggleChannel} />
           <PlansCard
-            icons
+            arrowsOnTop
+            variedArt
+            style={WZ.fill}
             plans={plans} subscriptions={subscriptions}
             selectedPlanId={selectedPlanId} selectedSubscriptionId={selectedSubscriptionId}
             onChoosePlan={choosePlan} onChooseSubscription={chooseSubscription} onDetails={setDetailsPlanId}
@@ -310,8 +315,7 @@ export default function ListingStep3_Promote() {
 
         {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
         <div style={WZ.col}>
-          <LeadCards
-            icons
+          <LeadCards solidAi
             leadContact={leadContact} onContact={setLeadContactField}
             showing={showing} onShowing={setShowingField} onToggleDay={toggleDay}
             leadPrefs={leadPrefs} onTogglePref={toggleLeadPref}
@@ -331,9 +335,10 @@ export default function ListingStep3_Promote() {
 
       {/* Plan details */}
       {detailsPlan && (
-        <Modal
-          icon="ti-rocket" title={`${detailsPlan.name} Plan`} subtitle="What this promotion plan includes"
-          eyebrow={detailsPlan.tag || undefined}
+        <PanelModal
+          layout="header"
+          title={`${detailsPlan.name} Plan`}
+          subtitle={detailsPlan.tag || 'What this promotion plan includes'}
           onClose={() => setDetailsPlanId(null)}
           footer={(
             <>
@@ -344,18 +349,19 @@ export default function ListingStep3_Promote() {
             </>
           )}
         >
-          <div style={S.modalPrice}>
-            {detailsPlan.priceLabel}
-            {detailsPlan.priceSuffix && <span style={S.planSuffix}>{detailsPlan.priceSuffix}</span>}
-          </div>
-          <PlanFeatures features={detailsPlan.features} />
+          <PanelSection>
+            <div style={S.modalPrice}>
+              {detailsPlan.priceLabel}
+              {detailsPlan.priceSuffix && <span style={S.planSuffix}>{detailsPlan.priceSuffix}</span>}
+            </div>
+            <PlanFeatures features={detailsPlan.features} />
+          </PanelSection>
           {detailsPlan.finePrint && (
-            <>
-              <span style={S.fineLabel}>Fine Print</span>
+            <PanelSection title="Fine Print">
               <div style={S.fine}>{detailsPlan.finePrint}</div>
-            </>
+            </PanelSection>
           )}
-        </Modal>
+        </PanelModal>
       )}
     </>
   );

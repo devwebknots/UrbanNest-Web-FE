@@ -24,21 +24,24 @@
 // and navigation is unchanged:
 //   <Grid wideLeft>
 //     left : Unit Information (ReadFields from the Unit record · Floor Plan Name input + NEW tag)
-//            Amenity(s) (ChoiceTile grid · "also update the unit record")
+//            Amenity(s) (ChoiceCard grid · "also update the unit record")
 //            Rental Terms (Rent) | Sales Terms (Sell) — fields · RadioPills · utility Checkboxes · fees · concession
 //     right: Listing Basics (title · description · highlights · available date)
 //            Photos & Media (existing photos to include · uploads (not wired yet) · video / tour URLs · floor plan)
 //   WizardFooter (sticky: Step 2 of 4 · error note · Back · Save & Exit · Continue)
 // ─────────────────────────────────────────────────────────────────────────────
+//
+// 2026-12-04 — REDESIGNED on Design System v2 with the PM Portal flow's approved look (WizardPage frame).
+//   Data loading, saving, validation and navigation are unchanged.
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
 import {
   SectionCard, CornerArt, FormField, ReadField, SelectField, FIELD2,
-  Checkbox, RadioPill, ChoiceTile, WizardFooter, TextLink,
+  Checkbox, RadioPill, ChoiceCard, WizardFooter, TextLink,
 } from '../../../components/ui';
-import { TONES2, SP2, UI2 } from '../../../constants';
+import { SP2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
 import { WizardPage, AiAssist, ChipInput, WZ, DropdownOrCustom, Field } from './listingWizardV2';
 import {
@@ -412,7 +415,6 @@ export default function ListingStep2_Unit() {
 
           {/* Unit Information */}
           <SectionCard
-            icon="ti-bed"
             title="Unit Information"
             subtitle="Pulled from the Unit record — edits here apply to this listing only."
             pattern={false}
@@ -431,8 +433,6 @@ export default function ListingStep2_Unit() {
 
           {/* Amenity(s) */}
           <SectionCard
-            icon="ti-sofa"
-            tone={TONES2.primary}
             title="Amenity(s)"
             subtitle="Sourced from the UN Reference amenity list — not free text."
             pattern={false}
@@ -444,7 +444,7 @@ export default function ListingStep2_Unit() {
               ) : (
                 <Grid layout="three" as="div" style={WZ.tiles}>
                   {amenities.map(a => (
-                    <ChoiceTile key={a.id} icon={a.icon} label={a.name} selected={a.selected} onClick={() => toggleAmenity(a.id)} />
+                    <ChoiceCard key={a.id} icon={a.icon} label={a.name} selected={a.selected} onClick={() => toggleAmenity(a.id)} />
                   ))}
                 </Grid>
               )}
@@ -462,7 +462,6 @@ export default function ListingStep2_Unit() {
           {/* Rental Terms (listingType === 'RENT') */}
           {listingType === 'RENT' && (
             <SectionCard
-              icon="ti-cash"
               title="Rental Terms"
               subtitle="Shown because Listing Type = Rent."
               pattern={false}
@@ -563,7 +562,6 @@ export default function ListingStep2_Unit() {
           {/* Sales Terms (listingType === 'SALE') */}
           {listingType === 'SALE' && (
             <SectionCard
-              icon="ti-cash"
               title="Sales Terms"
               subtitle="Shown because Listing Type = Sell."
               pattern={false}
@@ -625,12 +623,12 @@ export default function ListingStep2_Unit() {
         <div style={WZ.col}>
 
           {/* Listing Basics */}
-          <SectionCard icon="ti-file-text" title="Listing Basics" pattern={false}>
+          <SectionCard title="Listing Basics" pattern={false}>
             <div style={{ ...UI2.stack(SP2.lg), ...WZ.body }}>
-              <FormField label="Listing Title" action={<AiAssist />}>
+              <FormField label="Listing Title" action={<AiAssist solid />}>
                 <Field placeholder="e.g. Stunning 2BR with City Views" value={basics.title} onChange={v => setBasic('title', v)} label="Listing title" />
               </FormField>
-              <FormField label="Listing Description" action={<AiAssist />}>
+              <FormField label="Listing Description" action={<AiAssist solid />}>
                 <textarea
                   className="un2-focus-ring"
                   style={FIELD2.textarea}
@@ -657,7 +655,7 @@ export default function ListingStep2_Unit() {
           </SectionCard>
 
           {/* Photos & Media */}
-          <SectionCard icon="ti-photo" title="Photos & Media" pattern={false}>
+          <SectionCard title="Photos & Media" pattern={false}>
             <div style={WZ.body}>
               <div style={WZ.labelRow}>
                 <span style={UI2.capsLabel}>Existing Photos</span>

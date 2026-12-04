@@ -8,11 +8,19 @@
 
 import React from 'react';
 import { SectionCard, TextLink } from '../../../components/ui';
-import { C2, TONES2, F2, FS2, FW2, SP2, SZ2, R2, SH2, T2, UI2 } from '../../../constants';
+import { C2, TONES2, FS2, FW2, SP2, SZ2, R2, SH2, T2, UI2 } from '../../../constants';
 import { WZ } from './listingWizardV2';
 import photoPlaceholder from '../../../assets/landlord/unit-placeholder.jpg';
 
 export const PUBLISH_S = {
+  // multi-unit Step 4 — "Fix now" links for units that are not ready
+  fixUnits: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: SP2.lg, rowGap: SP2.sm, marginTop: SP2.sm, paddingBottom: SP2.xxs },
+  // "published" pop-up — the listing row inside it
+  doneItem:  { ...UI2.tintRow, marginBottom: SP2.sm },
+  doneThumb: { width: SZ2.icon.lg + SP2.md, height: SZ2.icon.lg + SP2.md, borderRadius: R2.lg, objectFit: 'cover', flexShrink: 0 },
+  doneText:  { ...UI2.stack(SP2.xxs), flex: 1, minWidth: 0 },
+  doneName:  { ...UI2.text.rowTitle, ...UI2.truncate },
+  doneSub:   { ...UI2.text.meta, ...UI2.truncate },
   edit:      { ...UI2.btn.link },
   // Listing Preview — preview card │ summary items
   preview:   { alignItems: 'start' },                  // <Grid wideRight>: preview card │ summary items
@@ -55,7 +63,7 @@ export const PUBLISH_S = {
   // Footer — total due today
   total:     { ...UI2.row(SP2.lg) },
   totalLbl:  { ...UI2.capsLabel, display: 'block' },
-  totalVal:  { ...T2.kpiValue, fontFamily: F2.heading, fontWeight: FW2.semibold },   // 20 · Playfair · 600 — same as the Step 3 promotion cost
+  totalVal:  { ...T2.kpiValue },   // standard value figure — 20px · 400, same as the Step 3 promotion cost
 };
 
 const S = PUBLISH_S;

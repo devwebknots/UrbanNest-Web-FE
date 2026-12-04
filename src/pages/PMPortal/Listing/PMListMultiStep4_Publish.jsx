@@ -66,11 +66,6 @@ import { MIN_REQUIRED_PHOTOS } from '../../Landlord/Listing/mockListingData';
 // Portal) already uses, so Org PM's Multi-Unit Compliance & Validation
 // agrees with every other wizard.
 
-// page-specific layout (tokens only)
-const S = {
-  fixUnits: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: SP2.lg, rowGap: SP2.sm, marginTop: SP2.sm, paddingBottom: SP2.xxs },
-};
-
 const WEEKDAY_ORDER = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const DAY_LABELS = { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' };
 
@@ -421,7 +416,7 @@ export default function PMListMultiStep4_Publish() {
       title: c.title,
       sub: c.sub,
       extra: fixUnits.length > 0 && (
-        <div style={S.fixUnits}>
+        <div style={PUBLISH_S.fixUnits}>
           {fixUnits.map(u => <TextLink key={u.id} onClick={() => goToFix(c, u.id)}>{u.label}</TextLink>)}
         </div>
       ),

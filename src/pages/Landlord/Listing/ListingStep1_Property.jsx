@@ -29,23 +29,26 @@
 //   <Grid wideLeft>
 //     left : (both cards carry the wave art in their top-right corner — CornerArt, like the design)
 //            Property Information (ReadFields from the Property record · description + AI Assist + "also update")
-//            Amenity(s) (ChoiceTile grid · "also update the property record")
+//            Amenity(s) (ChoiceCard grid · "also update the property record")
 //     right: Listing Type (RadioPill Rent / Sell) · Location & Marketing (Switch · neighbourhood · MapPreview ·
 //            area chips) · Schools, Restaurants & Transportation (POI groups · landmarks · website URL)
 //   WizardFooter (sticky: Step 1 of 4 · error note · Save & Exit · Continue)
 // Steps 2–4 still use the old listingWizardShared styles (not touched).
 // ─────────────────────────────────────────────────────────────────────────────
+//
+// 2026-12-04 — REDESIGNED on Design System v2 with the PM Portal flow's approved look (WizardPage frame).
+//   Data loading, saving, validation and navigation are unchanged.
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
 import {
   SectionCard, CornerArt, FormField, ReadField, FIELD2,
-  Switch, Checkbox, RadioPill, ChoiceTile, MapPreview, WizardFooter,
+  Switch, Checkbox, RadioPill, ChoiceCard, MapPreview, WizardFooter,
 } from '../../../components/ui';
-import { TONES2, SP2, UI2 } from '../../../constants';
+import { SP2, SZ2, UI2 } from '../../../constants';
 import { STEPS } from './listingWizardShared';
-import { WizardPage, AiAssist, ChipInput, WZ, PoiGroup } from './listingWizardV2';   // shared v2 frame (backdrop · breadcrumb · header · stepper)
+import { WizardPage, MAP_PINS, AiAssist, ChipInput, WZ, PoiGroup } from './listingWizardV2';   // shared v2 frame (backdrop · breadcrumb · header · stepper)
 import { MAP_PILLS } from './mockListingData';
 import {
   getProperty, patchProperty, getUnit, getAmenityCatalog,
@@ -283,7 +286,6 @@ export default function ListingStep1_Property() {
 
           {/* Property Information */}
           <SectionCard
-            icon="ti-building"
             title="Property Information"
             subtitle="Pulled from the Property record — edits here apply to this listing only."
             pattern={false}
@@ -311,28 +313,28 @@ export default function ListingStep1_Property() {
                     )}
                   </span>
                 )}
-                action={<AiAssist />}
+                action={<AiAssist solid />}
               >
                 <textarea
                   className="un2-focus-ring"
-                  style={FIELD2.textarea}
+                  style={{ ...FIELD2.textarea, minHeight: SZ2.textarea * 2 }}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   aria-label="Property description"
                 />
-                <Checkbox
-                  checked={updatePropertyDescription}
-                  onChange={() => setUpdatePropertyDescription(v => !v)}
-                  label="Also update the Property record"
-                />
+                <div style={{ marginTop: SP2.xs }}>
+                  <Checkbox
+                    checked={updatePropertyDescription}
+                    onChange={() => setUpdatePropertyDescription(v => !v)}
+                    label="Also update the Property record"
+                  />
+                </div>
               </FormField>
             </Grid>
           </SectionCard>
 
           {/* Amenity(s) */}
           <SectionCard
-            icon="ti-home"
-            tone={TONES2.primary}
             title="Amenity(s)"
             subtitle="Sourced from the UN Reference amenity list — not free text."
             pattern={false}
@@ -345,7 +347,7 @@ export default function ListingStep1_Property() {
               ) : (
                 <Grid layout="three" as="div" style={WZ.tiles}>
                   {amenities.map(a => (
-                    <ChoiceTile key={a.id} icon={a.icon} label={a.name} selected={a.selected} onClick={() => toggleAmenity(a.id)} />
+                    <ChoiceCard key={a.id} icon={a.icon} label={a.name} selected={a.selected} onClick={() => toggleAmenity(a.id)} />
                   ))}
                 </Grid>
               )}
@@ -365,7 +367,7 @@ export default function ListingStep1_Property() {
         <div style={WZ.col}>
 
           {/* Listing Type */}
-          <SectionCard icon="ti-tag" title="Listing Type" subtitle="What do you want to do with this unit?" pattern={false}>
+          <SectionCard title="Listing Type" subtitle="What do you want to do with this unit?" pattern={false}>
             <div style={WZ.typeRadios} role="radiogroup" aria-label="Listing type">
               <RadioPill label="Rent" on={listingType === 'RENT'} onClick={() => setListingType('RENT')} />
               <RadioPill label="Sell" on={listingType === 'SALE'} onClick={() => setListingType('SALE')} />
@@ -376,7 +378,7 @@ export default function ListingStep1_Property() {
           </SectionCard>
 
           {/* Location & Marketing */}
-          <SectionCard icon="ti-map-pin" title="Location & Marketing" pattern={false}>
+          <SectionCard title="Location & Marketing" subtitle="How prospects see where this property is." pattern={false}>
             <div style={WZ.body}>
               <div style={WZ.rowBetween}>
                 <div>
@@ -394,9 +396,9 @@ export default function ListingStep1_Property() {
                   <span style={WZ.zipTag}><i className="ti ti-map-pin" aria-hidden="true" />{property.zip_code}</span>
                 )}
               </div>
-              <div style={WZ.areas}>Areas of Interest</div>
-              <p style={WZ.hint}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
-              <div style={WZ.mapGap}><MapPreview /></div>
+              <span style={WZ.areasLabel}>Areas of Interest</span>
+              <p style={WZ.areasNote}>Illustrative preview only — a live, interactive map isn't wired up yet.</p>
+              <div style={WZ.mapGap}><MapPreview pins={MAP_PINS} /></div>
               <div style={WZ.mapChips}>
                 {MAP_PILLS.map(p => (
                   <button key={p} type="button" style={UI2.filterChip(activePill === p)} onClick={() => setActivePill(p)} aria-pressed={activePill === p}>{p}</button>
@@ -409,7 +411,7 @@ export default function ListingStep1_Property() {
           <SectionCard
             title="Schools, Restaurants & Transportation"
             subtitle="AI Assist will auto-populate this from the property address once available — add entries manually for now."
-            action={<AiAssist />}
+            action={<AiAssist solid />}
             pattern={false}
             style={WZ.fill}
           >

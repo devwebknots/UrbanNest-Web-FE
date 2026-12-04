@@ -27,12 +27,15 @@
 //   WizardFooter (sticky: TOTAL DUE TODAY │ ⓘ payment note / publish error · Back · Save & Exit · Pay & Publish)
 //   Modal "Listing Published" after a successful publish (Done → unit page)
 // ─────────────────────────────────────────────────────────────────────────────
+//
+// 2026-12-04 — REDESIGNED on Design System v2 with the PM Portal flow's approved look (WizardPage frame).
+//   Data loading, saving, validation and navigation are unchanged.
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Grid } from '../../../components/layout';
-import { SectionCard, CornerArt, WizardFooter, SuccessModal } from '../../../components/ui';
-import { UI2 } from '../../../constants';
+import { SectionCard, CornerArt, WizardFooter, PanelModal } from '../../../components/ui';
+import { TONES2, UI2 } from '../../../constants';
 import { WizardPage, WZ } from './listingWizardV2';
 import { Item, EditLink, PreviewCard, DistributionCard, ComplianceCard, TotalDue, PUBLISH_S as S } from './listingPublishV2';
 import { MIN_REQUIRED_PHOTOS } from './mockListingData';
@@ -316,7 +319,6 @@ export default function ListingStep4_Publish() {
 
           {/* Listing Preview */}
           <SectionCard
-            icon="ti-eye"
             title="Listing Preview"
             subtitle="How this will appear to prospects on the marketplace"
             action={editLink(2)}
@@ -341,19 +343,18 @@ export default function ListingStep4_Publish() {
 
               {/* summary items */}
               <Grid layout="two" as="div" style={S.items}>
-                <Item icon="ti-building" label="Listing Type" value={listingType === 'RENT' ? 'For Rent' : 'For Sale'} />
-                <Item icon="ti-calendar" label="Available Date" value={availableDateDisplay || 'Not set'} muted={!availableDateDisplay} />
-                <Item icon="ti-photo" label="Photos" value={`${selectedPhotoCount} selected`} />
-                <Item icon="ti-stack-2" label="Floor Plan" value={unit.floor_plan_name || 'Not set'} muted={!unit.floor_plan_name} />
-                <Item icon="ti-player-play" label="Video / Virtual Tour" value={hasVideoOrTour ? 'Added' : 'Not added'} muted={!hasVideoOrTour} />
-                <Item icon="ti-star" label="Highlights" value={highlightsText} muted={!listing.highlights?.length} />
+                <Item icon="ti-building" label="Listing Type" value={listingType === 'RENT' ? 'For Rent' : 'For Sale'} wrap full />
+                <Item icon="ti-calendar" label="Available Date" value={availableDateDisplay || 'Not set'} muted={!availableDateDisplay} wrap full />
+                <Item icon="ti-photo" label="Photos" value={`${selectedPhotoCount} selected`} wrap full />
+                <Item icon="ti-stack-2" label="Floor Plan" value={unit.floor_plan_name || 'Not set'} muted={!unit.floor_plan_name} wrap full />
+                <Item icon="ti-player-play" label="Video / Virtual Tour" value={hasVideoOrTour ? 'Added' : 'Not added'} muted={!hasVideoOrTour} wrap full />
+                <Item icon="ti-star" label="Highlights" value={highlightsText} muted={!listing.highlights?.length} wrap full />
               </Grid>
             </Grid>
           </SectionCard>
 
           {/* Lead & Showing Summary */}
           <SectionCard
-            icon="ti-headset"
             title="Lead & Showing Summary"
             action={editLink(3)}
             pattern={false}
@@ -361,10 +362,10 @@ export default function ListingStep4_Publish() {
             decoration={<CornerArt />}
           >
             <Grid layout="two" as="div" style={{ ...S.items, ...WZ.body }}>
-              <Item icon="ti-user" label="Contact" value={`${leadSettings.contact_name || '—'} · ${leadSettings.preferred_contact_method === 'PHONE' ? 'Phone' : 'Email'}`} />
-              <Item icon="ti-calendar-event" label="Showing Method" value={leadSettings.showing_method === 'SCHEDULED' ? 'Scheduled' : 'Self-Guided'} />
-              <Item icon="ti-calendar" label="Available Days" value={formatAvailableDays(leadSettings.available_days)} />
-              <Item icon="ti-bolt" label="Auto-Response" value={leadSettings.auto_response ? 'Enabled' : 'Disabled'} muted={!leadSettings.auto_response} />
+              <Item icon="ti-user" label="Contact" value={`${leadSettings.contact_name || '—'} · ${leadSettings.preferred_contact_method === 'PHONE' ? 'Phone' : 'Email'}`} wrap full />
+              <Item icon="ti-calendar-event" label="Showing Method" value={leadSettings.showing_method === 'SCHEDULED' ? 'Scheduled' : 'Self-Guided'} wrap full />
+              <Item icon="ti-calendar" label="Available Days" value={formatAvailableDays(leadSettings.available_days)} wrap full />
+              <Item icon="ti-bolt" label="Auto-Response" value={leadSettings.auto_response ? 'Enabled' : 'Disabled'} muted={!leadSettings.auto_response} wrap full />
             </Grid>
           </SectionCard>
         </div>
@@ -374,7 +375,8 @@ export default function ListingStep4_Publish() {
 
           {/* Distribution & Promotion Summary */}
           <DistributionCard
-            icons
+            standard
+            subtitle="Where this listing will appear and what it costs"
             channels={channelSelections}
             action={editLink(3)}
             rows={[
@@ -386,7 +388,7 @@ export default function ListingStep4_Publish() {
 
           {/* Compliance & Validation */}
           <ComplianceCard
-            icons
+            tidy
             blocked={hasBlockingIssues}
             checks={checks.map(c => ({ ok: c.status === 'ok', title: c.title, sub: c.sub, onFix: c.fixStep ? () => goToStep(c.fixStep) : null }))}
           />
@@ -409,23 +411,40 @@ export default function ListingStep4_Publish() {
 
       {/* Published — a small popup over the still-visible Step 4 page (Session 47 fix), Done → unit page */}
       {(published || TEST_CASES.showListingPublishedModal) && (
-        <SuccessModal
+        <PanelModal
+          compact
+          layout="glass"
+          icon="ti-circle-check"
           title={amountDueToday > 0 ? "Payment successful — you're live!" : 'Listing published!'}
-          message={`${propertyName} · Unit ${unit.unit_number} is now live on the marketplace.`}
-          item={{
-            image: coverUrl, fallback: photoPlaceholder, status: 'Live',
-            name: `${propertyName} · Unit ${unit.unit_number}`,
-            sub: priceValue ? `${Number(priceValue).toLocaleString()}${priceSuffix ? ` ${priceSuffix}` : ''}` : (addressLine1 || addressLine2),
-          }}
-          details={[
-            { label: 'Promotion plan', value: `${plan.name} (${plan.durationDays} days)` },
-            { label: amountDueToday > 0 ? 'Amount paid' : 'Cost', value: totalLabel, strong: true },
-            publishedListing?.expires_at && { label: 'Live until', value: formatDateTime(publishedListing.expires_at) },
-          ].filter(Boolean)}
-          secondary={{ label: 'All listings', icon: 'ti-list-details', onClick: () => navigate('/landlord-portal/listings') }}
-          primary={{ label: 'View unit', icon: 'ti-arrow-right', onClick: handleDone }}
+          subtitle={`${propertyName} · Unit ${unit.unit_number} is now live on the marketplace.`}
           onClose={handleDone}
-        />
+          footer={(
+            <>
+              <button type="button" className="un2-btn" style={{ ...UI2.btn.soft, flex: 1 }} onClick={() => navigate('/landlord-portal/listings')}>
+                <i className="ti ti-list-details" style={UI2.btnIcon} aria-hidden="true" /> All listings
+              </button>
+              <button type="button" className="un2-btn" style={{ ...UI2.btn.brand, flex: 1 }} onClick={handleDone}>
+                View unit <i className="ti ti-arrow-right" style={UI2.btnIcon} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        >
+          <div style={S.doneItem}>
+            <img src={coverUrl || photoPlaceholder} alt="" style={S.doneThumb} onError={e => { if (e.currentTarget.src !== photoPlaceholder) e.currentTarget.src = photoPlaceholder; }} />
+            <div style={S.doneText}>
+              <span style={S.doneName}>{propertyName} · Unit {unit.unit_number}</span>
+              <span style={S.doneSub}>{priceValue ? `${Number(priceValue).toLocaleString()}${priceSuffix ? ` ${priceSuffix}` : ''}` : (addressLine1 || addressLine2)}</span>
+            </div>
+            <span style={UI2.pill(TONES2.primary)}>Live</span>
+          </div>
+          {[
+            { label: 'Promotion plan', value: `${plan.name} (${plan.durationDays} days)` },
+            { label: amountDueToday > 0 ? 'Amount paid' : 'Cost', value: totalLabel },
+            publishedListing?.expires_at && { label: 'Live until', value: formatDateTime(publishedListing.expires_at) },
+          ].filter(Boolean).map((d, n) => (
+            <div key={d.label} style={UI2.kvRow(n === 0)}><span>{d.label}</span><span style={UI2.kvVal}>{d.value}</span></div>
+          ))}
+        </PanelModal>
       )}
     </>
   );

@@ -147,7 +147,12 @@ export function WizardHeader({ title, subtitle, current, steps = STEPS }) {
 // PageShell + wave backdrop + breadcrumb + "Create Listing" header (status pill) + stepper
 export const DEFAULT_SUB = 'Define what is being offered and ensure information for prospects is correct.';
 
-export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, subtitle = DEFAULT_SUB, children }) {
+// map preview pins kept clear of the map's top edge (the default top pin touches it)
+export const MAP_PINS = [
+  { x: '22%', y: '32%' }, { x: '68%', y: '40%' }, { x: '34%', y: '72%' }, { x: '48%', y: '56%', active: true },
+];
+
+export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, title = 'Create Listing', subtitle = DEFAULT_SUB, children }) {
   return (
     <PageShell animate backdrop={<ImageBackdrop image={backdropArt} />} activePage="listings" title="UrbanNest Landlord">
       <Breadcrumb items={[
@@ -155,7 +160,7 @@ export function WizardPage({ propertyName, unitLabel, current, steps = STEPS, su
         { label: propertyName || '…', onClick: () => window.history.back() },
         { label: unitLabel },
       ]} />
-      <WizardHeader title="Create Listing" subtitle={subtitle} current={current} steps={steps} />
+      <WizardHeader title={title} subtitle={subtitle} current={current} steps={steps} />
       {children}
     </PageShell>
   );

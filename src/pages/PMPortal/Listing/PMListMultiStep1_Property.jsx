@@ -43,8 +43,8 @@ import {
 } from '../../../components/ui';
 import { SP2, SZ2, UI2 } from '../../../constants';
 import { MULTI_STEPS } from './pmListingWizardShared';
-import PMWizardPage, { MAP_PINS } from './PMWizardPage';
-import { AiAssist, ChipInput, WZ } from '../../Landlord/Listing/listingWizardV2';
+import PMWizardPage from './PMWizardPage';
+import { MAP_PINS, AiAssist, ChipInput, WZ } from '../../Landlord/Listing/listingWizardV2';
 import { MAP_PILLS } from '../../Landlord/Listing/mockListingData';
 import { getProperty, getAmenityCatalog } from '../../Landlord/Listing/listingApi';
 import {
