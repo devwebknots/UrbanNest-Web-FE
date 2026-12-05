@@ -26,7 +26,7 @@ import HeroStats from './HeroStats';
 
 // The wave (viewBox 0 0 100 40, stretched across the photo's lower 40%), traced from the dashboard art:
 // crest on the left, a dip under the building that stops above the bottom edge, rising up the right edge.
-const WAVE = {
+export const WAVE = {   // also frames the owner's photo in the website hero (components/website BannerArt) — read-only use there
   body:  'M0 14 C8 6 18 4 28 8 C38 12 44 24 52 28 C60 32 70 32 80 26 C88 21 95 14 100 8 L100 40 L0 40 Z',
   crest: 'M0 14 C8 6 18 4 28 8 C38 12 44 24 52 28 C60 32 70 32 80 26 C88 21 95 14 100 8',
 };

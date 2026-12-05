@@ -12,13 +12,14 @@
 //   Tag         on a photo = UI2.photoTagGlass; soft / accent = UI2.pill in the site tone
 //   IconBox     UI2.iconBox in the site tone · EmptyNote = ui/EmptyState · Initials = UI2.avatar look
 
-import React from 'react';
+import React, { useId } from 'react';
 import { useWebsite } from './WebsiteContext';
 import {
   NEUTRAL, RADIUS, SHADOW, MAX_WIDTH, V, TEXT, HEADING, SITE_TONE, CARD_PAD, space,
 } from './websiteTheme';
-import { G2, LS2, SP2, SZ2, T2, UI2, pad } from '../../constants';
+import { C2, G2, LS2, SP2, SZ2, T2, UI2, pad } from '../../constants';
 import EmptyState from '../ui/EmptyState';
+import { WAVE } from '../ui/WaveHero';
 import CardPattern from '../ui/CardPattern';
 import placeholderImage from '../../assets/landlord/property-placeholder.jpg';
 // Hero photo when the owner sets none: the Landlord dashboard banner art (bright building framed by soft
@@ -153,16 +154,42 @@ export function Banner({ children, style }) {
 // Banner photo = ProfileHero's artwork blend. Wide: behind the right side from max(40%, 560px), left edge
 // feathered (--un2-profile-hero-mask), anchored 'left center'. Phones: a 2 : 1 strip bled to the banner edges
 // above the text, bottom edge feathered (--un2-profile-hero-mask-top). Empty image → the dashboard banner art.
+// The owner's own photo gets the SAME frame as the dashboard art (the template stays, only the picture changes):
+// pastel sky wash + a soft white sweep in the top-left corner + the glassy wave along the base (= WaveHero's
+// wave, ui/WaveHero WAVE). The default art already has its waves baked in, so it is shown as is.
+const TOP_SWEEP = 'M0 0 L0 30 C6 16 16 5 30 0 Z';   // viewBox 0 0 100 100 — the dashboard art's top-left arc
 export function BannerArt({ image }) {
   const { compact } = useWebsite();
+  const uid = useId().replace(/:/g, '');
+  const svgBox = { position: 'absolute', left: 0, right: 0, width: '100%', display: 'block' };
   return (
     <div aria-hidden="true" style={{
       backgroundImage: `url(${image || HERO_FALLBACK})`, backgroundSize: 'cover', backgroundPosition: compact ? 'center top' : 'left center',
-      backgroundRepeat: 'no-repeat', pointerEvents: 'none',
+      backgroundRepeat: 'no-repeat', pointerEvents: 'none', overflow: 'hidden',
       ...(compact
-        ? { aspectRatio: '2 / 1', margin: pad(-SP2.xl, -SP2.lg, SP2.xs), WebkitMaskImage: 'var(--un2-profile-hero-mask-top)', maskImage: 'var(--un2-profile-hero-mask-top)' }
+        ? { position: 'relative', aspectRatio: '2 / 1', margin: pad(-SP2.xl, -SP2.lg, SP2.xs), WebkitMaskImage: 'var(--un2-profile-hero-mask-top)', maskImage: 'var(--un2-profile-hero-mask-top)' }
         : { position: 'absolute', top: 0, right: 0, bottom: 0, left: `max(${SZ2.profileHeroPhotoStart}, ${SZ2.profileHeroTextEnd}px)`, WebkitMaskImage: 'var(--un2-profile-hero-mask)', maskImage: 'var(--un2-profile-hero-mask)' }),
-    }} />
+    }}>
+      {image && (
+        <>
+          <div style={{ position: 'absolute', inset: 0, background: G2.profileHeroWash }} />
+          <svg style={{ ...svgBox, top: 0, height: '100%' }} viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path d={TOP_SWEEP} fill={C2.white} fillOpacity={0.85} />
+          </svg>
+          <svg style={{ ...svgBox, bottom: -SZ2.hairline * 2, height: `calc(40% + ${SZ2.hairline * 2}px)` }} viewBox="0 0 100 40" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id={`${uid}-wave`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={C2.heroWaveCrest} />
+                <stop offset="0.5" stopColor={C2.heroWaveBase} />
+                <stop offset="1" stopColor={C2.chipBlue} />
+              </linearGradient>
+            </defs>
+            <path d={WAVE.body} fill={`url(#${uid}-wave)`} />
+            <path d={WAVE.crest} fill="none" stroke={C2.white} strokeWidth={SZ2.hairline * 2} vectorEffect="non-scaling-stroke" />
+          </svg>
+        </>
+      )}
+    </div>
   );
 }
 
