@@ -17,8 +17,9 @@ import { useWebsite } from './WebsiteContext';
 import {
   NEUTRAL, RADIUS, SHADOW, MAX_WIDTH, V, TEXT, HEADING, SITE_TONE, CARD_PAD, space,
 } from './websiteTheme';
-import { LS2, SP2, SZ2, T2, UI2, pad } from '../../constants';
+import { G2, LS2, SP2, SZ2, T2, UI2, pad } from '../../constants';
 import EmptyState from '../ui/EmptyState';
+import CardPattern from '../ui/CardPattern';
 import placeholderImage from '../../assets/landlord/property-placeholder.jpg';
 // Hero photo when the owner sets none: the Landlord dashboard banner art (bright building framed by soft
 // waves, light sky) — made for the ProfileHero blend the website hero copies. (Shared file; read-only use.)
@@ -135,6 +136,72 @@ export function Action({ children, kind = 'primary', to, href, onDark = false, f
   );
 }
 
+// Banner = the ProfileHero surface (Landlord dashboard banner): G2.profileHero · R2.xxl · SH2.glass. ONE surface
+// for every page header / call-to-action banner (Home hero · About profile · CTA), so all pages share the look.
+// Padding: phones 20 / 16 · wide 24 / 32 (= ProfileHero). Children may position absolutely inside.
+export const bannerPad = (compact) => (compact ? pad(SP2.xl, SP2.lg) : pad(SP2.xxl, SP2.xxxl));
+export function Banner({ children, style }) {
+  const { compact } = useWebsite();
+  return (
+    <div style={{
+      position: 'relative', overflow: 'hidden', isolation: 'isolate', borderRadius: RADIUS.xl, background: G2.profileHero,
+      boxShadow: SHADOW.card, padding: bannerPad(compact), ...style,
+    }}>{children}</div>
+  );
+}
+
+// Banner photo = ProfileHero's artwork blend. Wide: behind the right side from max(40%, 560px), left edge
+// feathered (--un2-profile-hero-mask), anchored 'left center'. Phones: a 2 : 1 strip bled to the banner edges
+// above the text, bottom edge feathered (--un2-profile-hero-mask-top). Empty image → the dashboard banner art.
+export function BannerArt({ image }) {
+  const { compact } = useWebsite();
+  return (
+    <div aria-hidden="true" style={{
+      backgroundImage: `url(${image || HERO_FALLBACK})`, backgroundSize: 'cover', backgroundPosition: compact ? 'center top' : 'left center',
+      backgroundRepeat: 'no-repeat', pointerEvents: 'none',
+      ...(compact
+        ? { aspectRatio: '2 / 1', margin: pad(-SP2.xl, -SP2.lg, SP2.xs), WebkitMaskImage: 'var(--un2-profile-hero-mask-top)', maskImage: 'var(--un2-profile-hero-mask-top)' }
+        : { position: 'absolute', top: 0, right: 0, bottom: 0, left: `max(${SZ2.profileHeroPhotoStart}, ${SZ2.profileHeroTextEnd}px)`, WebkitMaskImage: 'var(--un2-profile-hero-mask)', maskImage: 'var(--un2-profile-hero-mask)' }),
+    }} />
+  );
+}
+
+// Banner text column (= ProfileHero content + readability glow behind the text; glow off on phones).
+export function BannerText({ children }) {
+  const { compact } = useWebsite();
+  return (
+    <div style={{ position: 'relative', zIndex: 1, maxWidth: compact ? undefined : SZ2.profileHeroContentMax, minWidth: 0 }}>
+      {!compact && <div aria-hidden="true" style={{ position: 'absolute', top: -SP2.xxl, bottom: -SP2.xxl, left: -SP2.xxxl, right: -SZ2.icon.lg * 2, zIndex: -1, pointerEvents: 'none', background: G2.profileHeroGlow }} />}
+      {children}
+    </div>
+  );
+}
+
+// Check strip = the Home hero feature strip: ✓ · title · meta, open (no cards), hairline above, items split by
+// vertical hairlines. Columns: up to `max` side by side from 560px wide · phones (< 560) = 1 column.
+// items [{ title, text }]
+export function CheckStrip({ items, max = 3, style }) {
+  const { compact, twoUp } = useWebsite();
+  if (!items.length) return null;
+  const n = compact && !twoUp ? 1 : Math.min(items.length, max);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, rowGap: SP2.md, paddingTop: SP2.xl, borderTop: `1px solid ${NEUTRAL.border}`, ...style }}>
+      {items.map((f, i) => (
+        <div key={i} style={{
+          display: 'flex', gap: SP2.sm, alignItems: 'flex-start', minWidth: 0,
+          padding: n === 1 ? 0 : pad(0, SP2.md, 0, i % n ? SP2.md : 0), borderLeft: n > 1 && i % n ? `1px solid ${NEUTRAL.border}` : 'none',
+        }}>
+          <CheckMark />
+          <div style={{ minWidth: 0 }}>
+            <div style={TEXT.title()}>{f.title}</div>
+            {f.text && <div style={TEXT.meta()}>{f.text}</div>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Image with the v2 placeholder surface when no image is set.
 // fallback: image shown when src is empty (default = the property placeholder; the hero passes HERO_FALLBACK)
 export function Picture({ src, fallback = placeholderImage, alt = '', height, ratio, rounded = RADIUS.lg, style, children }) {
@@ -151,12 +218,21 @@ export function Picture({ src, fallback = placeholderImage, alt = '', height, ra
 }
 
 // v2 card (= UI2.card / SectionCard): white · SH2.glass · no border · card padding. tone="panel" = tinted panel.
-export function Card({ children, style, padded = true, tone = 'white' }) {
+// pattern: the SectionCard corner art (ui/CardPattern, faint, behind the content) — true = 'skyline' on wide
+// screens and the lower 'waves' on phones (the skyline's tall blocks would sit behind the full-width button there);
+// or a variant name for both. White cards only.
+export function Card({ children, style, padded = true, tone = 'white', pattern = false }) {
+  const { compact } = useWebsite();
+  const variant = pattern && tone !== 'panel' && (typeof pattern === 'string' ? pattern : (compact ? 'waves' : 'skyline'));
   return (
     <div style={{
       ...UI2.card, background: tone === 'panel' ? V.panel : NEUTRAL.white,
-      boxShadow: tone === 'panel' ? 'none' : SHADOW.card, padding: padded ? CARD_PAD : 0, ...style,
-    }}>{children}</div>
+      boxShadow: tone === 'panel' ? 'none' : SHADOW.card, padding: padded ? CARD_PAD : 0,
+      ...(variant ? { position: 'relative', isolation: 'isolate' } : null), ...style,
+    }}>
+      {variant && <CardPattern variant={variant} />}
+      {children}
+    </div>
   );
 }
 

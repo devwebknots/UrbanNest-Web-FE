@@ -21,15 +21,49 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { SectionCard, DataTable, EmptyState, Modal } from '../../components/ui';
-import { SP2, UI2, T2, TONES2 } from '../../constants';
+import { SectionCard, DataTable, EmptyState, HeroStats, PanelModal } from '../../components/ui';
+import { PMPageShell, Breadcrumb, PageFooter, ImageBackdrop } from '../../components/layout';
+import { C2, SP2, SZ2, UI2, T2, TONES2, ACCENT2, accentTone } from '../../constants';
+import backdropArt from '../../assets/landlord/wizard-backdrop.jpg';   // soft blue wave lines (= PM Listings / Approvals)
 import { billingApi, identityFor, websiteApi } from '../AccountBilling/accountApi';
 import {
-  Field, Notice, PAGE, Pill, PortalShell, Stat, errorText, formatDate, statusLabel, useBillingOptions,
+  Field, Notice, PAGE, PortalShell, errorText, formatDate, statusLabel, useBillingOptions,
 } from '../AccountBilling/billingShared';
 import { AddonPurchaseModal } from '../AccountBilling/AccountBillingPage';
 
 export const MODULE_WEBSITE = 'MARKETING_WEBSITE';
+
+// ── Page layout (Design System v2) — the PM list-page pattern (PM Listings / Approvals are the reference):
+//   Breadcrumb (regular) · open header block: title + subtitle │ Buy more · Create website, HeroStats under it
+//   (allocation) · allocation notices · "Your websites" SectionCard (DataTable) · PageFooter.
+//   Every look is a v2 token / component; nothing typed here. No yellow: allocation warnings use the red tone.
+const S = {
+  headBlock: UI2.pageHead.block,
+  headRow:   UI2.pageHead.row,
+  head:      UI2.pageHead.copy,
+  title:     UI2.pageHead.title,
+  sub:       UI2.pageHead.sub,
+  statsGap:  UI2.pageHead.stats,
+  headActions: { ...UI2.row(SP2.sm), flexWrap: 'wrap' },
+  notices:   UI2.stack(SP2.sm),
+  cellRow:   { ...UI2.row(SP2.sm), flexWrap: 'nowrap', justifyContent: 'flex-end' },   // right-aligned → Archive / Restore line up in every row
+  rowBtn:    { ...UI2.btn.soft, ...UI2.btnSm },
+  rowBtnOut: { ...UI2.btn.outline, ...UI2.btnSmStd },   // fixed standard width (= row buttons on PM Listings)
+  link:      { ...UI2.btn.link, textDecoration: 'none' },
+};
+
+// Website status → v2 status word (dot + coloured word, = PM Listings). Archived grey · suspended red ·
+// live / published green · anything else (draft) brand blue.
+const ARCHIVED = { ...TONES2.neutral, strong: C2.primary };   // archived: dot in the link blue (C2.primary), word stays grey
+function siteTone(r) {
+  if (r.archived_at) return ARCHIVED;
+  if (r.effective_suspended || /SUSPEND/i.test(r.status || '')) return TONES2.error;
+  if (/LIVE|PUBLISH/i.test(r.status || '') || r.published_at) return TONES2.success;
+  return TONES2.primary;
+}
+function StatusWord({ tone, children }) {
+  return <span style={UI2.statusPill(tone)}><span style={UI2.statusDot(tone)} />{children}</span>;
+}
 
 export function websiteRoutes(portal) {
   const base = portal === 'landlord' ? '/landlord-portal/website' : '/pm-portal/marketing/websites';
@@ -62,11 +96,14 @@ function CreateModal({ id, allocation, onClose, onCreated }) {
     finally { setBusy(false); }
   };
 
+  // = the v2 pop-up (PanelModal, layout "photo" — the same template as PM Bank Accounts → Assign Bank Account:
+  //   daytime building + round white edge, logo │ icon + title on the white side; height follows the content)
+  //   Same content as before: title · subtitle · template choices · property field · Cancel / Create.
   return (
-    <Modal title="Create a website" subtitle="Choose one of UrbanNest's published templates." media={false} onClose={onClose}
+    <PanelModal layout="photo" icon="ti-world" width={SZ2.panelModal.sm.minW} title="Create a website" subtitle="Choose one of UrbanNest's published templates." onClose={onClose}
       footer={<>
-        <button type="button" style={UI2.btn.soft} onClick={onClose}>Cancel</button>
-        <button type="button" style={UI2.btn.brand} disabled={busy || !templateId || (needsAnchor && !anchorId)} onClick={create}>Create website</button>
+        <button type="button" className="un2-btn" style={UI2.btn.soft} onClick={onClose}>Cancel</button>
+        <button type="button" className="un2-btn" style={UI2.btn.brand} disabled={busy || !templateId || (needsAnchor && !anchorId)} onClick={create}>Create website</button>
       </>}>
       <div style={UI2.stack(SP2.md)}>
         {error && <Notice kind="error">{error}</Notice>}
@@ -91,7 +128,7 @@ function CreateModal({ id, allocation, onClose, onCreated }) {
           </Field>
         )}
       </div>
-    </Modal>
+    </PanelModal>
   );
 }
 
@@ -144,81 +181,99 @@ export default function WebsitesPage({ portal = 'pm' }) {
     } catch (e) { setNotice({ kind: 'error', text: errorText(e) }); }
   };
 
-  let body;
+  const ready = id && !error && allocation && sites;
+  const notices = ready ? [
+    !allocation.entitled && { kind: 'error', text: `Your account has no website allocation right now (${allocation.reason || 'not entitled'}). New websites can't be created until your subscription includes or you buy the Website service.` },
+    allocation.entitled && allocation.available < 1 && { kind: 'info', text: 'All your website allocations are in use. Archive a website or buy more to create another.' },
+    allocation.discrepancy > 0 && { kind: 'error', text: `You are using ${allocation.discrepancy} more website(s) than your current entitlement. Existing websites are kept; archive one or buy more.` },
+  ].filter(Boolean) : [];
+
+  let body = null;
   if (authLoading) body = null;
-  else if (!id) body = <Notice kind="warning">Websites are available to Property Manager and Landlord accounts.</Notice>;
+  else if (!id) body = <Notice kind="info">Websites are available to Property Manager and Landlord accounts.</Notice>;
   else if (error) body = <Notice kind="error">{error}</Notice>;
-  else if (!allocation || !sites) body = <EmptyState icon="ti-loader" text="Loading websites…" />;
+  else if (!ready) body = <EmptyState icon="ti-loader" text="Loading websites…" />;
   else {
     body = (
-      <div style={PAGE.stack}>
-        {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
-        <SectionCard icon="ti-world" title="Website allocation"
-          subtitle="Websites in draft, live or suspended use an allocation; archived websites don't."
-          action={isOwner ? <button type="button" style={PAGE.btnSoft} onClick={buyMore}>Buy more websites</button> : null}>
-          <div style={PAGE.stats}>
-            <Stat label="Included in plan" value={allocation.included} />
-            <Stat label="Purchased" value={allocation.purchased} />
-            <Stat label="In use" value={allocation.consumed} />
-            <Stat label="Available" value={allocation.available} tone={allocation.available > 0 ? TONES2.success : TONES2.warning} />
-          </div>
-          {!allocation.entitled && (
-            <div style={{ marginTop: SP2.lg }}>
-              <Notice kind="warning">Your account has no website allocation right now ({allocation.reason || 'not entitled'}). New websites can't be created until your subscription includes or you buy the Website service.</Notice>
-            </div>
-          )}
-          {allocation.entitled && allocation.available < 1 && (
-            <div style={{ marginTop: SP2.lg }}>
-              <Notice kind="info">All your website allocations are in use. Archive a website or buy more to create another.</Notice>
-            </div>
-          )}
-          {allocation.discrepancy > 0 && (
-            <div style={{ marginTop: SP2.lg }}>
-              <Notice kind="warning">You are using {allocation.discrepancy} more website(s) than your current entitlement. Existing websites are kept; archive one or buy more.</Notice>
-            </div>
-          )}
-        </SectionCard>
-
-        <SectionCard icon="ti-browser" title="Your websites"
-          action={canAdd ? <button type="button" style={PAGE.btn} disabled={allocation.available < 1} onClick={() => setCreating(true)}>Create website</button> : null}>
-          <DataTable rowKey={r => r.id}
-            columns={[
-              { key: 'name', label: 'Website', type: 'primary', render: r => r.site_name || `Website #${r.id}` },
-              { key: 'status', label: 'Status', type: 'status', fit: true, render: r => (
-                <div style={PAGE.row}>
-                  <Pill>{statusLabel(options, 'website', r.status)}</Pill>
-                  {r.effective_suspended && !r.archived_at && <Pill tone={TONES2.warning}>Suspended (subscription)</Pill>}
-                </div>
-              ) },
-              { key: 'address', label: 'Public address', render: r => (r.slug && r.published_at && !r.archived_at
-                ? <a href={`/site/${r.slug}`} target="_blank" rel="noopener noreferrer">/site/{r.slug}</a> : '—') },
-              { key: 'updated', label: 'Updated', type: 'secondary', fit: true, render: r => formatDate(r.updated_at) },
-              { key: 'actions', label: '', fit: true, render: r => (
-                <div style={PAGE.row}>
-                  {!r.archived_at && canEdit && <button type="button" style={PAGE.btnSoft} onClick={() => navigate(routes.edit(r.id))}>Edit &amp; publish</button>}
-                  {!r.archived_at && canEdit && <button type="button" style={PAGE.btnOutline} disabled={busy === r.id} onClick={() => act(r, websiteApi.archive, 'Archive')}>Archive</button>}
-                  {r.archived_at && canEdit && <button type="button" style={PAGE.btnOutline} disabled={busy === r.id} onClick={() => act(r, websiteApi.restore, 'Restore')}>Restore</button>}
-                </div>
-              ) },
-            ]}
-            rows={sites}
-            empty={<EmptyState icon="ti-world" text="You have no websites yet." />} />
-        </SectionCard>
-      </div>
+      <SectionCard as="section" title="Your websites"
+        subtitle="Websites in draft, live or suspended use an allocation; archived websites don't.">
+        <DataTable rowKey={r => r.id}
+          columns={[
+            { key: 'name', label: 'Website', type: 'primary', render: r => r.site_name || `Website #${r.id}` },
+            { key: 'status', label: 'Status', type: 'status', fit: true, render: r => (
+              <StatusWord tone={siteTone(r)}>
+                {r.effective_suspended && !r.archived_at ? 'Suspended (subscription)' : statusLabel(options, 'website', r.status)}
+              </StatusWord>
+            ) },
+            { key: 'address', label: 'Public address', render: r => (r.slug && r.published_at && !r.archived_at
+              ? <a href={`/site/${r.slug}`} target="_blank" rel="noopener noreferrer" style={S.link}>/site/{r.slug}</a> : '—') },
+            { key: 'updated', label: 'Updated', type: 'secondary', fit: true, render: r => formatDate(r.updated_at) },
+            { key: 'actions', label: 'Actions', fit: true, render: r => (
+              <div style={S.cellRow}>
+                {!r.archived_at && canEdit && <button type="button" className="un2-btn" style={S.rowBtn} onClick={() => navigate(routes.edit(r.id))}>Edit &amp; publish</button>}
+                {!r.archived_at && canEdit && <button type="button" className="un2-btn" style={S.rowBtnOut} disabled={busy === r.id} onClick={() => act(r, websiteApi.archive, 'Archive')}>Archive</button>}
+                {r.archived_at && canEdit && <button type="button" className="un2-btn" style={S.rowBtnOut} disabled={busy === r.id} onClick={() => act(r, websiteApi.restore, 'Restore')}>Restore</button>}
+              </div>
+            ) },
+          ]}
+          rows={sites}
+          empty={<EmptyState icon="ti-world" text="You have no websites yet." />} />
+      </SectionCard>
     );
   }
 
-  return (
-    <PortalShell portal={portal} navId={portal === 'landlord' ? 'website' : 'websites-manage'} title="Website">
-      <div style={PAGE.stack}>
-        <div style={PAGE.header}>
-          <div style={UI2.stack(SP2.xs)}>
-            <h1 style={PAGE.title}>Websites</h1>
-            <p style={PAGE.sub}>Your own rental website. Your eligible UrbanNest listings appear on it automatically.</p>
+  const stats = ready ? [
+    { icon: 'ti-package', tone: TONES2.primary, label: 'Included in plan', value: allocation.included },
+    { icon: 'ti-shopping-cart', tone: TONES2.primary, label: 'Purchased', value: allocation.purchased },
+    { icon: 'ti-world', tone: accentTone(ACCENT2.teal), label: 'In use', value: allocation.consumed },
+    { icon: 'ti-circle-check', tone: allocation.available > 0 ? TONES2.success : TONES2.error, label: 'Available', value: allocation.available },
+  ] : [];
+
+  const content = (
+    <>
+      {portal !== 'landlord' && (
+        <Breadcrumb regular items={[
+          { label: 'PM Portal', href: '/pm-portal/dashboard/my-dashboard' },
+          { label: 'Websites' },
+          { label: 'My Websites' },
+        ]} />
+      )}
+
+      {/* ── Header block (= PM Listings): title · subtitle │ actions, allocation stats SP2.xxl below ── */}
+      <section style={S.headBlock}>
+        <div style={S.headRow}>
+          <div style={S.head}>
+            <h1 style={S.title}>Websites</h1>
+            <p style={S.sub}>Your own rental website. Your eligible UrbanNest listings appear on it automatically.</p>
           </div>
+          {ready && (isOwner || canAdd) && (
+            <div style={S.headActions}>
+              {/* white: secondary action on the page artwork (= PM Listings "Export Inventory") */}
+              {isOwner && <button type="button" className="un2-btn" style={UI2.btn.light} onClick={buyMore}>Buy more websites</button>}
+              {canAdd && (
+                <button type="button" className="un2-btn" style={UI2.btn.brand} disabled={allocation.available < 1} onClick={() => setCreating(true)}>
+                  <i className="ti ti-plus" style={UI2.btnIcon} aria-hidden="true" /> Create website
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        {body}
-      </div>
+        {stats.length > 0 && <HeroStats size="sm" stats={stats} style={S.statsGap} />}
+      </section>
+
+      {(notice || notices.length > 0) && (
+        <div style={S.notices}>
+          {notice && <Notice kind={notice.kind === 'warning' ? 'error' : notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
+          {notices.map(n => <Notice key={n.text} kind={n.kind}>{n.text}</Notice>)}
+        </div>
+      )}
+
+      {body}
+    </>
+  );
+
+  const modals = (
+    <>
       {creating && allocation && (
         <CreateModal id={id} allocation={allocation} onClose={() => setCreating(false)}
           onCreated={async (d) => { setCreating(false); await reload(); navigate(routes.edit(d.website.id)); }} />
@@ -228,6 +283,23 @@ export default function WebsitesPage({ portal = 'pm' }) {
           onClose={() => setBuying(null)}
           onDone={async (n) => { setBuying(null); setNotice(n); await reload(); }} />
       )}
-    </PortalShell>
+    </>
+  );
+
+  // Landlord Portal keeps its own (v1) navigation frame; the PM Portal uses the v2 PMPageShell.
+  if (portal === 'landlord') {
+    return (
+      <PortalShell portal={portal} navId="website" title="Website">
+        <div style={PAGE.stack}>{content}</div>
+        {modals}
+      </PortalShell>
+    );
+  }
+  return (
+    <PMPageShell activeId="websites-manage" animate backdrop={<ImageBackdrop image={backdropArt} />}>
+      {content}
+      <PageFooter />
+      {modals}
+    </PMPageShell>
   );
 }

@@ -133,7 +133,7 @@ export function ContactDetailsSection({ section }) {
 // CONTACT_FORM on its own.
 export function ContactFormSection({ section }) {
   const c = useSectionContent(section.section);
-  return <Band><Card><EnquiryForm c={c} sectionTitle={section.title} /></Card></Band>;
+  return <Band><Card pattern><EnquiryForm c={c} sectionTitle={section.title} /></Card></Band>;
 }
 
 // CONTACT_DETAILS immediately followed by CONTACT_FORM: one block.
@@ -155,7 +155,7 @@ export function ContactPair({ details, form }) {
           <Text level="lead" style={{ marginTop: SP2.xs, marginBottom: SP2.xl }}>{d.intro}</Text>
           <DetailsBody c={d} showDirectory={onContact} />
         </div>
-        <Card><EnquiryForm c={f} sectionTitle={form.title} /></Card>
+        <Card pattern><EnquiryForm c={f} sectionTitle={form.title} /></Card>
       </div>
     </Band>
   );

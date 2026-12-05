@@ -46,6 +46,8 @@ import nightPhoto from '../../assets/brand/panel-building-night.jpg';
 //        compact (opt-in, default false — no existing pop-up changes): SMALL success / confirmation pop-up (SZ2.panelModal.compact):
 //          the layout's side panel (picture + UrbanNest logo) kept but narrow, no least height; the sheet = the old 440px success
 //          card — icon ABOVE the title, footer buttons on the right (give each flex: 1 to share the width) — Add Property "Property Saved"
+//        width (opt-in, px): a fixed, narrower card (side panel narrowed to the compact one) for a short pop-up that keeps its layout's look (e.g. SZ2.panelModal.sm.minW);
+//          leave it out and every pop-up keeps its layout's size (no existing pop-up changes) — Websites → Create a website
 // ≤ 760px: side panels drop (un2-modal-media); their title + subtitle show on the sheet instead (un2-panel-title).
 
 const PM = SZ2.panelModal;
@@ -253,12 +255,15 @@ function Brand({ dark }) {
 }
 
 export default function PanelModal({
-  layout = 'panel', title, subtitle, icon, image, art, points = [], label, badge, status, note, footer, long = false, centerBody = false, compact = false, centered = false, onClose, children,
+  layout = 'panel', title, subtitle, icon, image, art, points = [], label, badge, status, note, footer, long = false, centerBody = false, compact = false, centered = false, width, onClose, children,
 }) {
   const cardRef = useRef(null);
   const pageLeft = usePageLeft();
   useModalChrome(onClose, cardRef);
-  const d = compact ? { ...(DIM[layout] || DIM.panel), ...PM.compact, ...(centered ? PM.centered : {}) } : (DIM[layout] || DIM.panel);
+  const base = compact ? { ...(DIM[layout] || DIM.panel), ...PM.compact, ...(centered ? PM.centered : {}) } : (DIM[layout] || DIM.panel);
+  // opt-in fixed width (max(w, minW) → exactly minW) + the narrow side panel of the compact pop-ups (PM.compact.panel), so the
+  // picture's white edge meets the sheet (the full-size panel left a white gap between them on a narrow card)
+  const d = width ? { ...base, w: '0px', minW: width, panel: PM.compact.panel } : base;
   const onTop = layout === 'header';
   const glass = layout === 'glass';
   const inSheet = layout === 'photo' || glass;   // title on the white side
@@ -362,7 +367,10 @@ export default function PanelModal({
     ),
     photo: () => (
       <>
-        <img src={image || roundArt} alt="" className={centered ? 'un2-modal-media un2-modal-media-img' : 'un2-modal-media'} style={S.glassArt} />
+        {/* fixed width (opt-in): the art is sized from the narrow panel (2 × panel, cover, anchored bottom-left) so its white oval —
+            which starts at ≈ 46 % of the picture — begins where the sheet does; sized by height alone it left a white gap */}
+        <img src={image || roundArt} alt="" className={centered ? 'un2-modal-media un2-modal-media-img' : 'un2-modal-media'}
+          style={width ? { ...S.glassArt, width: d.panel * 2, objectFit: 'cover', objectPosition: 'left bottom' } : S.glassArt} />
         <BlueCorner />
         <div className="un2-modal-media" style={S.side(d.panel, d.minH)}>
           <div style={S.roundSide}>

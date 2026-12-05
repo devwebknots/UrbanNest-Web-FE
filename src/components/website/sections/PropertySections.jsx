@@ -13,7 +13,7 @@ import { useWebsite, useSectionContent, useCapability } from '../WebsiteContext'
 import {
   Band, Eyebrow, Text, SectionHead, Action, Card, Grid, Tag, EmptyNote, Initials, IconBox, CheckMark, CardHead, Heading,
 } from '../primitives';
-import { NEUTRAL, RADIUS, V, TEXT, CARD_PAD, SITE_TONE, space } from '../websiteTheme';
+import { NEUTRAL, RADIUS, V, TEXT, SITE_TONE, space } from '../websiteTheme';
 import { FS2, FW2, LAYOUT2, SP2, SZ2, T2, TONES2, UI2, pad } from '../../../constants';
 import AssetRow from '../../ui/AssetRow';
 import placeholderImage from '../../../assets/landlord/property-placeholder.jpg';
@@ -112,8 +112,9 @@ export function PropertyListSection({ section }) {
     <Band>
       <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro}
         aside={items.length ? (
-          <div style={{ ...UI2.card, background: NEUTRAL.white, display: 'flex', alignItems: 'center', gap: SP2.md, padding: CARD_PAD }}>
-            <IconBox icon="ti-home-check" />
+          // flat stat (= StatsRow item: round icon · caps label · figure), no card
+          <div style={{ display: 'flex', alignItems: 'center', gap: SP2.md, flexShrink: 0 }}>
+            <IconBox icon="ti-home-check" round />
             <div style={UI2.stack(SP2.xs)}>
               <div style={TEXT.label()}>Available now</div>
               <div style={TEXT.figure()}>{items.length}</div>
@@ -269,7 +270,7 @@ export function PropertyOverviewSection() {
     <Band style={{ paddingTop: 0, paddingBottom: 0 }}>
       <div style={{ borderTop: `1px solid ${NEUTRAL.border}`, borderBottom: `1px solid ${NEUTRAL.border}`, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, rowGap: SP2.lg, padding: pad(SP2.lg, 0) }}>
         {item.facts.map((f, i) => (
-          <div key={f.label} style={{ display: 'flex', gap: SP2.md, alignItems: 'center', minWidth: 0, padding: pad(0, SP2.xl, 0, i % cols ? SP2.xl : 0), borderLeft: i % cols ? `1px solid ${NEUTRAL.border}` : 'none' }}>
+          <div key={f.label} style={{ display: 'flex', gap: SP2.md, alignItems: 'center', minWidth: 0, padding: pad(0, compact ? SP2.md : SP2.xl, 0, i % cols ? (compact ? SP2.md : SP2.xl) : 0), borderLeft: i % cols ? `1px solid ${NEUTRAL.border}` : 'none' }}>
             <div style={UI2.iconBox(SZ2.icon.md, SITE_TONE, { round: true })}><i className={`ti ${OVERVIEW_ICON[f.label] || 'ti-point'}`} aria-hidden="true" /></div>
             <div style={{ minWidth: 0 }}>
               <div style={{ ...UI2.text.caption, color: NEUTRAL.muted, fontSize: FS2.xs }}>{f.label}</div>
@@ -321,19 +322,21 @@ export function FloorPlanSection({ section }) {
 }
 
 export function AmenitiesSection({ section }) {
+  const { compact, twoUp } = useWebsite();
   const { item } = useProperty();
   const c = useSectionContent(section.section);
   if (!item || !item.amenities.length) return null;
   return (
     <DetailBlock eyebrow={c.eyebrow} title={section.title}>
-      <Grid cols={2} gap={SP2.sm}>
+      {/* open rows split by hairlines (= Service Areas districts) — no tinted tiles; 2 columns, 1 on phones */}
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${compact && !twoUp ? 1 : 2}, minmax(0, 1fr))`, columnGap: SP2.xxl, borderBottom: `1px solid ${NEUTRAL.border}` }}>
         {item.amenities.map(name => (
-          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: SP2.md, background: V.panel, borderRadius: RADIUS.md, padding: SP2.sm }}>
-            <div style={UI2.iconBox(SZ2.icon.sm, { soft: NEUTRAL.white, strong: V.primary })}><i className={`ti ${amenityIcon(name)}`} aria-hidden="true" /></div>
+          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: SP2.md, padding: pad(SP2.sm, 0), borderTop: `1px solid ${NEUTRAL.border}`, minWidth: 0 }}>
+            <div style={UI2.iconBox(SZ2.icon.sm, SITE_TONE, { round: true })}><i className={`ti ${amenityIcon(name)}`} aria-hidden="true" /></div>
             <span style={{ ...TEXT.title(), ...UI2.truncate }}>{name}</span>
           </div>
         ))}
-      </Grid>
+      </div>
     </DetailBlock>
   );
 }
@@ -375,7 +378,16 @@ export function AvailableUnitsSection({ section }) {
       )}
       {item.units.map((u, i) => (
         <div key={u.id} style={{ ...row, padding: UI2.table.rowPad, borderTop: i ? `1px solid ${UI2.table.rule}` : 'none', ...TEXT.body() }}>
-          <span style={TEXT.title()}>{u.label}</span>
+          {compact ? (
+            <span style={{ minWidth: 0 }}>
+              <span style={{ ...TEXT.title(), display: 'block' }}>{u.label}</span>
+              <span style={{ ...TEXT.meta(), display: 'block' }}>{[
+                u.beds !== null && u.beds !== undefined ? `${u.beds} bd` : null,
+                u.baths !== null && u.baths !== undefined ? `${u.baths} ba` : null,
+                u.sqft ? `${Number(u.sqft).toLocaleString()} sq ft` : null,
+              ].filter(Boolean).join('  ·  ')}</span>
+            </span>
+          ) : <span style={TEXT.title()}>{u.label}</span>}
           {!compact && <span>{u.beds !== null && u.beds !== undefined ? `${u.beds} bd` : ''}</span>}
           {!compact && <span>{u.baths !== null && u.baths !== undefined ? `${u.baths} ba` : ''}</span>}
           {!compact && <span>{u.sqft ? `${Number(u.sqft).toLocaleString()} sq ft` : ''}</span>}
@@ -446,7 +458,7 @@ export function LeasingContactSection({ section }) {
   // = SectionCard with a ListRow (avatar · name · org) and icon detail rows
   const line = (icon, value) => value && (
     <div style={{ display: 'flex', gap: SP2.md, alignItems: 'center', ...TEXT.body(), color: NEUTRAL.text }}>
-      <div style={UI2.iconBox(SZ2.icon.sm, SITE_TONE)}><i className={`ti ${icon}`} aria-hidden="true" /></div>{value}
+      <div style={UI2.iconBox(SZ2.icon.sm, SITE_TONE, { round: true })}><i className={`ti ${icon}`} aria-hidden="true" /></div>{value}
     </div>
   );
   return (
