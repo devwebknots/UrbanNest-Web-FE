@@ -407,6 +407,7 @@ export const G2 = {
   // Soft glow behind the hero text column (same tint as the hero surface) — keeps the stats readable
   // where the text runs over the photo on narrower screens; invisible where it sits on plain surface.
   profileHeroGlow: 'linear-gradient(90deg, rgba(249,251,255,0.8) 0%, rgba(249,251,255,0.7) 55%, rgba(249,251,255,0.35) 78%, rgba(249,251,255,0) 100%)',
+  logoGlow: 'radial-gradient(closest-side, rgba(249,251,255,0.92) 0%, rgba(249,251,255,0.75) 55%, rgba(249,251,255,0) 100%)',   // soft white haze behind the UrbanNest logo on a photo (PanelModal 'photo') — keeps it readable over the building
   // WaveHero: sky gradient behind the photo, starting AFTER the text column — clear where it begins (the text
   // side stays white), deepening to the washed photo sky's tone so the gap before the photo isn't plain white
   waveHeroSky: 'linear-gradient(90deg, rgba(196,218,248,0) 0%, rgba(196,218,248,0.5) 40%, rgba(184,210,246,0.85) 100%)',

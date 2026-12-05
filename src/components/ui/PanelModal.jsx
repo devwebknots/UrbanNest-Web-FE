@@ -93,6 +93,7 @@ const S = {
   glassSide:{ ...UI2.stack(SP2.sm), alignItems: 'center', position: 'relative', paddingTop: SP2.huge },
   glassLogo:{ height: SZ2.assetThumbSm.h, width: 'auto', aspectRatio: SZ2.brandLogoRatio, display: 'block' },
   roundSide:{ ...UI2.stack(SP2.xs), alignItems: 'center', position: 'relative', width: '58%', paddingTop: SP2.xxl },
+  roundHaze:{ position: 'absolute', left: -SP2.xl, right: -SP2.xl, top: 0, bottom: -SP2.xl, background: G2.logoGlow, pointerEvents: 'none' },   // soft white haze so the logo reads over the photo — ONLY with the opt-in width (Websites → Create a website)
   roundBar: { width: SP2.huge, height: SP2.xxs, borderRadius: R2.pill, background: G2.primaryButton, alignSelf: 'flex-start', marginLeft: SP2.xl },
   glassWord:{ fontFamily: F2.heading, fontSize: FS2.xxl, fontWeight: FW2.semibold, lineHeight: LH2.tight, letterSpacing: LS2.snug, color: C2.navyDeep },
   roundLogo:{ height: SZ2.icon.lg, width: 'auto', aspectRatio: SZ2.brandLogoRatio, display: 'block' },
@@ -374,9 +375,10 @@ export default function PanelModal({
         <BlueCorner />
         <div className="un2-modal-media" style={S.side(d.panel, d.minH)}>
           <div style={S.roundSide}>
-            <img src={brandLogo} alt="" style={S.roundLogo} />
-            <span style={S.roundWord}>UrbanNest</span>
-            <span style={S.roundBar} aria-hidden="true" />
+            {width && <span style={S.roundHaze} aria-hidden="true" />}
+            <img src={brandLogo} alt="" style={width ? { ...S.roundLogo, position: 'relative' } : S.roundLogo} />
+            <span style={width ? { ...S.roundWord, position: 'relative' } : S.roundWord}>UrbanNest</span>
+            <span style={width ? { ...S.roundBar, position: 'relative' } : S.roundBar} aria-hidden="true" />
           </div>
         </div>
         <div style={S.glassSheet}>{content}</div>

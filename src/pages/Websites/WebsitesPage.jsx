@@ -109,8 +109,7 @@ function CreateModal({ id, allocation, onClose, onCreated }) {
         {error && <Notice kind="error">{error}</Notice>}
         {templates && templates.length === 0 && <Notice kind="info">No website templates are available for your account yet.</Notice>}
         {(templates || []).map(t => (
-          <label key={t.id} style={{ ...UI2.card, ...UI2.row(SP2.md), cursor: 'pointer', padding: SP2.lg,
-            outline: String(templateId) === String(t.id) ? `2px solid ${TONES2.primary.strong}` : 'none' }}>
+          <label key={t.id} style={{ ...UI2.card, ...UI2.row(SP2.md), cursor: 'pointer', padding: SP2.lg }}>
             <input type="radio" name="template" checked={String(templateId) === String(t.id)}
               onChange={() => { setTemplateId(t.id); setAnchorId(''); }} />
             <div style={UI2.stack(SP2.xxs)}>
