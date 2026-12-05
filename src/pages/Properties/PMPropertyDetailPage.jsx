@@ -621,7 +621,7 @@ export default function PMPropertyDetailPage() {
           <div style={UI2.errorBanner}><i className="ti ti-alert-triangle" aria-hidden="true" /> Failed to load property: {error}</div>
         )}
 
-        <Breadcrumb items={[
+        <Breadcrumb regular items={[
           { label: 'Properties', onClick: () => navigate(-1) },
           { label: prop.property_name || '…' },
         ]} />

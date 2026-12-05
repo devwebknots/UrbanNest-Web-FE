@@ -621,7 +621,7 @@ function IndependentPMSubscriptionPage() {
 
   return (
     <PMPageShell activeId={isServices ? 'account-services' : 'account-subscription'} animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search portfolios, settings, or help…">
-      <Breadcrumb items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: pageTitle }]} />
+      <Breadcrumb regular items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: pageTitle }]} />
       <section style={V2UI.pageHead.block}>
         <div style={V2.head}>
           <div style={V2UI.minWidth0}>

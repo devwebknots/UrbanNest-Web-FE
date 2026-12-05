@@ -1540,7 +1540,7 @@ export default function LandlordPropertyDetailPage() {
       >
         {error && <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {error}</div>}
 
-        <Breadcrumb items={[
+        <Breadcrumb regular items={[
           { label: 'Properties', href: '/landlord-portal/portfolio' },
           { label: loading ? '…' : prop.name },
         ]} />

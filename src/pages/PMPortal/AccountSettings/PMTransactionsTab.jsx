@@ -162,7 +162,7 @@ export default function PMTransactionsTab() {
 
   return (
     <PMPageShell activeId="account-transactions" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search portfolios, settings, or help…">
-      <Breadcrumb items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Transactions' }]} />
+      <Breadcrumb regular items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Transactions' }]} />
 
       {/* ── Header (tabs removed — user 2026-11-27): title + BOTH description lines as one block on the left │ Scope
             selector on the right of the title row (= Subscription's Cart spot) → stats row ── */}

@@ -3,77 +3,113 @@
 // resources) and the full profile. Text comes only from owner content
 // (sample content in preview); the section title in the manifest is the
 // fallback heading.
+//
+// Design System v2 — each section copies the recipe of the matching v2 component (values = v2 tokens):
+//   Hero          = ProfileHero   light wash card · eyebrow pill · T2.heroHeading · T2.lead · photo feathered in on
+//                                 the right (--un2-profile-hero-mask) · actions · check list split by hairlines
+//   Key stats     = HeroStats / KpiStrip  caps label · T2.kpiValue, hairline split, ONE white container
+//   Introduction  = SectionCard   photo tile │ eyebrow · name · role · text · StatsLine-style contact row · action
+//   Item columns  = open on the page (LinedGrid: no cards, hairlines between) · eyebrow · title · body · footer
+//   Service areas = ListRow       icon box · row title · meta, divided rows in one white card
+//   About         = ProfileHero-style intro + highlight cards
 
 import React from 'react';
 import { useWebsite, useSectionContent, numberedItems } from '../WebsiteContext';
 import {
-  Band, Eyebrow, Heading, Text, SectionHead, Action, Picture, Card, Grid, Tag, IconBox, Initials,
+  Band, Eyebrow, Heading, Text, SectionHead, Action, Picture, Grid, LinedGrid, Tag, IconBox, Initials, CheckMark, StatsRow, HERO_FALLBACK,
 } from '../primitives';
-import { FONT, NEUTRAL, RADIUS, SHADOW, V, size } from '../websiteTheme';
+import { NEUTRAL, RADIUS, SHADOW, V, TEXT, CARD_PAD, space } from '../websiteTheme';
+import { G2, SP2, SZ2, UI2, pad } from '../../../constants';
 
-// ─── HERO ────────────────────────────────────────────────────────────────────
+const AVATAR = { sm: SZ2.profilePhoto, lg: SZ2.profilePhoto * 2 };   // initials avatar when no photo (64 / 128)
+// ProfileHero light wash, in the site's brand colour (soft tint top-right, white → page tint)
+const HERO_WASH = `radial-gradient(70% 120% at 100% 0%, ${V.soft} 0%, transparent 75%), linear-gradient(180deg, ${NEUTRAL.white} 0%, ${V.bg} 100%)`;
+
+// ─── HERO (= ProfileHero) ────────────────────────────────────────────────────
 export function HeroSection({ section }) {
-  const { compact, layout } = useWebsite();
+  const { compact, twoUp } = useWebsite();
   const c = useSectionContent(section.section);
   const features = numberedItems(c, 'feature', ['title', 'text']);
+  const badge = (c.badge_title || c.badge_text) && (
+    <div style={{
+      ...UI2.card, background: NEUTRAL.white, borderRadius: RADIUS.lg, padding: pad(SP2.md, SP2.lg), boxShadow: SHADOW.lift,
+      display: 'flex', gap: SP2.md, alignItems: 'center', maxWidth: SZ2.profileHeroContentMax / 2,
+    }}>
+      <IconBox icon="ti-rosette-discount-check" />
+      <div style={{ ...UI2.stack(SP2.xxs), minWidth: 0 }}>
+        <div style={TEXT.eyebrow()}>{c.badge_title}</div>
+        <div style={TEXT.title()}>{c.badge_text}</div>
+      </div>
+    </div>
+  );
   return (
-    <Band>
-      <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '1fr 1fr', gap: compact ? 28 : 56, alignItems: 'center' }}>
-        <div>
-          <Eyebrow rule={layout === 'community'}>{c.eyebrow}</Eyebrow>
-          <Heading as="h1" level="display">{c.headline || section.title}</Heading>
-          <Text level="lead" muted style={{ marginTop: 18, maxWidth: 520 }}>{c.subheadline}</Text>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 28 }}>
+    <Band style={{ paddingTop: space('block', compact) }}>
+      <div style={{
+        // = ProfileHero (Landlord dashboard banner): G2.profileHero surface · R2.xxl · SH2.glass · content centred
+        position: 'relative', overflow: 'hidden', isolation: 'isolate', borderRadius: RADIUS.xl, background: G2.profileHero,
+        boxShadow: SHADOW.card, display: 'flex', flexDirection: 'column', justifyContent: 'center',
+        padding: compact ? pad(SP2.xl, SP2.lg) : pad(SP2.xxl, SP2.xxxl),
+      }}>
+        {/* Photo = ProfileHero's: background image anchored left ('left center', cover) so the artwork's
+            left side always shows · desktop: behind the right side from max(40%, 560px), left edge feathered
+            with --un2-profile-hero-mask · phones: a 180px strip above the text, bottom edge feathered
+            (--un2-profile-hero-mask-top). Fallback when the owner sets none = the dashboard banner art. */}
+        <div aria-hidden="true" style={{
+          backgroundImage: `url(${c.hero_image || HERO_FALLBACK})`, backgroundSize: 'cover', backgroundPosition: compact ? 'center top' : 'left center',   // phones: top-centred so the roof is never cut
+          backgroundRepeat: 'no-repeat', pointerEvents: 'none',
+          ...(compact
+            ? { aspectRatio: '2 / 1', margin: pad(-SP2.xl, -SP2.lg, SP2.xs),   /* strip keeps the artwork's shape (≈ 2.2 : 1) → the whole building shows at any width */ WebkitMaskImage: 'var(--un2-profile-hero-mask-top)', maskImage: 'var(--un2-profile-hero-mask-top)' }
+            : { position: 'absolute', top: 0, right: 0, bottom: 0, left: `max(${SZ2.profileHeroPhotoStart}, ${SZ2.profileHeroTextEnd}px)`, WebkitMaskImage: 'var(--un2-profile-hero-mask)', maskImage: 'var(--un2-profile-hero-mask)' }),
+        }} />
+        {!compact && c.image_caption && <Tag style={{ position: 'absolute', right: SP2.xl, top: SP2.xl, zIndex: 1 }}>{c.image_caption}</Tag>}
+        {!compact && badge && <div style={{ position: 'absolute', right: SP2.xl, bottom: SP2.xl, zIndex: 1 }}>{badge}</div>}
+        <div style={{ position: 'relative', zIndex: 1, maxWidth: compact ? undefined : SZ2.profileHeroContentMax, minWidth: 0 }}>
+          {/* = ProfileHero readability glow: behind the text, bleeds past the column and fades out (off on phones) */}
+          {!compact && <div aria-hidden="true" style={{ position: 'absolute', top: -SP2.xxl, bottom: -SP2.xxl, left: -SP2.xxxl, right: -SZ2.icon.lg * 2, zIndex: -1, pointerEvents: 'none', background: G2.profileHeroGlow }} />}
+          {compact && c.image_caption && <Tag tone="accent" style={{ marginBottom: SP2.md }}>{c.image_caption}</Tag>}
+          <Eyebrow pill>{c.eyebrow}</Eyebrow>
+          <Heading as="h1" level="display" style={{ margin: pad(SP2.lg, 0, SP2.xs) }}>{c.headline || section.title}</Heading>
+          <Text level="lead">{c.subheadline}</Text>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: SP2.sm, marginTop: SP2.xxl }}>
             <Action to="PROPERTIES" icon="ti-arrow-up-right">{c.primary_button_label}</Action>
             <Action kind="soft" to="CONTACT">{c.secondary_button_label}</Action>
           </div>
           {features.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, marginTop: 32 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${compact && !twoUp ? 1 : Math.min(features.length, 3)}, minmax(0, 1fr))`, rowGap: SP2.md, marginTop: SP2.xxl, paddingTop: SP2.xl, borderTop: `1px solid ${NEUTRAL.border}` }}>
               {features.map((f, i) => (
-                <div key={i}>
-                  <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.text }}>{f.title}</div>
-                  <div style={{ fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>{f.text}</div>
+                <div key={i} style={{
+                  display: 'flex', gap: SP2.sm, alignItems: 'flex-start', minWidth: 0,
+                  padding: compact && !twoUp ? 0 : pad(0, SP2.md, 0, i ? SP2.md : 0), borderLeft: (!compact || twoUp) && i ? `1px solid ${NEUTRAL.border}` : 'none',
+                }}>
+                  <CheckMark />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={TEXT.title()}>{f.title}</div>
+                    <div style={TEXT.meta()}>{f.text}</div>
+                  </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
-        <Picture src={c.hero_image} alt={c.headline} ratio={compact ? '4 / 3' : '5 / 6'} style={{ boxShadow: SHADOW.lift }}>
-          {c.image_caption && (
-            <span style={{ position: 'absolute', right: 16, bottom: 16, fontFamily: FONT.body, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: 'rgba(255,255,255,0.9)' }}>{c.image_caption}</span>
-          )}
-          {(c.badge_title || c.badge_text) && (
-            <div style={{
-              position: 'absolute', left: 16, right: compact ? 16 : 'auto', bottom: 16, background: NEUTRAL.white,
-              borderRadius: RADIUS.sm, padding: '12px 16px', boxShadow: SHADOW.card, display: 'flex', gap: 12, alignItems: 'center',
-            }}>
+          {/* phones: the badge is NOT a floating card — a flat row closing the hero, after a hairline (same as the feature strip) */}
+          {compact && (c.badge_title || c.badge_text) && (
+            <div style={{ display: 'flex', gap: SP2.md, alignItems: 'center', marginTop: SP2.xl, paddingTop: SP2.xl, borderTop: `1px solid ${NEUTRAL.border}` }}>
               <IconBox icon="ti-rosette-discount-check" />
-              <div>
-                <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: V.accent }}>{c.badge_title}</div>
-                <div style={{ fontFamily: FONT.body, fontSize: 13, color: NEUTRAL.text }}>{c.badge_text}</div>
+              <div style={{ ...UI2.stack(SP2.xxs), minWidth: 0 }}>
+                <div style={TEXT.eyebrow()}>{c.badge_title}</div>
+                <div style={TEXT.title()}>{c.badge_text}</div>
               </div>
             </div>
           )}
-        </Picture>
+        </div>
       </div>
     </Band>
   );
 }
 
-// ─── KEY FIGURES ─────────────────────────────────────────────────────────────
-export function FigureRow({ items, onDark = false }) {
-  const { compact } = useWebsite();
-  if (!items.length) return null;
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${compact ? 2 : items.length}, minmax(0, 1fr))`, gap: 16 }}>
-      {items.map((s, i) => (
-        <div key={i} style={{ padding: '18px 20px', background: onDark ? 'rgba(255,255,255,0.06)' : NEUTRAL.white, borderRadius: RADIUS.sm }}>
-          <div style={{ fontFamily: FONT.heading, fontSize: size('price', compact), color: onDark ? NEUTRAL.white : NEUTRAL.text }}>{s.value}</div>
-          <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', color: V.accent, marginTop: 4 }}>{s.label}</div>
-        </div>
-      ))}
-    </div>
-  );
+// ─── KEY FIGURES (= HeroStats / KpiStrip) ────────────────────────────────────
+// Kept as an export: other sections (value pillars) show their figures the same way.
+export function FigureRow({ items }) {
+  return <StatsRow items={items} />;
 }
 
 export function KeyStatsSection({ section }) {
@@ -83,59 +119,112 @@ export function KeyStatsSection({ section }) {
   return <Band style={{ paddingTop: 0 }}><FigureRow items={items} /></Band>;
 }
 
-// ─── PERSONAL INTRODUCTION ("Meet Your Property Manager / Landlord") ─────────
-export function IntroductionSection({ section }) {
-  const { compact } = useWebsite();
-  const c = useSectionContent(section.section);
+// Person heading: eyebrow · name (T2.pageTitle) · role. Without a photo the initials avatar sits BESIDE the
+// name (ListRow-style) and the badges follow as soft pills — never an empty photo-sized placeholder.
+function PersonHead({ c, fallbackEyebrow }) {
+  // eyebrow on its own line above · (avatar │) name + role · badges — each group on its own row
   return (
-    <Band tone="panel">
-      <Card style={{ padding: compact ? 24 : 40 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '260px 1fr', gap: compact ? 24 : 48, alignItems: 'center' }}>
-          <div>
-            {c.photo ? (
-              <Picture src={c.photo} alt={c.name} ratio="1 / 1">
-                {c.photo_badge && <Tag tone="dark" style={{ position: 'absolute', top: 12, left: 12 }}>{c.photo_badge}</Tag>}
-              </Picture>
-            ) : (
-              // A person's photo never falls back to a property image.
-              <div style={{ aspectRatio: '1 / 1', borderRadius: RADIUS.md, background: V.panel, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                <Initials name={c.name} sizePx={compact ? 88 : 120} />
-                {c.photo_badge && <Tag tone="dark" style={{ position: 'absolute', top: 12, left: 12 }}>{c.photo_badge}</Tag>}
-              </div>
-            )}
-            {c.experience_badge && <Tag tone="accent" style={{ marginTop: 12 }}>{c.experience_badge}</Tag>}
-          </div>
-          <div>
-            <Eyebrow>{c.eyebrow || section.title}</Eyebrow>
-            <Heading level="h2">{c.name}</Heading>
-            {c.role && <Text muted style={{ marginTop: 4 }}>{c.role}</Text>}
-            <Text style={{ marginTop: 16 }}>{c.introduction}</Text>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 24, alignItems: 'center' }}>
-              {c.phone && <ContactChip icon="ti-phone" label="Direct line" value={c.phone} />}
-              {c.email && <ContactChip icon="ti-mail" label="Direct email" value={c.email} />}
-              <div style={{ flex: 1 }} />
-              <Action small to="ABOUT" icon="ti-arrow-right">{c.button_label}</Action>
-            </div>
-          </div>
+    <div>
+      <Eyebrow>{c.eyebrow || fallbackEyebrow}</Eyebrow>
+      <div style={{ display: 'flex', gap: SP2.md, alignItems: 'center', marginTop: SP2.xs }}>
+        {!c.photo && <Initials name={c.name} />}
+        <div style={{ minWidth: 0 }}>
+          <Heading level="h2">{c.name}</Heading>
+          {c.role && <div style={{ ...TEXT.title(), color: V.accent, marginTop: SP2.xxs }}>{c.role}</div>}
         </div>
-      </Card>
-    </Band>
-  );
-}
-
-function ContactChip({ icon, label, value }) {
-  return (
-    <div style={{ display: 'flex', gap: 10, alignItems: 'center', background: V.panel, borderRadius: RADIUS.sm, padding: '10px 14px' }}>
-      <i className={`ti ${icon}`} style={{ color: V.accent }} aria-hidden="true" />
-      <div>
-        <div style={{ fontFamily: FONT.body, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.muted }}>{label}</div>
-        <div style={{ fontFamily: FONT.body, fontSize: 14, color: NEUTRAL.text }}>{value}</div>
       </div>
+      {!c.photo && (c.photo_badge || c.experience_badge) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: SP2.xs, marginTop: SP2.lg }}>
+          <Tag tone="accent">{c.photo_badge}</Tag>
+          <Tag tone="accent">{c.experience_badge}</Tag>
+        </div>
+      )}
     </div>
   );
 }
 
+// ─── PERSONAL INTRODUCTION ("Meet Your Property Manager / Landlord") ─────────
+export function IntroductionSection({ section }) {
+  const { compact } = useWebsite();
+  const c = useSectionContent(section.section);
+  const contacts = [
+    c.phone && { icon: 'ti-phone', label: 'Direct line', value: c.phone },
+    c.email && { icon: 'ti-mail', label: 'Direct email', value: c.email },
+  ].filter(Boolean);
+  // Contact details as ONE tinted panel with divided rows (= ListRow): icon box · caps label · value
+  const contactPanel = contacts.length > 0 && (
+    <div style={{ background: V.panel, borderRadius: RADIUS.lg, padding: pad(SP2.xs, SP2.lg) }}>
+      {contacts.map((ct, i) => (
+        <div key={ct.label} style={{ ...UI2.listRow, padding: pad(SP2.md, 0), borderTop: i ? `1px solid ${NEUTRAL.field}` : 'none' }}>
+          <div style={UI2.iconBox(SZ2.icon.md, { soft: NEUTRAL.white, strong: V.primary })}><i className={`ti ${ct.icon}`} aria-hidden="true" /></div>
+          <div style={{ minWidth: 0 }}>
+            <div style={TEXT.label()}>{ct.label}</div>
+            <div style={{ ...TEXT.row(), marginTop: SP2.xxs, overflowWrap: 'anywhere' }}>{ct.value}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+  const button = c.button_label && <Action kind="soft" full={compact} to="ABOUT" icon="ti-arrow-right">{c.button_label}</Action>;
+  const story = (
+    <div style={{ minWidth: 0 }}>
+      <PersonHead c={c} fallbackEyebrow={section.title} />
+      <Text muted style={{ marginTop: SP2.lg }}>{c.introduction}</Text>
+    </div>
+  );
+
+  // Layout uses the full card width at every size:
+  //   wide + photo   photo │ story · contact panel · button
+  //   wide, no photo story · button │ contact panel   (no empty right half)
+  //   phones         story · contact panel · button, stacked
+  let body;
+  if (compact) {
+    body = (
+      <div style={UI2.stack(SP2.xl)}>
+        {c.photo && (
+          <Picture src={c.photo} alt={c.name} ratio="4 / 3" rounded={RADIUS.lg}>
+            {(c.photo_badge || c.experience_badge) && (
+              <div style={{ position: 'absolute', top: SP2.md, left: SP2.md, right: SP2.md, display: 'flex', flexWrap: 'wrap', gap: SP2.xs }}>
+                <Tag>{c.photo_badge}</Tag>
+                <Tag>{c.experience_badge}</Tag>
+              </div>
+            )}
+          </Picture>
+        )}
+        {story}{contactPanel}{button}
+      </div>
+    );
+  } else if (c.photo) {
+    body = (
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 3fr', gap: SP2.huge, alignItems: 'center' }}>
+        <Picture src={c.photo} alt={c.name} ratio="1 / 1" rounded={RADIUS.lg}>
+          {(c.photo_badge || c.experience_badge) && (
+            <div style={{ position: 'absolute', top: SP2.md, left: SP2.md, right: SP2.md, display: 'flex', flexWrap: 'wrap', gap: SP2.xs }}>
+              <Tag>{c.photo_badge}</Tag>
+              <Tag>{c.experience_badge}</Tag>
+            </div>
+          )}
+        </Picture>
+        <div style={UI2.stack(SP2.xl)}>{story}{contactPanel}{button && <div>{button}</div>}</div>
+      </div>
+    );
+  } else {
+    body = (
+      <div style={{ display: 'grid', gridTemplateColumns: contactPanel ? '3fr 2fr' : '1fr', gap: SP2.huge, alignItems: 'center' }}>
+        <div style={UI2.stack(SP2.xl)}>{story}{button && <div>{button}</div>}</div>
+        {contactPanel}
+      </div>
+    );
+  }
+  return (
+    <Band>
+      {body}
+    </Band>
+  );
+}
+
 // ─── CTA BANNER ──────────────────────────────────────────────────────────────
+// Properties page: dark brand-gradient banner; elsewhere: white banner with the soft brand wash.
 export function CtaBannerSection({ section }) {
   const { compact, page } = useWebsite();
   const c = useSectionContent(section.section);
@@ -144,29 +233,31 @@ export function CtaBannerSection({ section }) {
   return (
     <Band style={{ paddingTop: 0 }}>
       <div style={{
-        background: dark ? V.dark : V.panel, borderRadius: RADIUS.md, padding: compact ? 24 : '44px 48px',
-        display: 'flex', flexDirection: compact ? 'column' : 'row', gap: 24, alignItems: compact ? 'flex-start' : 'center',
+        background: dark ? V.gradient : HERO_WASH,
+        borderRadius: RADIUS.xl, padding: compact ? CARD_PAD : pad(SP2.xxl, SP2.huge),
+        boxShadow: dark ? SHADOW.button : SHADOW.card,
+        display: 'flex', flexDirection: compact ? 'column' : 'row', gap: SP2.xl, alignItems: compact ? 'flex-start' : 'center',
         justifyContent: 'space-between',
       }}>
-        <div style={{ maxWidth: 620 }}>
+        <div style={{ maxWidth: SZ2.heroContentMax }}>
           <Eyebrow onDark={dark}>{c.eyebrow}</Eyebrow>
-          <Heading level="h3" onDark={dark} style={{ fontSize: compact ? 22 : 28 }}>{c.title || section.title}</Heading>
-          <Text muted onDark={dark} style={{ marginTop: 8 }}>{c.text}</Text>
+          <Heading level="h2" onDark={dark}>{c.title || section.title}</Heading>
+          <Text level={dark ? 'body' : 'lead'} onDark={dark} style={{ marginTop: SP2.xs }}>{c.text}</Text>
         </div>
-        <Action kind={dark ? 'accent' : 'primary'} to={target} icon="ti-arrow-right">{c.button_label}</Action>
+        <Action kind={dark ? 'light' : 'primary'} onDark={dark} to={target} icon="ti-arrow-right">{c.button_label}</Action>
       </div>
     </Band>
   );
 }
 
-// ─── NUMBERED ITEM CARDS ─────────────────────────────────────────────────────
+// ─── NUMBERED ITEM CARDS (= SectionCard) ─────────────────────────────────────
 // One component for every "heading + N cards" section. The per-section
 // description below says which numbered fields make a card.
 const ITEM_SECTIONS = {
-  VALUE_PILLARS: { prefix: 'pillar', parts: ['label', 'title', 'text', 'footer'], icons: ['ti-shield-check', 'ti-message-2', 'ti-tool'], center: true, tone: 'panel' },
-  SERVICES_LIST: { prefix: 'service', parts: ['title', 'text', 'footer'], numbered: true, cols: 2, tone: 'panel' },
-  CREDENTIALS: { prefix: 'credential', parts: ['title', 'issuer', 'text'], icons: ['ti-certificate', 'ti-license', 'ti-scale', 'ti-users'], cols: 2, split: true },
-  RESOURCE_LINKS: { prefix: 'card', parts: ['label', 'title', 'text', 'link_label', 'link_url'], icons: ['ti-tool', 'ti-calendar', 'ti-shield-check'] },
+  VALUE_PILLARS: { prefix: 'pillar', parts: ['label', 'title', 'text', 'footer'] },
+  SERVICES_LIST: { prefix: 'service', parts: ['title', 'text', 'footer'], numbered: true, cols: 2 },
+  CREDENTIALS: { prefix: 'credential', parts: ['title', 'issuer', 'text'], cols: 2, split: true },
+  RESOURCE_LINKS: { prefix: 'card', parts: ['label', 'title', 'text', 'link_label', 'link_url'] },
 };
 
 export function ItemCardsSection({ section }) {
@@ -178,72 +269,82 @@ export function ItemCardsSection({ section }) {
   if (!items.length && !c.title && !section.title) return null;
 
   const cards = (
-    <Grid cols={cfg.cols || Math.min(items.length || 1, 3)} gap={20}>
+    <LinedGrid cols={cfg.cols || Math.min(items.length || 1, 3)}>
       {items.map((it, i) => (
-        <Card key={i} tone={cfg.split ? 'panel' : 'white'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {cfg.numbered
-            ? <div style={{ fontFamily: FONT.heading, fontSize: 26, color: V.accent }}>{String(i + 1).padStart(2, '0')}</div>
-            : (cfg.icons && <IconBox icon={cfg.icons[i % cfg.icons.length]} />)}
-          {it.label && <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1.2, textTransform: 'uppercase', color: V.accent }}>{it.label}</div>}
+        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: SP2.sm, height: '100%' }}>
+          {/* card heading = title + text only (no icon box); label / number sit above as the caps eyebrow */}
+          {(it.label || cfg.numbered) && (
+            <div style={TEXT.eyebrow()}>{[cfg.numbered ? String(i + 1).padStart(2, '0') : null, it.label].filter(Boolean).join('  ·  ')}</div>
+          )}
           <Heading level="h3" as="h3">{it.title}</Heading>
-          {it.issuer && <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', color: V.accent }}>{it.issuer}</div>}
+          {it.issuer && <div style={TEXT.eyebrow()}>{it.issuer}</div>}
           <Text muted>{it.text}</Text>
-          {it.footer && <div style={{ marginTop: 'auto', paddingTop: 8, fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', color: V.accent }}>{it.footer}</div>}
-          {it.link_label && <div style={{ marginTop: 'auto', paddingTop: 8 }}><Action kind="link" href={it.link_url} icon="ti-arrow-up-right">{it.link_label}</Action></div>}
-        </Card>
+          {it.footer && (
+            <div style={UI2.cardFoot}>
+              <span style={{ ...TEXT.title(), color: V.accent }}>{it.footer}</span>
+            </div>
+          )}
+          {it.link_label && <div style={UI2.cardFoot}><Action kind="link" href={it.link_url} icon="ti-arrow-up-right">{it.link_label}</Action></div>}
+        </div>
       ))}
-    </Grid>
+    </LinedGrid>
   );
 
   return (
-    <Band tone={cfg.tone || 'plain'}>
+    <Band>
       {cfg.split && !compact ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 48, alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: SP2.huge, alignItems: 'center' }}>
           <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro} />
           {cards}
         </div>
       ) : (
         <>
-          <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro} center={cfg.center} />
+          <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro} />
           {cards}
         </>
       )}
-      {stats.length > 0 && <div style={{ marginTop: 28 }}><FigureRow items={stats} /></div>}
+      {stats.length > 0 && <div style={{ marginTop: space('block', compact) }}><FigureRow items={stats} /></div>}
     </Band>
   );
 }
 
-// ─── SERVICE AREAS (districts + property types) ──────────────────────────────
+// ─── SERVICE AREAS (districts = ListRow rows · property types = tinted tiles) ─
 export function ServiceAreasSection({ section }) {
+  const { compact } = useWebsite();
   const c = useSectionContent(section.section);
   const districts = numberedItems(c, 'district', ['name', 'text']);
   const types = numberedItems(c, 'property_type', ['title', 'text']);
   if (!districts.length && !types.length) return null;
+  const cols = compact ? 1 : 2;
   return (
     <Band>
       <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro} />
       {districts.length > 0 && (
-        <Grid cols={Math.min(districts.length, 4)} gap={16}>
-          {districts.map((d, i) => (
-            <Card key={i} style={{ padding: 20 }}>
-              <IconBox icon="ti-map-pin" />
-              <Heading level="h3" as="h3" style={{ fontSize: 17, marginTop: 14 }}>{d.name}</Heading>
-              <Text muted level="small" style={{ marginTop: 6 }}>{d.text}</Text>
-            </Card>
-          ))}
-        </Grid>
+        <div style={{ borderBottom: `1px solid ${NEUTRAL.border}` }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: SP2.huge }}>
+            {districts.map((d, i) => (
+              <div key={i} style={{ ...UI2.listRow, padding: pad(SP2.md, 0), borderTop: `1px solid ${NEUTRAL.border}` }}>
+                <IconBox icon="ti-map-pin" />
+                <div style={{ minWidth: 0 }}>
+                  <div style={TEXT.title()}>{d.name}</div>
+                  <div style={TEXT.meta()}>{d.text}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
       {types.length > 0 && (
-        <div style={{ marginTop: 20 }}>
-          <Grid cols={Math.min(types.length, 4)} gap={16}>
+        <div style={{ marginTop: space('block', compact) }}>
+          <LinedGrid cols={Math.min(types.length, 4)}>
             {types.map((t, i) => (
-              <Card key={i} tone="panel" style={{ padding: 20 }}>
-                <Eyebrow style={{ marginBottom: 6 }}>{`Type ${String(i + 1).padStart(2, '0')}`}</Eyebrow>
-                <Heading level="h3" as="h3" style={{ fontSize: 17 }}>{t.title}</Heading>
-                <Text muted level="small" style={{ marginTop: 6 }}>{t.text}</Text>
-              </Card>
+              <div key={i} style={UI2.stack(SP2.xxs)}>
+                <div style={{ ...TEXT.eyebrow(), marginBottom: SP2.xs }}>{`Type ${String(i + 1).padStart(2, '0')}`}</div>
+                <div style={TEXT.title()}>{t.title}</div>
+                <div style={TEXT.meta()}>{t.text}</div>
+              </div>
             ))}
-          </Grid>
+          </LinedGrid>
         </div>
       )}
     </Band>
@@ -257,42 +358,53 @@ export function AboutProfileSection({ section }) {
   const highlights = numberedItems(c, 'highlight', ['title', 'text']);
   return (
     <>
-      <Band>
-        <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '5fr 7fr', gap: compact ? 24 : 56, alignItems: 'center' }}>
-          {c.photo ? (
-            <Picture src={c.photo} alt={c.name} ratio="1 / 1" style={{ boxShadow: SHADOW.lift }}>
-              {c.photo_badge && <Tag style={{ position: 'absolute', left: 16, bottom: 16 }}>{c.photo_badge}</Tag>}
+      <Band style={{ paddingTop: space('block', compact) }}>
+        <div style={{
+          display: 'grid', gridTemplateColumns: c.photo && !compact ? '2fr 3fr' : '1fr', gap: compact ? SP2.xl : SP2.huge, alignItems: 'center',
+          borderRadius: RADIUS.xl, background: HERO_WASH, boxShadow: SHADOW.card, padding: compact ? CARD_PAD : SP2.xxl,
+        }}>
+          {/* photo column only when there is a photo; otherwise the initials avatar sits beside the name */}
+          {c.photo && (
+            <Picture src={c.photo} alt={c.name} ratio={compact ? '4 / 3' : '1 / 1'} rounded={RADIUS.lg}>
+              {c.photo_badge && <Tag style={{ position: 'absolute', left: SP2.md, top: SP2.md }}>{c.photo_badge}</Tag>}
             </Picture>
-          ) : (
-            <div style={{ aspectRatio: '1 / 1', borderRadius: RADIUS.md, background: V.panel, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Initials name={c.name} sizePx={compact ? 96 : 140} />
-            </div>
           )}
           <div>
-            <Eyebrow>{[c.eyebrow, c.license_number].filter(Boolean).join('  ·  ')}</Eyebrow>
-            <Heading as="h1" level="h1">{c.name || section.title}</Heading>
-            {c.role && <div style={{ fontFamily: FONT.body, fontSize: 17, color: V.accent, marginTop: 6 }}>{c.role}</div>}
-            {c.quote && <p style={{ fontFamily: FONT.heading, fontStyle: 'italic', fontSize: compact ? 18 : 22, color: NEUTRAL.body, margin: '18px 0 0' }}>“{c.quote}”</p>}
+            <Eyebrow pill>{[c.eyebrow, c.license_number].filter(Boolean).join('  ·  ')}</Eyebrow>
+            <div style={{ display: 'flex', gap: SP2.lg, alignItems: 'center', marginTop: SP2.sm }}>
+              {!c.photo && <Initials name={c.name} sizePx={AVATAR.sm} />}
+              <div style={{ minWidth: 0 }}>
+                <Heading as="h1" level="h1">{c.name || section.title}</Heading>
+                {c.role && <div style={{ ...TEXT.title(), color: V.accent, marginTop: SP2.xxs }}>{c.role}</div>}
+              </div>
+            </div>
+            {!c.photo && c.photo_badge && <div style={{ marginTop: SP2.md }}><Tag tone="accent">{c.photo_badge}</Tag></div>}
+            {c.quote && (
+              <p style={{ ...TEXT.quote(), margin: pad(SP2.xl, 0, 0), padding: pad(SP2.md, SP2.lg), background: V.panel, borderRadius: RADIUS.md, borderLeft: `${SP2.xxs}px solid ${V.primary}` }}>“{c.quote}”</p>
+            )}
           </div>
         </div>
       </Band>
       {(c.full_profile || highlights.length > 0) && (
-        <Band tone="panel">
-          <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '1fr 2fr', gap: compact ? 20 : 48 }}>
+        <Band>
+          <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '1fr 2fr', gap: compact ? SP2.lg : SP2.huge }}>
             <div>
               <Eyebrow>{c.philosophy_eyebrow}</Eyebrow>
               <Heading level="h2">{c.philosophy_title}</Heading>
             </div>
             <div>
-              <Text level="lead">{c.full_profile}</Text>
+              <Text>{c.full_profile}</Text>
               {highlights.length > 0 && (
-                <div style={{ marginTop: 24 }}>
-                  <Grid cols={Math.min(highlights.length, 3)} gap={16}>
+                <div style={{ marginTop: SP2.xl }}>
+                  <Grid cols={Math.min(highlights.length, 3)}>
                     {highlights.map((h, i) => (
-                      <Card key={i} style={{ padding: 18 }}>
-                        <div style={{ fontFamily: FONT.body, fontSize: 15, fontWeight: 600, color: NEUTRAL.text }}>{h.title}</div>
-                        <Text muted level="small" style={{ marginTop: 6 }}>{h.text}</Text>
-                      </Card>
+                      <div key={i} style={{ display: 'flex', gap: SP2.sm, alignItems: 'flex-start' }}>
+                        <CheckMark />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={TEXT.title()}>{h.title}</div>
+                          <div style={TEXT.meta()}>{h.text}</div>
+                        </div>
+                      </div>
                     ))}
                   </Grid>
                 </div>

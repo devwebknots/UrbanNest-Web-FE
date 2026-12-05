@@ -671,7 +671,7 @@ export default function PMApprovalsOverview() {
 
   return (
     <PMPageShell activeId="approvals-overview" animate backdrop={<ImageBackdrop image={backdropArt} />}>
-      <Breadcrumb items={[{ label: 'PM Portal', href: '/pm-portal/dashboard/my-dashboard' }, { label: 'Approvals' }]} />
+      <Breadcrumb regular items={[{ label: 'PM Portal', href: '/pm-portal/dashboard/my-dashboard' }, { label: 'Approvals' }]} />
 
       {/* ── Header block: title · subtitle → top category tabs → summary stats (the SAME stats row as the
              Listings hero, HeroStats) — spaced as one block so nothing is cramped ── */}

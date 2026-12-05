@@ -230,6 +230,7 @@ import { PaymentCartProvider } from './pages/Payment/PaymentCartContext';
 import AccountBillingPage from './pages/AccountBilling/AccountBillingPage';
 import WebsitesPage from './pages/Websites/WebsitesPage';
 import WebsiteEditorPage from './pages/Websites/WebsiteEditorPage';
+import WebsitePreviewPage from './pages/Websites/WebsitePreviewPage';
 import PublicSitePage from './pages/PublicSite/PublicSitePage';
 import UNAdminBillingReview from './pages/UNAdminPortal/Billing/UNAdminBillingReview';
 
@@ -335,6 +336,7 @@ function AppRoutes() {
       <Route path="/pm-portal/account/billing"         element={<PMBillingPage />} />
       <Route path="/pm-portal/marketing/websites" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsitesPage portal="pm" /></PermissionGuard>} />
       <Route path="/pm-portal/marketing/websites/:siteId/edit" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsiteEditorPage portal="pm" /></PermissionGuard>} />
+      <Route path="/pm-portal/marketing/websites/:siteId/preview" element={<PermissionGuard module="MARKETING_WEBSITE"><WebsitePreviewPage /></PermissionGuard>} />
       <Route path="/pm-portal/config/verification-settings" element={<PMVerificationSettings />} />
       <Route path="/pm-portal/config/listing-readiness"     element={<PMListingReadiness />} />
       <Route path="/pm-portal/config/screening"              element={<PMScreeningConfiguration />} />

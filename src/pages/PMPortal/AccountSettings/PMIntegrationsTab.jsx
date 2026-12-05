@@ -162,7 +162,7 @@ export default function PMIntegrationsTab() {
 
   return (
     <PMPageShell activeId="account-integrations" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search portfolios, settings, or help…">
-      <Breadcrumb items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Integrations' }]} />
+      <Breadcrumb regular items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Integrations' }]} />
 
       {/* ── Header: title · subtitle → tabs → stats (left end) ── */}
       <section style={S.headBlock}>

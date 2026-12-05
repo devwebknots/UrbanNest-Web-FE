@@ -764,7 +764,7 @@ function BankAccountsTab({ orgMode }) {
 
   return (
     <PMPageShell activeId="account-bank" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search portfolios, settings, or help…">
-      <Breadcrumb items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Bank Accounts' }]} />
+      <Breadcrumb regular items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Bank Accounts' }]} />
 
       {/* ── Header: title · subtitle → Account Settings tabs → sub-tabs ── */}
       <section style={S.headBlock}>

@@ -3,58 +3,74 @@
 // or shown as an honest empty state — never invented. The existing
 // Marketplace AvailableUnitsTable / floorPlanTiles are deliberately NOT reused:
 // they pad thin data with sample rows, which a website must not show.
+//
+// Design System v2 — every size / weight / spacing is a v2 token (T2 · UI2 · SP2 · LAYOUT2 · SZ2):
+// property list = v2 Landlord Property Details "Unit Inventory" (ONE card of AssetRows: photo · name · tag ·
+// address · metrics · action); facts / units = v2 table look; aside = v2 card.
 
 import React, { useMemo, useState } from 'react';
 import { useWebsite, useSectionContent, useCapability } from '../WebsiteContext';
 import {
-  Band, Eyebrow, Heading, Text, SectionHead, Action, Picture, Card, Grid, Tag, EmptyNote, Initials,
+  Band, Eyebrow, Text, SectionHead, Action, Card, Grid, Tag, EmptyNote, Initials, IconBox, CheckMark, CardHead, Heading,
 } from '../primitives';
-import { FONT, NEUTRAL, RADIUS, SHADOW, V, size } from '../websiteTheme';
+import { NEUTRAL, RADIUS, V, TEXT, CARD_PAD, SITE_TONE, space } from '../websiteTheme';
+import { FS2, FW2, LAYOUT2, SP2, SZ2, T2, TONES2, UI2, pad } from '../../../constants';
+import AssetRow from '../../ui/AssetRow';
+import placeholderImage from '../../../assets/landlord/property-placeholder.jpg';
 import { cardView } from '../propertyData';
 import { Lightbox, amenityIcon } from '../../../pages/Marketplace/Detail/marketplaceDetailShared';
 
-// ─── Property card ───────────────────────────────────────────────────────────
-function PropertyCard({ card }) {
-  const { navigate } = useWebsite();
-  const v = cardView(card);
-  return (
-    <div style={{ background: NEUTRAL.white, borderRadius: RADIUS.md, overflow: 'hidden', boxShadow: SHADOW.card, display: 'flex', flexDirection: 'column' }}>
-      <Picture src={v.image} alt={v.title} ratio="4 / 3" rounded={0}>
-        {v.tag && <Tag style={{ position: 'absolute', top: 12, left: 12 }}>{v.tag}</Tag>}
-      </Picture>
-      <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
-        {v.price && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span style={{ fontFamily: FONT.heading, fontSize: 22, color: NEUTRAL.text }}>{v.price}</span>
-            <span style={{ fontFamily: FONT.body, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.muted }}>{v.priceUnit}</span>
-          </div>
-        )}
-        <div style={{ fontFamily: FONT.body, fontSize: 16, fontWeight: 600, color: NEUTRAL.text }}>{v.title}</div>
-        {v.address && (
-          <div style={{ fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>
-            <i className="ti ti-map-pin" style={{ color: V.accent, marginRight: 4 }} aria-hidden="true" />{v.address}
-          </div>
-        )}
-        {v.facts.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${v.facts.length}, 1fr)`, background: V.panel, borderRadius: RADIUS.sm, padding: '10px 6px', textAlign: 'center' }}>
-            {v.facts.map(f => (
-              <div key={f.label}>
-                <div style={{ fontFamily: FONT.body, fontSize: 15, fontWeight: 600, color: NEUTRAL.text }}>{f.value}</div>
-                <div style={{ fontFamily: FONT.body, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.muted }}>{f.label}</div>
-              </div>
-            ))}
-          </div>
-        )}
-        <div style={{ marginTop: 'auto' }}>
-          <Action kind="soft" small full onClick={() => navigate('PROPERTY_DETAILS', { propertyId: card.id })}>View Details</Action>
-        </div>
-      </div>
-    </div>
-  );
-}
+const VIDEO_BG = NEUTRAL.text;                  // behind a video before it loads
+const GALLERY_H = SZ2.bento.h;       // = v2 PhotoBento gallery height
+const GALLERY_H_SM = SZ2.bento.hSm;  // = v2 PhotoBento main photo on phones
 
-function PropertyCards({ cards, cols }) {
-  return <Grid cols={cols} gap={24}>{cards.map(c => <PropertyCard key={c.id} card={c} />)}</Grid>;
+// ─── Property list (= v2 Landlord Property Details "Unit Inventory") ─────────
+// The SAME layout structure: ONE white card (a width container, un2-cq) with an AssetRow per property —
+// photo · name · type tag · address · metrics · actions, rows split by hairlines. AssetRow itself adapts to
+// the card's width (container queries, not the window), so full width and the narrow preview both follow the
+// v2 rules: wide card → each metric its own column (spread) · narrower → inline "Label value" metrics ·
+// < 560px → the button drops under the details.
+// "2100.0-3100.0" → "2,100–3,100" (whole numbers get thousands separators; anything else is left as is)
+const tidyRange = (value) => String(value).replace(/\d+(\.\d+)?/g, (m) => {
+  const num = Number(m);
+  return Number.isInteger(num) ? num.toLocaleString() : m;
+}).replace(/\s*-\s*/g, '–');
+
+function PropertyRows({ cards }) {
+  const { navigate, spreadRows } = useWebsite();
+  return (
+    <Card style={{ padding: pad(SP2.xs, LAYOUT2.cardX) }}>
+      <div className="un2-cq">
+        {cards.map((card, i) => {
+          const v = cardView(card);
+          const facts = v.facts.filter(f => f.value !== null && f.value !== undefined && f.value !== '');
+          // wide: label-over-value columns with the full labels.
+          // small screens: ONE short facts line, value first ("2–3 beds · 2–3 baths · 2,100–3,100 sq ft") and the
+          // price with its unit ("Rent From $5,002 / mo") — tidy numbers, so the row stays 2 short lines
+          const metrics = spreadRows ? [
+            ...facts.map(f => ({ label: f.label, value: f.value })),
+            v.price && { label: v.priceUnit ? 'Monthly rent' : 'Price', value: v.price },
+          ].filter(Boolean) : [
+            facts.length > 0 && { label: '', value: facts.map(f => `${tidyRange(f.value)} ${f.label.toLowerCase()}`).join('  ·  ') },
+            v.price && { label: v.priceUnit ? 'Rent' : 'Price', value: v.priceUnit ? `${v.price} / mo` : v.price },   // labels are AssetRow keys — keep them distinct
+          ].filter(Boolean);
+          return (
+            <AssetRow
+              key={card.id}
+              first={i === 0}
+              spread={spreadRows}   // small screens: AssetRow's standard row (address on its own line, cut with …) — no overflow
+              image={v.image || placeholderImage}
+              name={v.title}
+              address={v.address}
+              status={v.tag ? { tone: TONES2.primary, label: v.tag } : undefined}
+              metrics={metrics}
+              actions={<Action small onClick={() => navigate('PROPERTY_DETAILS', { propertyId: card.id })}>{spreadRows ? 'View Details' : 'View'}</Action>}
+            />
+          );
+        })}
+      </div>
+    </Card>
+  );
 }
 
 function propertiesState(data) {
@@ -70,16 +86,12 @@ export function FeaturedPropertiesSection({ section }) {
   const featured = items.slice(0, layout === 'portfolio' ? 4 : 3);
   return (
     <Band>
-      <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro} />
+      <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro}
+        aside={c.button_label && items.length ? (
+          <Action kind="soft" to="PROPERTIES" icon="ti-arrow-right">{`${c.button_label} (${items.length})`}</Action>
+        ) : null} />
       <PropertyStatus status={status} count={items.length}>
-        <PropertyCards cards={featured} cols={featured.length > 3 ? 4 : 3} />
-        {c.button_label && (
-          <div style={{ textAlign: 'center', marginTop: 28 }}>
-            <Action kind="soft" to="PROPERTIES" icon="ti-arrow-right">
-              {`${c.button_label} (${items.length})`}
-            </Action>
-          </div>
-        )}
+        <PropertyRows cards={featured} />
       </PropertyStatus>
     </Band>
   );
@@ -100,24 +112,27 @@ export function PropertyListSection({ section }) {
     <Band>
       <SectionHead eyebrow={c.eyebrow} title={c.title || section.title} intro={c.intro}
         aside={items.length ? (
-          <div style={{ background: V.panel, borderRadius: RADIUS.sm, padding: '12px 18px' }}>
-            <div style={{ fontFamily: FONT.body, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', color: NEUTRAL.muted }}>Available now</div>
-            <div style={{ fontFamily: FONT.heading, fontSize: 24, color: NEUTRAL.text }}>{items.length}</div>
+          <div style={{ ...UI2.card, background: NEUTRAL.white, display: 'flex', alignItems: 'center', gap: SP2.md, padding: CARD_PAD }}>
+            <IconBox icon="ti-home-check" />
+            <div style={UI2.stack(SP2.xs)}>
+              <div style={TEXT.label()}>Available now</div>
+              <div style={TEXT.figure()}>{items.length}</div>
+            </div>
           </div>
         ) : null} />
       {searchable && items.length > 0 && (
-        <div style={{ display: 'flex', gap: 12, background: NEUTRAL.white, padding: 14, borderRadius: RADIUS.sm, boxShadow: SHADOW.card, marginBottom: 28, flexDirection: compact ? 'column' : 'row' }}>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: V.panel, borderRadius: RADIUS.sm, padding: '0 14px' }}>
-            <i className="ti ti-search" style={{ color: NEUTRAL.muted }} aria-hidden="true" />
+        <div style={{ display: 'flex', gap: SP2.sm, marginBottom: space('block', compact), flexDirection: compact ? 'column' : 'row' }}>
+          {/* = v2 search field (UI2.searchField + UI2.searchInput) */}
+          <label className="un2-focus-ring" style={{ ...UI2.searchField, flex: 1, width: 'auto' }}>
+            <i className="ti ti-search" style={{ color: NEUTRAL.muted, fontSize: FS2.lg }} aria-hidden="true" />
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name, street or city"
-              aria-label="Search properties"
-              style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', padding: '12px 0', fontFamily: FONT.body, fontSize: 14 }} />
-          </div>
-          {q && <Action kind="soft" small onClick={() => setQ('')}>Reset</Action>}
+              aria-label="Search properties" style={UI2.searchInput} />
+          </label>
+          {q && <Action kind="soft" onClick={() => setQ('')}>Reset</Action>}
         </div>
       )}
       <PropertyStatus status={status} count={shown.length} filtered={Boolean(q)}>
-        <PropertyCards cards={shown} cols={3} />
+        <PropertyRows cards={shown} />
       </PropertyStatus>
     </Band>
   );
@@ -136,7 +151,8 @@ function useProperty() {
   return (data && data.property) || { status: 'empty', item: null };
 }
 
-// Fixed page header for the Property Details page (PMS data, not a section).
+// Fixed page header for the Property Details page (PMS data, not a section) — = v2 detail header:
+// Breadcrumb (regular) · T2.heroHeading title · address (meta) │ price (T2.kpiValue)
 export function PropertyHeader() {
   const { compact, navigate } = useWebsite();
   const { status, item } = useProperty();
@@ -145,25 +161,30 @@ export function PropertyHeader() {
     return (
       <Band>
         <EmptyNote icon="ti-home-off">This property is not available.</EmptyNote>
-        <div style={{ textAlign: 'center', marginTop: 20 }}><Action kind="soft" to="PROPERTIES">Back to Properties</Action></div>
+        <div style={{ textAlign: 'center', marginTop: SP2.xl }}><Action kind="soft" to="PROPERTIES">Back to Properties</Action></div>
       </Band>
     );
   }
   return (
-    <Band style={{ paddingBottom: 24 }}>
-      <div style={{ fontFamily: FONT.body, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.muted, marginBottom: 12 }}>
-        <button type="button" onClick={() => navigate('PROPERTIES')} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: 'inherit' }}>Properties</button>
-        {'  /  '}<span style={{ color: NEUTRAL.text }}>{item.title}</span>
+    <Band style={{ paddingBottom: SP2.xl }}>
+      <div style={{ ...TEXT.lead(), display: 'flex', alignItems: 'center', gap: SP2.sm, marginBottom: SP2.md }}>
+        <button type="button" onClick={() => navigate('PROPERTIES')} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: V.accent }}>Properties</button>
+        <i className="ti ti-chevron-right" style={{ fontSize: FS2.sm }} aria-hidden="true" />
+        <span style={{ fontWeight: FW2.semibold, color: NEUTRAL.text }}>{item.title}</span>
       </div>
-      <div style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', justifyContent: 'space-between', alignItems: compact ? 'flex-start' : 'flex-end', gap: 12 }}>
-        <div>
+      <div style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', justifyContent: 'space-between', alignItems: compact ? 'flex-start' : 'flex-end', gap: SP2.md }}>
+        <div style={UI2.stack(SP2.sm)}>
           <Heading as="h1" level="h1">{item.title}</Heading>
-          {item.address && <Text muted style={{ marginTop: 6 }}><i className="ti ti-map-pin" aria-hidden="true" /> {item.address}</Text>}
+          {item.address && (
+            <div style={{ ...UI2.text.label, display: 'flex', gap: SP2.xs, alignItems: 'center' }}>
+              <i className="ti ti-map-pin" style={{ color: V.accent }} aria-hidden="true" />{item.address}
+            </div>
+          )}
         </div>
         {item.price && (
-          <div style={{ textAlign: compact ? 'left' : 'right' }}>
-            <span style={{ fontFamily: FONT.heading, fontSize: size('h1', compact), color: NEUTRAL.text }}>{item.price}</span>
-            <span style={{ fontFamily: FONT.body, fontSize: 13, color: NEUTRAL.muted }}> {item.priceUnit}</span>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: SP2.xs }}>
+            <span style={TEXT.figure()}>{item.price}</span>
+            <span style={TEXT.small()}>{item.priceUnit}</span>
           </div>
         )}
       </div>
@@ -185,65 +206,75 @@ export function PropertyGallerySection() {
     ...item.photos.map(url => ({ type: 'photo', url })),
   ];
   const [first, ...rest] = media;
-  const side = rest.slice(0, 2);
-  const lightboxItems = media;
+  // = v2 PhotoBento: big photo on the left, 2 × 2 tiles on the right; the last tile shows "+N" when more remain
+  const tiles = rest.slice(0, 4);
+  const more = rest.length - tiles.length;
   const countLabel = [
     videos.length ? `${videos.length} video${videos.length === 1 ? '' : 's'}` : null,
     item.photos.length ? `${item.photos.length} photo${item.photos.length === 1 ? '' : 's'}` : null,
   ].filter(Boolean).join(' · ');
+  const tile = { ...UI2.photoTile, padding: 0, border: 'none', cursor: 'zoom-in', display: 'block', width: '100%', height: '100%' };
+  const media0 = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' };
   return (
-    <Band style={{ paddingTop: 0, paddingBottom: 24 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: compact || !side.length ? '1fr' : '2fr 1fr', gap: 10, height: compact ? 'auto' : 460 }}>
+    <Band style={{ paddingTop: 0, paddingBottom: SP2.xl }}>
+      <div style={{ display: 'grid', gridTemplateColumns: compact || !tiles.length ? '1fr' : '1fr 1fr', gap: SP2.md, height: compact ? 'auto' : GALLERY_H }}>
         {first.type === 'video' ? (
-          <div style={{ position: 'relative', borderRadius: RADIUS.md, overflow: 'hidden', background: '#0F172A', height: compact ? 240 : '100%' }}>
-            <video src={first.url} muted autoPlay loop playsInline controls
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            <Tag tone="dark" style={{ position: 'absolute', top: 14, left: 14 }}>{countLabel}</Tag>
+          <div style={{ ...UI2.photoTile, background: VIDEO_BG, height: compact ? GALLERY_H_SM : '100%' }}>
+            <video src={first.url} muted autoPlay loop playsInline controls style={media0} />
+            <Tag style={{ position: 'absolute', top: SP2.md, left: SP2.md }}>{countLabel}</Tag>
             <button type="button" onClick={() => setOpen(0)} aria-label="Open gallery"
-              style={{ position: 'absolute', top: 12, right: 12, border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'zoom-in', background: 'rgba(15,23,42,0.7)', color: '#fff', fontSize: 12 }}>
-              Expand
+              style={{ ...UI2.photoTagGlass, position: 'absolute', top: SP2.md, right: SP2.md, cursor: 'zoom-in', gap: SP2.xs }}>
+              <i className="ti ti-arrows-maximize" aria-hidden="true" /> Expand
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setOpen(0)} style={{ padding: 0, border: 'none', cursor: 'zoom-in', background: 'none' }}>
-            <Picture src={first.url} alt={item.title} height={compact ? 240 : '100%'}>
-              <Tag tone="dark" style={{ position: 'absolute', top: 14, left: 14 }}>{`1 / ${countLabel}`}</Tag>
-            </Picture>
+          <button type="button" onClick={() => setOpen(0)} style={{ ...tile, height: compact ? GALLERY_H_SM : '100%' }}>
+            <img src={first.url} alt={item.title} style={media0} />
+            <Tag style={{ position: 'absolute', top: SP2.md, left: SP2.md }}>{countLabel}</Tag>
           </button>
         )}
-        {!compact && side.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateRows: `repeat(${side.length}, 1fr)`, gap: 10 }}>
-            {side.map((m, i) => (
-              <button key={m.url} type="button" onClick={() => setOpen(i + 1)} style={{ padding: 0, border: 'none', cursor: 'zoom-in', background: 'none' }}>
-                {m.type === 'video' ? (
-                  <div style={{ position: 'relative', height: '100%', borderRadius: RADIUS.md, overflow: 'hidden', background: '#0F172A' }}>
-                    <video src={m.url} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    <Tag tone="dark" style={{ position: 'absolute', top: 10, left: 10 }}>Video</Tag>
-                  </div>
-                ) : (
-                  <Picture src={m.url} alt="" height="100%" />
+        {!compact && tiles.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: tiles.length > 1 ? '1fr 1fr' : '1fr', gridTemplateRows: tiles.length > 2 ? '1fr 1fr' : '1fr', gap: SP2.md, minHeight: 0 }}>
+            {tiles.map((m, i) => (
+              <button key={m.url} type="button" onClick={() => setOpen(i + 1)} style={tile}>
+                {m.type === 'video'
+                  ? <video src={m.url} muted playsInline preload="metadata" style={{ ...media0, background: VIDEO_BG }} />
+                  : <img src={m.url} alt="" loading="lazy" style={media0} />}
+                {m.type === 'video' && <Tag style={{ position: 'absolute', top: SP2.sm, left: SP2.sm }}>Video</Tag>}
+                {more > 0 && i === tiles.length - 1 && (
+                  // = PhotoBento tile.more: navy scrim with a big count + caption
+                  <span style={{ position: 'absolute', inset: 0, ...UI2.center, flexDirection: 'column', gap: SP2.xxs, background: NEUTRAL.glass, color: NEUTRAL.white }}>
+                    <span style={{ ...TEXT.figure(), color: NEUTRAL.white }}>{`+${more}`}</span>
+                    <span style={{ ...TEXT.small(), color: NEUTRAL.onDark }}>more</span>
+                  </span>
                 )}
               </button>
             ))}
           </div>
         )}
       </div>
-      {open !== null && <Lightbox items={lightboxItems} startIndex={open} onClose={() => setOpen(null)} />}
+      {open !== null && <Lightbox items={media} startIndex={open} onClose={() => setOpen(null)} />}
     </Band>
   );
 }
 
+// Facts = v2 StatGroup (fill): soft round icon · label (12 grey) · value (T2.statInline), split by hairlines, in one white card
+const OVERVIEW_ICON = { Bedrooms: 'ti-bed', Bathrooms: 'ti-bath', Interior: 'ti-ruler-2', 'Security Deposit': 'ti-shield-lock', 'Lease Term': 'ti-calendar' };
 export function PropertyOverviewSection() {
   const { compact } = useWebsite();
   const { item } = useProperty();
   if (!item || !item.facts.length) return null;
+  const cols = compact ? 2 : item.facts.length;
   return (
-    <Band style={{ paddingTop: 0, paddingBottom: 24 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${compact ? 2 : item.facts.length}, minmax(0,1fr))`, gap: 16, background: V.panel, borderRadius: RADIUS.md, padding: compact ? 18 : 28 }}>
-        {item.facts.map(f => (
-          <div key={f.label}>
-            <div style={{ fontFamily: FONT.body, fontSize: 10, fontWeight: 600, letterSpacing: 1.2, textTransform: 'uppercase', color: V.accent }}>{f.label}</div>
-            <div style={{ fontFamily: FONT.heading, fontSize: compact ? 18 : 22, color: NEUTRAL.text, marginTop: 4 }}>{f.value}</div>
+    <Band style={{ paddingTop: 0, paddingBottom: 0 }}>
+      <div style={{ borderTop: `1px solid ${NEUTRAL.border}`, borderBottom: `1px solid ${NEUTRAL.border}`, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, rowGap: SP2.lg, padding: pad(SP2.lg, 0) }}>
+        {item.facts.map((f, i) => (
+          <div key={f.label} style={{ display: 'flex', gap: SP2.md, alignItems: 'center', minWidth: 0, padding: pad(0, SP2.xl, 0, i % cols ? SP2.xl : 0), borderLeft: i % cols ? `1px solid ${NEUTRAL.border}` : 'none' }}>
+            <div style={UI2.iconBox(SZ2.icon.md, SITE_TONE, { round: true })}><i className={`ti ${OVERVIEW_ICON[f.label] || 'ti-point'}`} aria-hidden="true" /></div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ ...UI2.text.caption, color: NEUTRAL.muted, fontSize: FS2.xs }}>{f.label}</div>
+              <div style={{ ...T2.statInline, marginTop: SP2.xxs, ...UI2.truncate }}>{f.value}</div>
+            </div>
           </div>
         ))}
       </div>
@@ -251,13 +282,15 @@ export function PropertyOverviewSection() {
   );
 }
 
+// Main-column block: OPEN on the page (no card) — eyebrow · title (T2.sectionTitle) · body; blocks split by
+// a hairline. Only the sidebar (apply · leasing contact) keeps cards.
 function DetailBlock({ eyebrow, title, children }) {
   return (
-    <div style={{ marginBottom: 40 }}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <Heading level="h3" as="h3" style={{ fontSize: 26, marginBottom: 16 }}>{title}</Heading>
+    <section style={{ paddingBottom: SP2.xxl, marginBottom: SP2.xxl, borderBottom: `1px solid ${NEUTRAL.border}` }}>
+      {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+      <Heading level="h3" as="h2" style={{ marginBottom: SP2.lg }}>{title}</Heading>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -265,7 +298,7 @@ export function PropertyDescriptionSection({ section }) {
   const { item } = useProperty();
   const c = useSectionContent(section.section);
   if (!item || !item.description) return null;
-  return <DetailBlock eyebrow={c.eyebrow} title={section.title}><Text level="lead">{item.description}</Text></DetailBlock>;
+  return <DetailBlock eyebrow={c.eyebrow} title={section.title}><Text muted>{item.description}</Text></DetailBlock>;
 }
 
 export function FloorPlanSection({ section }) {
@@ -275,9 +308,9 @@ export function FloorPlanSection({ section }) {
   if (!item || !item.floorPlans.length) return null;
   return (
     <DetailBlock eyebrow={c.eyebrow} title={item.floorPlanName || section.title}>
-      <Grid cols={Math.min(item.floorPlans.length, 2)} gap={12}>
+      <Grid cols={Math.min(item.floorPlans.length, 2)} gap={SP2.md}>
         {item.floorPlans.map((url, i) => (
-          <button key={url} type="button" onClick={() => setOpen(i)} style={{ padding: 0, border: 'none', background: NEUTRAL.white, borderRadius: RADIUS.md, cursor: 'zoom-in' }}>
+          <button key={url} type="button" onClick={() => setOpen(i)} style={{ border: 'none', background: V.panel, borderRadius: RADIUS.lg, padding: SP2.md, cursor: 'zoom-in' }}>
             <img src={url} alt={`Floor plan ${i + 1}`} style={{ width: '100%', display: 'block', borderRadius: RADIUS.md }} />
           </button>
         ))}
@@ -293,11 +326,11 @@ export function AmenitiesSection({ section }) {
   if (!item || !item.amenities.length) return null;
   return (
     <DetailBlock eyebrow={c.eyebrow} title={section.title}>
-      <Grid cols={2} gap={12}>
+      <Grid cols={2} gap={SP2.sm}>
         {item.amenities.map(name => (
-          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 12, background: V.panel, borderRadius: RADIUS.sm, padding: '14px 16px' }}>
-            <i className={`ti ${amenityIcon(name)}`} style={{ color: V.accent, fontSize: 18 }} aria-hidden="true" />
-            <span style={{ fontFamily: FONT.body, fontSize: 14, color: NEUTRAL.text }}>{name}</span>
+          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: SP2.md, background: V.panel, borderRadius: RADIUS.md, padding: SP2.sm }}>
+            <div style={UI2.iconBox(SZ2.icon.sm, { soft: NEUTRAL.white, strong: V.primary })}><i className={`ti ${amenityIcon(name)}`} aria-hidden="true" /></div>
+            <span style={{ ...TEXT.title(), ...UI2.truncate }}>{name}</span>
           </div>
         ))}
       </Grid>
@@ -311,45 +344,47 @@ export function IncludedServicesSection({ section }) {
   if (!item || !item.highlights.length) return null;
   return (
     <DetailBlock eyebrow={c.eyebrow} title={section.title}>
-      <Card tone="panel">
-        <Grid cols={2} gap={14}>
-          {item.highlights.map((h, i) => (
-            <div key={i} style={{ display: 'flex', gap: 10 }}>
-              <i className="ti ti-circle-check" style={{ color: V.accent, fontSize: 18 }} aria-hidden="true" />
-              <span style={{ fontFamily: FONT.body, fontSize: 14, color: NEUTRAL.text }}>{h}</span>
-            </div>
-          ))}
-        </Grid>
-      </Card>
+      <Grid cols={2} gap={SP2.md}>
+        {item.highlights.map((h, i) => (
+          <div key={i} style={{ display: 'flex', gap: SP2.sm, alignItems: 'flex-start' }}>
+            <CheckMark />
+            <span style={TEXT.title()}>{h}</span>
+          </div>
+        ))}
+      </Grid>
     </DetailBlock>
   );
 }
 
+// Units = v2 DataTable: soft grey header band (14 / 500) · 13px rows with faint separators
 export function AvailableUnitsSection({ section }) {
   const { item } = useProperty();
   const { compact, actions } = useWebsite();
   const canApply = useCapability('APPLY_NOW');
   const applyUnit = canApply && actions && actions.apply ? (u) => actions.apply(item, u.id) : null;
   if (!item || !item.units.length) return null;
+  const cols = compact ? '1fr auto' : '2fr 1fr 1fr 1fr 1.4fr';
+  const row = { display: 'grid', gridTemplateColumns: cols, gap: SP2.md, alignItems: 'center' };
   return (
     <DetailBlock title={section.title}>
-      <div style={{ background: NEUTRAL.white, borderRadius: RADIUS.md, boxShadow: SHADOW.card, overflow: 'hidden' }}>
-        {item.units.map((u, i) => (
-          <div key={u.id} style={{
-            display: 'grid', gridTemplateColumns: compact ? '1fr auto' : '2fr 1fr 1fr 1fr 1fr', gap: 12, alignItems: 'center',
-            padding: '14px 18px', borderTop: i ? `1px solid ${NEUTRAL.border}` : 'none', fontFamily: FONT.body, fontSize: 14, color: NEUTRAL.text,
-          }}>
-            <span style={{ fontWeight: 600 }}>{u.label}</span>
-            {!compact && <span>{u.beds !== null && u.beds !== undefined ? `${u.beds} bd` : ''}</span>}
-            {!compact && <span>{u.baths !== null && u.baths !== undefined ? `${u.baths} ba` : ''}</span>}
-            {!compact && <span>{u.sqft ? `${Number(u.sqft).toLocaleString()} sq ft` : ''}</span>}
-            <span style={{ textAlign: 'right', fontFamily: FONT.heading, fontSize: 17 }}>
-              {u.price || ''}
-              {applyUnit && <span style={{ marginLeft: 12 }}><Action small kind="soft" onClick={() => applyUnit(u)}>Apply</Action></span>}
-            </span>
-          </div>
-        ))}
-      </div>
+      {!compact && (
+        <div style={{ ...row, ...UI2.table.headBand }}>
+          {['Unit', 'Beds', 'Baths', 'Size'].map(h => <span key={h} style={UI2.table.th}>{h}</span>)}
+          <span style={{ ...UI2.table.th, textAlign: 'right' }}>Rent</span>
+        </div>
+      )}
+      {item.units.map((u, i) => (
+        <div key={u.id} style={{ ...row, padding: UI2.table.rowPad, borderTop: i ? `1px solid ${UI2.table.rule}` : 'none', ...TEXT.body() }}>
+          <span style={TEXT.title()}>{u.label}</span>
+          {!compact && <span>{u.beds !== null && u.beds !== undefined ? `${u.beds} bd` : ''}</span>}
+          {!compact && <span>{u.baths !== null && u.baths !== undefined ? `${u.baths} ba` : ''}</span>}
+          {!compact && <span>{u.sqft ? `${Number(u.sqft).toLocaleString()} sq ft` : ''}</span>}
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: SP2.md }}>
+            <span style={TEXT.title()}>{u.price || ''}</span>
+            {applyUnit && <Action small kind="soft" onClick={() => applyUnit(u)}>Apply</Action>}
+          </span>
+        </div>
+      ))}
     </DetailBlock>
   );
 }
@@ -368,31 +403,33 @@ export function ApplyCtaSection({ section }) {
     item.leaseTerm && { icon: 'ti-calendar', label: 'Lease term', value: item.leaseTerm },
   ].filter(Boolean);
   return (
-    <Card style={{ borderTop: `4px solid ${V.accent}`, marginBottom: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <div>
-          <Eyebrow style={{ marginBottom: 4 }}>{item.priceUnit ? 'Monthly rent' : 'Price'}</Eyebrow>
-          <span style={{ fontFamily: FONT.heading, fontSize: 34, color: NEUTRAL.text }}>{item.price || '—'}</span>
-          <span style={{ fontFamily: FONT.body, fontSize: 13, color: NEUTRAL.muted }}> {item.priceUnit}</span>
+    <Card style={{ marginBottom: SP2.lg }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: SP2.md }}>
+        <div style={UI2.stack(SP2.sm)}>
+          <div style={TEXT.label()}>{item.priceUnit ? 'Monthly rent' : 'Price'}</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: SP2.xs }}>
+            <span style={TEXT.figure()}>{item.price || '—'}</span>
+            <span style={TEXT.small()}>{item.priceUnit}</span>
+          </div>
         </div>
         {item.deposit && (
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontFamily: FONT.body, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.muted }}>Deposit</div>
-            <div style={{ fontFamily: FONT.body, fontSize: 17, fontWeight: 600, color: NEUTRAL.text }}>{item.deposit}</div>
+          <div style={{ ...UI2.stack(SP2.sm), textAlign: 'right' }}>
+            <div style={TEXT.label()}>Deposit</div>
+            <div style={TEXT.figureSm()}>{item.deposit}</div>
           </div>
         )}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 20 }}>
+      <div style={{ ...UI2.stack(SP2.sm), marginTop: SP2.xl }}>
         {canApply && <Action full icon="ti-bolt" onClick={onApply}>{c.button_label || 'Apply Now'}</Action>}
-        {canApply && c.helper_text && <div style={{ textAlign: 'center', fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>{c.helper_text}</div>}
+        {canApply && c.helper_text && <div style={{ ...TEXT.small(), textAlign: 'center' }}>{c.helper_text}</div>}
         {canTour && <Action kind="soft" full icon="ti-calendar-event">{c.tour_button_label || 'Schedule a Viewing'}</Action>}
       </div>
       {rows.length > 0 && (
-        <div style={{ marginTop: 20, borderTop: `1px solid ${NEUTRAL.border}`, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {rows.map(r => (
-            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontFamily: FONT.body, fontSize: 13 }}>
-              <span style={{ color: NEUTRAL.muted }}><i className={`ti ${r.icon}`} aria-hidden="true" /> {r.label}</span>
-              <span style={{ color: NEUTRAL.text, fontWeight: 600 }}>{r.value}</span>
+        <div style={{ marginTop: SP2.xl }}>
+          {rows.map((r, i) => (
+            <div key={r.label} style={UI2.kvRow(i === 0)}>
+              <span style={{ display: 'flex', gap: SP2.xs, alignItems: 'center' }}><i className={`ti ${r.icon}`} aria-hidden="true" /> {r.label}</span>
+              <span style={UI2.kvVal}>{r.value}</span>
             </div>
           ))}
         </div>
@@ -406,21 +443,27 @@ export function LeasingContactSection({ section }) {
   const c = useSectionContent(section.section);
   const contact = item && item.leadContact;
   if (!contact) return null;
+  // = SectionCard with a ListRow (avatar · name · org) and icon detail rows
+  const line = (icon, value) => value && (
+    <div style={{ display: 'flex', gap: SP2.md, alignItems: 'center', ...TEXT.body(), color: NEUTRAL.text }}>
+      <div style={UI2.iconBox(SZ2.icon.sm, SITE_TONE)}><i className={`ti ${icon}`} aria-hidden="true" /></div>{value}
+    </div>
+  );
   return (
-    <Card tone="panel" style={{ marginBottom: 16, padding: 22 }}>
-      <Eyebrow>{c.eyebrow || section.title}</Eyebrow>
-      <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+    <Card style={{ marginBottom: SP2.lg }}>
+      <CardHead title={section.title} sub={c.eyebrow} />
+      <div style={{ ...UI2.listRow, padding: pad(SP2.sm, 0) }}>
         {contact.photoUrl
-          ? <img src={contact.photoUrl} alt={contact.name} style={{ width: 56, height: 56, borderRadius: RADIUS.sm, objectFit: 'cover' }} />
+          ? <img src={contact.photoUrl} alt={contact.name} style={{ width: SZ2.icon.lg, height: SZ2.icon.lg, borderRadius: RADIUS.round, objectFit: 'cover' }} />
           : <Initials name={contact.name} />}
-        <div>
-          <div style={{ fontFamily: FONT.heading, fontSize: 20, color: NEUTRAL.text }}>{contact.name}</div>
-          {contact.orgName && <div style={{ fontFamily: FONT.body, fontSize: 12, color: V.accent, textTransform: 'uppercase', letterSpacing: 0.8 }}>{contact.orgName}</div>}
+        <div style={{ minWidth: 0 }}>
+          <div style={TEXT.title()}>{contact.name}</div>
+          {contact.orgName && <div style={TEXT.meta()}>{contact.orgName}</div>}
         </div>
       </div>
-      <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6, fontFamily: FONT.body, fontSize: 13, color: NEUTRAL.body }}>
-        {contact.phone && <span><i className="ti ti-phone" style={{ color: V.accent }} aria-hidden="true" /> {contact.phone}</span>}
-        {contact.email && <span><i className="ti ti-at" style={{ color: V.accent }} aria-hidden="true" /> {contact.email}</span>}
+      <div style={{ ...UI2.stack(SP2.sm), marginTop: SP2.sm }}>
+        {line('ti-phone', contact.phone)}
+        {line('ti-at', contact.email)}
       </div>
     </Card>
   );
@@ -430,9 +473,10 @@ export function FairHousingNoticeSection({ section }) {
   const c = useSectionContent(section.section);
   if (!c.text) return null;
   return (
-    <div style={{ display: 'flex', gap: 10, background: V.panel, borderRadius: RADIUS.sm, padding: '14px 16px', fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>
-      <i className="ti ti-shield" style={{ fontSize: 18 }} aria-hidden="true" />
+    <div style={{ ...UI2.tintRow, alignItems: 'flex-start', background: V.panel, ...TEXT.small() }}>
+      <i className="ti ti-shield-check" style={{ fontSize: FS2.lg, color: V.accent }} aria-hidden="true" />
       <span>{c.text}</span>
     </div>
   );
 }
+

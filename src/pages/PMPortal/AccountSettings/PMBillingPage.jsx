@@ -695,7 +695,7 @@ export default function PMBillingPage() {
 
   return (
     <PMPageShell activeId="account-billing" animate backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search portfolios, settings, or help…">
-      <Breadcrumb items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Billing & Payments' }]} />
+      <Breadcrumb regular items={[{ label: 'Account Settings', href: '/pm-portal/account/profile' }, { label: 'Billing & Payments' }]} />
 
       {/* the v1 Account Settings tab strip is left out, as on the other Account Settings pages (the sidebar lists every page) */}
       <section style={S.headBlock}>

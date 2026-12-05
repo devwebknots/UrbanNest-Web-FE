@@ -33,7 +33,7 @@ export default function LandlordSettingsFrame({ tab, onTab, userName, title, sub
   return (
     <PMPageShell key={tab} nav={<LandlordSettingsNav tab={tab} onTab={onTab} />} userName={userName} userRole="Landlord" animate
       backdrop={<ImageBackdrop image={backdropArt} />} searchPlaceholder="Search portfolios, settings, or help…">
-      <Breadcrumb items={[{ label: 'Account Settings', onClick: () => onTab('profile') }, { label: title }]} />
+      <Breadcrumb regular items={[{ label: 'Account Settings', onClick: () => onTab('profile') }, { label: title }]} />
       <section style={UI2.pageHead.block}>
         <div style={S.head}>
           <div style={UI2.minWidth0}>

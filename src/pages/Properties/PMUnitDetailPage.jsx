@@ -646,7 +646,7 @@ export default function PMUnitDetailPage() {
           <div style={UI2.errorBanner}><i className="ti ti-alert-triangle" aria-hidden="true" /> Failed to load unit: {error}</div>
         )}
 
-        <Breadcrumb items={[
+        <Breadcrumb regular items={[
           { label: 'Properties', onClick: () => navigate(-1) },
           { label: prop.name || '…', onClick: () => navigate(`/pm-portal/properties/${id}`) },
           { label: unitNo ? unitTitle : '…' },

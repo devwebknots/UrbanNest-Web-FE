@@ -894,7 +894,7 @@ export default function PMListingsOverview() {
 
   return (
     <PMPageShell activeId="listings" animate backdrop={<ImageBackdrop image={backdropArt} />}>
-      <Breadcrumb items={[
+      <Breadcrumb regular items={[
         { label: 'PM Portal', href: '/pm-portal/dashboard/my-dashboard' },
         { label: 'Marketing' },
         { label: 'Listings' },

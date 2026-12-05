@@ -18,6 +18,8 @@ import { C2, R2, FS2, LH2, SP2, SZ2, UI2 } from '../../constants';
 //   CHIP INPUT  ChipInput (listingWizardV2) — the input is the standard FIELD2.input (36px, same as every field);
 //               added chips wrap in a row under it (FIELD2.chipList / chip / chipX). Never restyle it per page.
 //   ICON FIELD  IconField — the standard FIELD2.input + leading icon (+ optional trailing button, e.g. show password).
+//   COLOUR      ColorField — field-height swatch (system picker) + the standard FIELD2.input with the hex code.
+//   GROUPS      many fields in collapsible groups → ExpandRow per group (title · n of m filled · status · chevron).
 //   COMPACT     FIELD2.inputSm / ChoiceTile — UI2.compact: 34px (SZ2.control.md) · 8px side padding · 12px text.
 //   SELECTION   Checkbox · RadioPill · Switch (FormControls.jsx) — on = light primary blue (G2.primaryButton /
 //               C2.primaryLight), never green. ChoiceTile (amenity) selected = C2.chipBlueHover + navy icon / text.

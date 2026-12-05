@@ -1661,7 +1661,7 @@ export default function LandlordUnitDetailPage() {
       >
         {error && <div style={UI2.errorBanner}><i className="ti ti-alert-circle" aria-hidden="true" /> {error}</div>}
 
-        <Breadcrumb items={[
+        <Breadcrumb regular items={[
           { label: 'Properties', href: '/landlord-portal/portfolio' },
           { label: loading ? '…' : (prop.name || 'Property'), href: `/landlord-portal/property/${propId}` },
           { label: loading ? '…' : (unitNo || 'Unit') },

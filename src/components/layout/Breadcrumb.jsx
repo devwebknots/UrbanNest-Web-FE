@@ -4,7 +4,7 @@ import { C2, FS2, FW2, SP2, T2, UI2 } from '../../constants';
 // ─── Breadcrumb (Design System v2) ───────────────────────────────────────────
 // Trail above a detail page's hero. Last item is the current page.
 //
-//   <Breadcrumb items={[{ label: 'Properties', href: '/landlord-portal/portfolio' }, { label: 'LL01' }]} />
+//   <Breadcrumb regular items={[{ label: 'Properties', href: '/landlord-portal/portfolio' }, { label: 'LL01' }]} />
 //
 // Item: { label, href?, onClick? }
 

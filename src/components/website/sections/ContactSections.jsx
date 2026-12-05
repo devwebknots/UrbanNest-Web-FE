@@ -2,58 +2,70 @@
 // details + form block. Owner content only. In preview mode the form is
 // fully inert: inputs are disabled and nothing is sent (decision D6's email
 // delivery is a later phase).
+//
+// Design System v2 — every size / weight / spacing is a v2 token. Detail lines = UI2.iconBox · caps label ·
+// value; the enquiry form IS the v2 form (ui/FormField + FIELD2.input / FIELD2.textarea + FIELD2.grid);
+// white v2 cards (SectionCard padding), tinted panels.
 
 import React from 'react';
 import { useWebsite, useSectionContent, numberedItems } from '../WebsiteContext';
-import { Band, Eyebrow, Heading, Text, Action, Card, IconBox, PREVIEW_NOTE } from '../primitives';
-import { FONT, NEUTRAL, RADIUS, SHADOW, V } from '../websiteTheme';
+import { Band, Eyebrow, Heading, Text, Action, Card, IconBox, CardHead, Tag, PREVIEW_NOTE } from '../primitives';
+import { NEUTRAL, RADIUS, V, TEXT, space } from '../websiteTheme';
+import { LH2, SP2, T2, UI2, pad } from '../../../constants';
+import FormField, { FIELD2 } from '../../ui/FormField';
 
-function DetailLine({ icon, label, value, onDark }) {
-  if (!value) return null;
+// = the v2 details list (UI2.detail — PM Subscription & Billing "Commercial Entity Info"): round icon box ·
+// caps label → value 14 / 400 · any further lines as grey 12 sub lines · hairline between rows, first row flush.
+function DetailLine({ icon, label, value, first }) {
+  const [line, ...rest] = String(value).split('\n');
   return (
-    <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-      <IconBox icon={icon} onDark={onDark} />
-      <div>
-        <div style={{ fontFamily: FONT.body, fontSize: 10, fontWeight: 600, letterSpacing: 1.2, textTransform: 'uppercase', color: onDark ? 'rgba(255,255,255,0.6)' : NEUTRAL.muted }}>{label}</div>
-        <div style={{ fontFamily: FONT.body, fontSize: 15, color: onDark ? NEUTRAL.white : NEUTRAL.text, whiteSpace: 'pre-line', marginTop: 2 }}>{value}</div>
+    <div className="un2-row-divided" style={UI2.detail.row(first)}>
+      <IconBox icon={icon} round />
+      <div style={UI2.detail.body}>
+        <span style={UI2.capsLabel}>{label}</span>
+        <span style={UI2.detail.value}>{line}</span>
+        {rest.length > 0 && <span style={{ ...T2.label, lineHeight: LH2.body, whiteSpace: 'pre-line' }}>{rest.join('\n')}</span>}
       </div>
     </div>
   );
 }
 
-function DetailsBody({ c, onDark = false, showDirectory = false }) {
+function DetailsBody({ c, showDirectory = false }) {
   const departments = showDirectory ? numberedItems(c, 'department', ['label', 'phone', 'email', 'note']) : [];
   const offices = showDirectory ? numberedItems(c, 'office', ['label', 'address']) : [];
+  const lines = [
+    { icon: 'ti-phone', label: 'Telephone', value: c.phone },
+    { icon: 'ti-at', label: 'Email', value: c.email },
+    { icon: 'ti-map-pin', label: 'Office', value: c.address },
+    { icon: 'ti-clock', label: 'Office hours', value: c.office_hours },
+  ].filter(l => l.value);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {c.company_name && <div style={{ fontFamily: FONT.heading, fontSize: 22, color: onDark ? NEUTRAL.white : NEUTRAL.text }}>{c.company_name}</div>}
+    <div style={UI2.stack(SP2.lg)}>
+      {c.company_name && <Heading level="h3" as="div">{c.company_name}</Heading>}
       {c.response_note && (
-        <div style={{ display: 'flex', gap: 8, background: onDark ? 'rgba(255,255,255,0.08)' : V.panel, borderRadius: RADIUS.sm, padding: '10px 14px', fontFamily: FONT.body, fontSize: 13, color: onDark ? NEUTRAL.white : NEUTRAL.body }}>
+        <div style={{ ...UI2.tintRow, background: V.soft, ...TEXT.small(), color: V.primary }}>
           <i className="ti ti-bolt" style={{ color: V.accent }} aria-hidden="true" />{c.response_note}
         </div>
       )}
-      <DetailLine icon="ti-phone" label="Telephone" value={c.phone} onDark={onDark} />
-      <DetailLine icon="ti-at" label="Email" value={c.email} onDark={onDark} />
-      <DetailLine icon="ti-map-pin" label="Office" value={c.address} onDark={onDark} />
-      <DetailLine icon="ti-clock" label="Office hours" value={c.office_hours} onDark={onDark} />
+      {lines.length > 0 && <div>{lines.map((l, i) => <DetailLine key={l.label} {...l} first={i === 0} />)}</div>}
       {departments.length > 0 && (
-        <div style={{ borderTop: `1px solid ${NEUTRAL.border}`, paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ borderTop: `1px solid ${NEUTRAL.border}`, paddingTop: SP2.lg, ...UI2.stack(SP2.md) }}>
           {departments.map((d, i) => (
-            <div key={i}>
-              <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.muted }}>{d.label}</div>
-              {d.phone && <div style={{ fontFamily: FONT.body, fontSize: 16, color: NEUTRAL.text }}>{d.phone}</div>}
-              {d.email && <div style={{ fontFamily: FONT.body, fontSize: 13, color: V.accent }}>{d.email}</div>}
-              {d.note && <div style={{ fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>{d.note}</div>}
+            <div key={i} style={UI2.stack(SP2.xxs)}>
+              <div style={TEXT.label()}>{d.label}</div>
+              {d.phone && <div style={TEXT.row()}>{d.phone}</div>}
+              {d.email && <div style={{ ...TEXT.small(), color: V.accent }}>{d.email}</div>}
+              {d.note && <div style={TEXT.meta()}>{d.note}</div>}
             </div>
           ))}
         </div>
       )}
       {offices.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={UI2.stack(SP2.sm)}>
           {offices.map((o, i) => (
-            <div key={i} style={{ background: V.panel, borderRadius: RADIUS.sm, padding: '10px 12px' }}>
-              <div style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', color: V.accent }}>{o.label}</div>
-              <div style={{ fontFamily: FONT.body, fontSize: 13, color: NEUTRAL.text }}>{o.address}</div>
+            <div key={i} style={{ background: V.panel, borderRadius: RADIUS.md, padding: pad(SP2.md, SP2.lg), ...UI2.stack(SP2.xxs) }}>
+              <div style={TEXT.eyebrow()}>{o.label}</div>
+              <div style={{ ...TEXT.body(), color: NEUTRAL.text }}>{o.address}</div>
             </div>
           ))}
         </div>
@@ -62,21 +74,19 @@ function DetailsBody({ c, onDark = false, showDirectory = false }) {
   );
 }
 
-function Field({ label, multiline, placeholder, required }) {
+// = the v2 form field (FormField label + FIELD2 box)
+function Field({ label, multiline, placeholder, required, full }) {
   const { mode } = useWebsite();
   const inert = mode === 'preview';
-  const style = {
-    width: '100%', boxSizing: 'border-box', border: `1px solid transparent`, background: V.panel, borderRadius: RADIUS.sm,
-    padding: '12px 14px', fontFamily: FONT.body, fontSize: 14, color: NEUTRAL.text, resize: 'vertical',
-  };
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ fontFamily: FONT.body, fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', color: NEUTRAL.body }}>
-        {label}{required ? ' *' : ''}
-      </span>
+    // wrapped in a <label> (display: contents keeps the FIELD2 grid) so clicking the label focuses the field
+    // and screen readers read it with the field — as the original form did
+    <label style={{ display: 'contents' }}>
+      <FormField label={`${label}${required ? ' *' : ''}`} full={full}>
       {multiline
-        ? <textarea rows={4} placeholder={placeholder} disabled={inert} style={style} />
-        : <input placeholder={placeholder} disabled={inert} style={style} />}
+        ? <textarea className="un2-focus-ring" rows={4} placeholder={placeholder} disabled={inert} style={FIELD2.textarea} />
+        : <input className="un2-focus-ring" placeholder={placeholder} disabled={inert} style={FIELD2.input} />}
+      </FormField>
     </label>
   );
 }
@@ -86,21 +96,18 @@ function EnquiryForm({ c, sectionTitle }) {
   // The property reference appears only on the Contact page (as in the design).
   const property = page === 'CONTACT' && data && data.property && data.property.item;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <Eyebrow>{c.eyebrow}</Eyebrow>
-        <Heading level="h3" as="h3" style={{ fontSize: 26 }}>{c.title || sectionTitle}</Heading>
-        {c.intro && <Text muted level="small" style={{ marginTop: 6 }}>{c.intro}</Text>}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '1fr 1fr', gap: 14 }}>
+    <div style={UI2.stack(SP2.lg)}>
+      {/* = SectionCard header: title · intro as subtitle · eyebrow as a tag on the right */}
+      <CardHead title={c.title || sectionTitle} sub={c.intro} aside={c.eyebrow ? <Tag tone="accent">{c.eyebrow}</Tag> : null} />
+      <div style={{ ...FIELD2.grid, ...(compact ? { gridTemplateColumns: '1fr' } : null) }}>
         <Field label="Your name" required placeholder="Full name" />
         <Field label="Email address" required placeholder="name@example.com" />
+        <Field label="Phone number" placeholder="Optional" full />
+        {property && <Field label="Property" placeholder={property.title} full />}
+        <Field label="Message" required multiline placeholder="How can we help?" full />
       </div>
-      <Field label="Phone number" placeholder="Optional" />
-      {property && <Field label="Property" placeholder={property.title} />}
-      <Field label="Message" required multiline placeholder="How can we help?" />
-      <div style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', gap: 12, alignItems: compact ? 'stretch' : 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontFamily: FONT.body, fontSize: 12, color: NEUTRAL.muted }}>
+      <div style={{ ...UI2.cardFoot, flexDirection: compact ? 'column' : 'row', alignItems: compact ? 'stretch' : 'center' }}>
+        <span style={{ ...TEXT.small(), display: 'flex', gap: SP2.xs, alignItems: 'center' }}>
           <i className="ti ti-lock" aria-hidden="true" /> {mode === 'preview' ? PREVIEW_NOTE : c.privacy_note}
         </span>
         <Action icon="ti-send">{c.button_label || 'Send'}</Action>
@@ -111,12 +118,13 @@ function EnquiryForm({ c, sectionTitle }) {
 
 // CONTACT_DETAILS on its own.
 export function ContactDetailsSection({ section }) {
+  const { compact } = useWebsite();
   const c = useSectionContent(section.section);
   return (
     <Band>
-      <Eyebrow rule>{c.eyebrow}</Eyebrow>
+      <Eyebrow pill>{c.eyebrow}</Eyebrow>
       <Heading as="h1" level="h1">{c.title || section.title}</Heading>
-      <Text muted level="lead" style={{ marginTop: 10, marginBottom: 32 }}>{c.intro}</Text>
+      <Text level="lead" style={{ marginTop: SP2.sm, marginBottom: space('block', compact) }}>{c.intro}</Text>
       <Card><DetailsBody c={c} showDirectory /></Card>
     </Band>
   );
@@ -128,45 +136,26 @@ export function ContactFormSection({ section }) {
   return <Band><Card><EnquiryForm c={c} sectionTitle={section.title} /></Card></Band>;
 }
 
-// CONTACT_DETAILS immediately followed by CONTACT_FORM: one block, as in the
-// designs. 'dark' (portfolio home / about) or 'split' (community home and
-// every Contact page).
+// CONTACT_DETAILS immediately followed by CONTACT_FORM: one block.
+// = v2 page-with-form layout, never a big coloured box: details OPEN on the page (left, 5 / 12) · the enquiry
+// form in ONE standard white card (right, 7 / 12, SectionCard padding). Phones: stacked.
+// Contact page: the heading is the page title (h1, display); elsewhere a section title (h2).
 export function ContactPair({ details, form }) {
-  const { compact, layout, page } = useWebsite();
+  const { compact, page } = useWebsite();
   const { content } = useWebsite();
   const d = content?.pages?.[page]?.[details.section] || {};
   const f = content?.pages?.[page]?.[form.section] || {};
-  const dark = layout === 'portfolio' && page !== 'CONTACT';
-
-  if (page === 'CONTACT') {
-    return (
-      <Band>
-        <Eyebrow rule>{d.eyebrow}</Eyebrow>
-        <Heading as="h1" level="h1" style={{ fontSize: compact ? 34 : 56 }}>{d.title || details.title}</Heading>
-        <Text muted level="lead" style={{ marginTop: 10, marginBottom: 36 }}>{d.intro}</Text>
-        <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '5fr 7fr', gap: 28, alignItems: 'start' }}>
-          <Card><DetailsBody c={d} showDirectory /></Card>
-          <Card style={{ padding: compact ? 22 : 40 }}><EnquiryForm c={f} sectionTitle={form.title} /></Card>
-        </div>
-      </Band>
-    );
-  }
-
+  const onContact = page === 'CONTACT';
   return (
     <Band>
-      <div style={{
-        display: 'grid', gridTemplateColumns: compact ? '1fr' : '1fr 1fr', borderRadius: RADIUS.md, overflow: 'hidden',
-        boxShadow: SHADOW.lift, background: dark ? V.dark : NEUTRAL.white,
-      }}>
-        <div style={{ padding: compact ? 24 : 48 }}>
-          <Eyebrow onDark={dark} rule={!dark}>{d.eyebrow}</Eyebrow>
-          <Heading level="h2" onDark={dark}>{d.title || details.title}</Heading>
-          <Text muted onDark={dark} style={{ marginTop: 12, marginBottom: 28 }}>{d.intro}</Text>
-          <DetailsBody c={{ ...d, company_name: dark ? '' : d.company_name }} onDark={dark} />
+      <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : '5fr 7fr', gap: compact ? SP2.xl : SP2.huge, alignItems: 'start' }}>
+        <div style={{ minWidth: 0 }}>
+          <Eyebrow pill={onContact}>{d.eyebrow}</Eyebrow>
+          <Heading as={onContact ? 'h1' : 'h2'} level={onContact ? 'display' : 'h2'} style={{ marginTop: onContact ? SP2.sm : 0 }}>{d.title || details.title}</Heading>
+          <Text level="lead" style={{ marginTop: SP2.xs, marginBottom: SP2.xl }}>{d.intro}</Text>
+          <DetailsBody c={d} showDirectory={onContact} />
         </div>
-        <div style={{ padding: compact ? 20 : 40, background: dark ? 'transparent' : V.panel }}>
-          <Card style={{ padding: compact ? 20 : 32 }}><EnquiryForm c={f} sectionTitle={form.title} /></Card>
-        </div>
+        <Card><EnquiryForm c={f} sectionTitle={form.title} /></Card>
       </div>
     </Band>
   );
@@ -181,16 +170,16 @@ export function LocationSection({ section }) {
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.replace(/\n/g, ', '))}`;
   return (
     <Band style={{ paddingTop: 0 }}>
-      <Card tone="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: SP2.lg, alignItems: 'center', justifyContent: 'space-between', padding: pad(SP2.lg, 0), borderTop: `1px solid ${NEUTRAL.border}`, borderBottom: `1px solid ${NEUTRAL.border}` }}>
+        <div style={{ display: 'flex', gap: SP2.md, alignItems: 'center' }}>
           <IconBox icon="ti-map-2" />
-          <div>
-            <Eyebrow style={{ marginBottom: 4 }}>{c.caption || section.title}</Eyebrow>
-            <div style={{ fontFamily: FONT.body, fontSize: 15, color: NEUTRAL.text, whiteSpace: 'pre-line' }}>{address}</div>
+          <div style={UI2.stack(SP2.xxs)}>
+            <div style={TEXT.label()}>{c.caption || section.title}</div>
+            <div style={{ ...TEXT.row(), whiteSpace: 'pre-line' }}>{address}</div>
           </div>
         </div>
-        <Action kind="outline" small href={mapsUrl} icon="ti-external-link">Open in Maps</Action>
-      </Card>
+        <Action kind="soft" small href={mapsUrl} icon="ti-external-link">Open in Maps</Action>
+      </div>
     </Band>
   );
 }

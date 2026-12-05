@@ -27,6 +27,7 @@ import ContentForm, { withDefaults } from '../UNAdminPortal/Configurations/Websi
 import { identityFor, publicSiteApi, websiteApi } from '../AccountBilling/accountApi';
 import { Notice, PAGE, Pill, PortalShell, errorText, statusLabel, useBillingOptions } from '../AccountBilling/billingShared';
 import { MODULE_WEBSITE, websiteRoutes } from './WebsitesPage';
+import WebsiteEditorV2 from './WebsiteEditorV2';
 
 const NO_REFS = { field_types: [], pages: [], sections: [] };
 
@@ -86,6 +87,18 @@ export default function WebsiteEditorPage({ portal = 'pm' }) {
     } catch (e) { setNotice({ kind: e.status === 400 || e.status === 409 ? 'warning' : 'error', text: errorText(e) }); }
     finally { setBusy(false); }
   };
+
+  // PM Portal: Design System v2 look (WebsiteEditorV2.jsx) — same data, Save and Publish
+  if (portal === 'pm') {
+    return (
+      <WebsiteEditorV2
+        site={site} notice={notice} onCloseNotice={() => setNotice(null)} onBack={() => navigate(routes.list)}
+        statusText={site ? statusLabel(options, 'website', site.status) : ''}
+        canEdit={canEdit} busy={busy} dirty={dirty} onSave={save} onPublish={publish}
+        manifest={manifest} content={content} onContentChange={(c) => { setContent(c); setDirty(true); }}
+        pages={pages} currentPage={currentPage} onPage={setPage} cards={cards} authLoading={authLoading} />
+    );
+  }
 
   let body;
   if (authLoading) body = null;

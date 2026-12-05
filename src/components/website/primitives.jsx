@@ -1,58 +1,67 @@
-// Shared building blocks for website sections (Phase 2 renderer).
-// Every section composes these, so spacing, type and actions behave the same
-// on every template.
+// Shared building blocks for website sections — Design System v2, one design for all three templates
+// (Independent PM · Landlord · Community). Every value is a v2 token / builder (see websiteTheme.js):
+//
+//   Band        page-width section band — v2 spacing (SPACE.band / gutter)
+//   Eyebrow     T2.eyebrow in the accent colour · `pill` = soft tinted pill (hero)
+//   Heading     the v2 heading presets (T2.heroHeading 24 · T2.pageTitle 18 · T2.sectionTitle 16)
+//   Text        T2.body · level="lead" = T2.lead · "small" = T2.label
+//   SectionHead eyebrow · heading · intro (+ aside on the right)
+//   Action      UI2.btn.base (+ UI2.btnSm) in the brand colour: primary (brand gradient) · accent · soft ·
+//               outline / light (dark surfaces only) · link — never a white button on a light surface
+//   Picture     photo (v2 placeholder surface) · Card = UI2.card (white, SH2.glass, no border, SectionCard padding)
+//   Tag         on a photo = UI2.photoTagGlass; soft / accent = UI2.pill in the site tone
+//   IconBox     UI2.iconBox in the site tone · EmptyNote = ui/EmptyState · Initials = UI2.avatar look
 
 import React from 'react';
 import { useWebsite } from './WebsiteContext';
-import { FONT, NEUTRAL, RADIUS, SHADOW, MAX_WIDTH, V, size } from './websiteTheme';
+import {
+  NEUTRAL, RADIUS, SHADOW, MAX_WIDTH, V, TEXT, HEADING, SITE_TONE, CARD_PAD, space,
+} from './websiteTheme';
+import { LS2, SP2, SZ2, T2, UI2, pad } from '../../constants';
+import EmptyState from '../ui/EmptyState';
 import placeholderImage from '../../assets/landlord/property-placeholder.jpg';
+// Hero photo when the owner sets none: the Landlord dashboard banner art (bright building framed by soft
+// waves, light sky) — made for the ProfileHero blend the website hero copies. (Shared file; read-only use.)
+import heroFallback from '../../assets/landlord/dashboard-hero-light.jpg';
+export const HERO_FALLBACK = heroFallback;
 
 export const PREVIEW_NOTE = 'Preview — not active';
 
-// Page-width band with consistent vertical rhythm.
+// Page-width band with the v2 section rhythm.
 export function Band({ children, tone = 'plain', style, id }) {
   const { compact } = useWebsite();
   const bg = tone === 'panel' ? V.panel : tone === 'dark' ? V.dark : 'transparent';
   return (
-    <section id={id} style={{ background: bg, padding: compact ? '40px 0' : '72px 0', ...style }}>
-      <div style={{ maxWidth: MAX_WIDTH, margin: '0 auto', padding: compact ? '0 20px' : '0 40px' }}>{children}</div>
+    <section id={id} style={{ background: bg, padding: pad(space('band', compact), 0), ...style }}>
+      <div style={{ maxWidth: MAX_WIDTH, margin: '0 auto', padding: pad(0, space('gutter', compact)) }}>{children}</div>
     </section>
   );
 }
 
-export function Eyebrow({ children, onDark = false, rule = false, style }) {
-  const { compact } = useWebsite();
+// `rule` is accepted for older callers but draws nothing (v2: no accent rule beside / above titles).
+export function Eyebrow({ children, onDark = false, pill = false, style }) {
   if (!children) return null;
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT.body, fontWeight: 600,
-      fontSize: size('eyebrow', compact), letterSpacing: 1.6, textTransform: 'uppercase',
-      color: onDark ? 'rgba(255,255,255,0.75)' : V.accent, marginBottom: 10, ...style,
-    }}>
-      {rule && <span style={{ width: 28, height: 1, background: 'currentColor' }} />}
-      {children}
-    </div>
-  );
+  const base = { ...TEXT.eyebrow(), display: 'flex', alignItems: 'center', gap: SP2.sm, marginBottom: SP2.sm };
+  const look = onDark
+    ? { color: NEUTRAL.onDarkMuted }
+    : pill
+      ? { display: 'inline-flex', background: V.soft, padding: pad(SP2.xs, SP2.md), borderRadius: RADIUS.pill }
+      : null;
+  return <div style={{ ...base, ...look, ...style }}>{children}</div>;
 }
 
 export function Heading({ as: Tag = 'h2', level = 'h2', children, onDark = false, style }) {
-  const { compact } = useWebsite();
   if (!children) return null;
-  return (
-    <Tag style={{
-      fontFamily: FONT.heading, fontWeight: 500, fontSize: size(level, compact), lineHeight: 1.15,
-      color: onDark ? NEUTRAL.white : NEUTRAL.text, margin: 0, letterSpacing: -0.3, ...style,
-    }}>{children}</Tag>
-  );
+  return <Tag style={{ ...(HEADING[level] || HEADING.h2), margin: 0, ...(onDark ? { color: NEUTRAL.white } : null), ...style }}>{children}</Tag>;
 }
 
 export function Text({ children, level = 'body', onDark = false, muted = false, style }) {
-  const { compact } = useWebsite();
   if (!children) return null;
+  const role = level === 'lead' ? TEXT.lead() : level === 'small' ? TEXT.small() : TEXT.body();
   return (
     <p style={{
-      fontFamily: FONT.body, fontSize: size(level, compact), lineHeight: 1.65, margin: 0, whiteSpace: 'pre-line',
-      color: onDark ? 'rgba(255,255,255,0.78)' : (muted ? NEUTRAL.muted : NEUTRAL.body), ...style,
+      ...role, margin: 0, whiteSpace: 'pre-line',
+      ...(onDark ? { color: NEUTRAL.onDark } : muted ? { color: NEUTRAL.muted } : null), ...style,
     }}>{children}</p>
   );
 }
@@ -60,16 +69,17 @@ export function Text({ children, level = 'body', onDark = false, muted = false, 
 export function SectionHead({ eyebrow, title, intro, center = false, onDark = false, aside }) {
   const { compact } = useWebsite();
   if (!eyebrow && !title && !intro) return null;
+  const row = !compact && aside;
   return (
     <div style={{
-      display: 'flex', flexDirection: compact || !aside ? 'column' : 'row', gap: 16,
-      justifyContent: 'space-between', alignItems: compact || !aside ? (center ? 'center' : 'flex-start') : 'flex-end',
-      textAlign: center ? 'center' : 'left', marginBottom: compact ? 24 : 36,
+      display: 'flex', flexDirection: row ? 'row' : 'column', gap: SP2.lg,
+      justifyContent: 'space-between', alignItems: row ? 'flex-end' : (center ? 'center' : 'flex-start'),
+      textAlign: center ? 'center' : 'left', marginBottom: space('block', compact),
     }}>
-      <div style={{ maxWidth: center ? 720 : 760 }}>
-        <Eyebrow onDark={onDark} rule={!center} style={center ? { justifyContent: 'center' } : null}>{eyebrow}</Eyebrow>
+      <div style={{ maxWidth: SZ2.heroContentMax }}>
+        <Eyebrow onDark={onDark} style={center ? { justifyContent: 'center' } : null}>{eyebrow}</Eyebrow>
         <Heading onDark={onDark}>{title}</Heading>
-        {intro && <Text muted onDark={onDark} style={{ marginTop: 12 }}>{intro}</Text>}
+        {intro && <Text level="lead" onDark={onDark} style={{ marginTop: SP2.xs }}>{intro}</Text>}
       </div>
       {aside}
     </div>
@@ -91,22 +101,23 @@ export function Action({ children, kind = 'primary', to, href, onDark = false, f
   // link — e.g. a capability the platform doesn't run yet) is shown disabled
   // rather than a button that does nothing.
   const inert = disabled || (!internal && !onClick && (mode === 'preview' || !href));
+  // v2 button colours in the brand colour. Never a white button on a light surface: `outline` / `light`
+  // there fall back to the soft (tinted) button.
+  const soft = { background: V.soft, color: V.primary };
   const palette = {
-    primary: { background: V.primary, color: NEUTRAL.white, border: '1px solid transparent' },
-    accent: { background: V.accent, color: NEUTRAL.white, border: '1px solid transparent' },
-    soft: { background: 'rgba(15,23,42,0.06)', color: NEUTRAL.text, border: '1px solid transparent' },
-    outline: { background: 'transparent', color: onDark ? NEUTRAL.white : NEUTRAL.text,
-      border: `1px solid ${onDark ? 'rgba(255,255,255,0.5)' : 'rgba(15,23,42,0.2)'}` },
-    light: { background: NEUTRAL.white, color: NEUTRAL.text, border: '1px solid transparent' },
-    link: { background: 'transparent', color: onDark ? NEUTRAL.white : NEUTRAL.text, border: 'none', padding: 0 },
-  }[kind];
+    primary: { background: V.gradient, color: NEUTRAL.white, boxShadow: SHADOW.button },
+    accent: { background: V.accent, color: NEUTRAL.white, boxShadow: SHADOW.button },
+    soft,
+    outline: onDark ? { background: 'transparent', color: NEUTRAL.white, border: `1px solid ${NEUTRAL.onDarkBorder}` } : soft,
+    light: onDark ? { background: NEUTRAL.white, color: V.primary } : soft,
+    link: { ...UI2.btn.link, color: onDark ? NEUTRAL.white : V.accent },
+  }[kind] || soft;
   const style = {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-    padding: kind === 'link' ? 0 : (small ? '9px 16px' : '14px 24px'), width: full ? '100%' : undefined,
-    fontFamily: FONT.body, fontSize: small ? 12 : 13, fontWeight: 600, letterSpacing: 0.8,
-    textTransform: 'uppercase', borderRadius: RADIUS.sm, cursor: inert ? 'not-allowed' : 'pointer',
+    ...UI2.btn.base, ...(small ? UI2.btnSm : null), ...palette,
+    ...(kind === 'link' ? { minHeight: 0, padding: 0, background: 'transparent', boxShadow: 'none' } : null),
+    width: full ? '100%' : undefined, cursor: inert ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap',
     opacity: inert && mode === 'preview' && !disabled ? 0.92 : (disabled ? 0.5 : 1),
-    textDecoration: 'none', boxSizing: 'border-box', ...palette,
+    textDecoration: 'none', boxSizing: 'border-box',
   };
   const handle = (e) => {
     e.preventDefault();
@@ -116,93 +127,159 @@ export function Action({ children, kind = 'primary', to, href, onDark = false, f
     else if (href) window.open(href, '_blank', 'noopener,noreferrer');
   };
   return (
-    <button type="button" style={style} onClick={handle} aria-disabled={inert || undefined}
+    <button type="button" className="un2-btn" style={style} onClick={handle} aria-disabled={inert || undefined}
       title={inert && mode === 'preview' ? PREVIEW_NOTE : undefined} data-inert={inert ? 'true' : undefined}>
-      {icon && <i className={`ti ${icon}`} aria-hidden="true" />}
+      {icon && <i className={`ti ${icon}`} style={UI2.btnIcon} aria-hidden="true" />}
       {children}
     </button>
   );
 }
 
-// Image with a Design System placeholder when no image is set.
-export function Picture({ src, alt = '', height, ratio, rounded = RADIUS.md, style, children }) {
+// Image with the v2 placeholder surface when no image is set.
+// fallback: image shown when src is empty (default = the property placeholder; the hero passes HERO_FALLBACK)
+export function Picture({ src, fallback = placeholderImage, alt = '', height, ratio, rounded = RADIUS.lg, style, children }) {
   return (
     <div style={{
-      position: 'relative', overflow: 'hidden', borderRadius: rounded, background: '#E7ECEA',
+      position: 'relative', overflow: 'hidden', borderRadius: rounded, background: NEUTRAL.photo,
       height, aspectRatio: ratio, ...style,
     }}>
-      <img src={src || placeholderImage} alt={alt} loading="lazy"
+      <img src={src || fallback} alt={alt} loading="lazy"
         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       {children}
     </div>
   );
 }
 
+// v2 card (= UI2.card / SectionCard): white · SH2.glass · no border · card padding. tone="panel" = tinted panel.
 export function Card({ children, style, padded = true, tone = 'white' }) {
   return (
     <div style={{
-      background: tone === 'panel' ? V.panel : NEUTRAL.white, borderRadius: RADIUS.md,
-      boxShadow: tone === 'panel' ? 'none' : SHADOW.card, padding: padded ? 28 : 0, ...style,
+      ...UI2.card, background: tone === 'panel' ? V.panel : NEUTRAL.white,
+      boxShadow: tone === 'panel' ? 'none' : SHADOW.card, padding: padded ? CARD_PAD : 0, ...style,
     }}>{children}</div>
   );
 }
 
-export function Grid({ children, cols = 3, gap = 24 }) {
-  const { compact } = useWebsite();
+const gridCols = (cols, compact, twoUp) => (compact ? (twoUp ? Math.min(cols, 2) : 1) : cols);   // narrow: 2 columns while there is room, 1 on phones
+
+// Open item columns (no cards): items sit on the page split ONLY by hairlines — a vertical line between items
+// in a row, a horizontal line between rows. Same column rules as Grid.
+export function LinedGrid({ children, cols = 3 }) {
+  const { compact, twoUp } = useWebsite();
+  const n = gridCols(cols, compact, twoUp);
+  const x = space('block', compact);
+  const items = React.Children.toArray(children);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${compact ? 1 : cols}, minmax(0, 1fr))`, gap }}>
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, rowGap: x }}>
+      {items.map((child, i) => (
+        <div key={child.key || i} style={{
+          minWidth: 0,
+          paddingLeft: i % n ? x : 0, paddingRight: (i % n) < n - 1 ? x : 0,
+          borderLeft: i % n ? `1px solid ${NEUTRAL.border}` : 'none',
+          ...(i >= n ? { paddingTop: x, borderTop: `1px solid ${NEUTRAL.border}` } : null),
+        }}>{child}</div>
+      ))}
+    </div>
+  );
+}
+
+export function Grid({ children, cols = 3, gap }) {
+  const { compact, twoUp } = useWebsite();
+  const n = gridCols(cols, compact, twoUp);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: gap === undefined ? space('gap', compact) : gap }}>
       {children}
     </div>
   );
 }
 
+// Tag. light / dark = on a photo (UI2.photoTagGlass); soft / accent = UI2.pill in the site tone.
 export function Tag({ children, tone = 'light', style }) {
   if (!children) return null;
-  const tones = {
-    light: { background: 'rgba(255,255,255,0.92)', color: NEUTRAL.text },
-    dark: { background: 'rgba(11,29,58,0.82)', color: NEUTRAL.white },
-    soft: { background: 'rgba(15,23,42,0.06)', color: NEUTRAL.body },
-    accent: { background: `color-mix(in srgb, ${V.accent} 16%, white)`, color: V.accent },
-  };
-  return (
-    <span style={{
-      display: 'inline-block', padding: '4px 8px', borderRadius: RADIUS.sm, fontFamily: FONT.body,
-      fontSize: 10, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase', ...tones[tone], ...style,
-    }}>{children}</span>
-  );
+  const look = tone === 'soft'
+    ? { ...UI2.pill(SITE_TONE), background: V.panel, color: NEUTRAL.body }
+    : tone === 'accent'
+      ? { ...UI2.pill(SITE_TONE), background: V.soft, color: V.primary }
+      : UI2.photoTagGlass;
+  return <span style={{ ...look, ...style }}>{children}</span>;
 }
 
-export function IconBox({ icon, onDark = false }) {
-  return (
-    <div style={{
-      width: 40, height: 40, borderRadius: RADIUS.sm, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: onDark ? 'rgba(255,255,255,0.1)' : `color-mix(in srgb, ${V.accent} 14%, white)`,
-      color: onDark ? NEUTRAL.white : V.accent, fontSize: 20, flexShrink: 0,
-    }}><i className={`ti ${icon}`} aria-hidden="true" /></div>
-  );
+export function IconBox({ icon, onDark = false, round = false }) {
+  const tone = onDark ? { soft: NEUTRAL.onDarkSurface, strong: NEUTRAL.white } : SITE_TONE;
+  return <div style={UI2.iconBox(SZ2.icon.md, tone, { round })}><i className={`ti ${icon}`} aria-hidden="true" /></div>;
 }
 
-// Honest empty state for PMS-driven sections with nothing to show.
+// Honest empty state for PMS-driven sections with nothing to show — the v2 EmptyState on a tinted panel.
 export function EmptyNote({ icon = 'ti-home-off', children }) {
   return (
-    <div style={{
-      padding: '36px 20px', textAlign: 'center', border: `1px dashed ${NEUTRAL.border}`, borderRadius: RADIUS.md,
-      color: NEUTRAL.muted, fontFamily: FONT.body, fontSize: 14,
-    }}>
-      <i className={`ti ${icon}`} style={{ fontSize: 28, display: 'block', marginBottom: 8 }} aria-hidden="true" />
-      {children}
+    <div style={{ background: V.panel, borderRadius: RADIUS.lg, padding: pad(SP2.huge, SP2.xl) }}>
+      <EmptyState icon={icon} text={children} />
     </div>
   );
 }
 
-// Initials avatar for people without a photo.
-export function Initials({ name, sizePx = 56 }) {
+// Initials avatar for people without a photo (= UI2.avatar in the brand gradient).
+export function Initials({ name, sizePx = SZ2.icon.lg }) {
   const initials = (name || '?').split(/\s+/).map(s => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
   return (
+    <div style={{ ...UI2.avatar(sizePx, { soft: V.primary, fg: NEUTRAL.white }), background: V.gradient, fontSize: sizePx * 0.38 }}>{initials}</div>
+  );
+}
+
+// Tick before a list item = the v2 round check badge (UI2.checkBadge) in the brand gradient.
+export function CheckMark() {
+  return <span style={{ ...UI2.checkBadge, background: V.gradient, marginTop: SP2.xxs }} aria-hidden="true"><i className="ti ti-check" /></span>;
+}
+
+// Card header = the v2 SectionCard header (UI2.cardHeader): card title (Playfair 16) · subtitle · aside, hairline under.
+export function CardHead({ title, sub, aside }) {
+  if (!title && !sub) return null;
+  return (
+    <div style={UI2.cardHeader}>
+      <div style={{ minWidth: 0 }}>
+        {title && <div style={UI2.cardTitle}>{title}</div>}
+        {sub && <div style={UI2.cardSubtitle}>{sub}</div>}
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+// Stats row = the v2 HeroStats SMALL version (HeroStats size="sm", the MINI row for tight spaces):
+// round tinted icon (SZ2.icon.md, site colour) · caps label (T2.eyebrow, grey, wide spacing) · value
+// (UI2.text.rowTitleLg 14 / 400 navy). Wide: one row, hairlines between, SP2.lg sides, the first stat on the
+// content line. Phones: 2-column grid, no hairlines (= .un2-phero-stats ≤ 860px). Open on the page (no card),
+// framed by a hairline above and below.
+// items [{ icon?, label, value }] — without an icon one is picked from the label.
+const STAT_ICONS = [
+  [/renew|retention|lease/i, 'ti-refresh'], [/support|emergency|hour|24/i, 'ti-headset'], [/manag|personal/i, 'ti-user-check'],
+  [/response|reply|answer|time/i, 'ti-clock'], [/satisf|rating|review|happy/i, 'ti-star'], [/year|experience/i, 'ti-award'],
+  [/propert|home|unit|door/i, 'ti-home'], [/tenant|resident|famil|client/i, 'ti-users'], [/occup|vacan/i, 'ti-key'],
+];
+const statIcon = (label = '') => (STAT_ICONS.find(([re]) => re.test(label)) || [null, 'ti-chart-bar'])[1];
+
+export function StatsRow({ items }) {
+  const { compact } = useWebsite();
+  if (!items.length) return null;
+  return (
     <div style={{
-      width: sizePx, height: sizePx, borderRadius: '50%', background: V.primary, color: NEUTRAL.white,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT.heading,
-      fontSize: sizePx * 0.38, flexShrink: 0,
-    }}>{initials}</div>
+      padding: pad(SP2.lg, 0), borderTop: `1px solid ${NEUTRAL.border}`, borderBottom: `1px solid ${NEUTRAL.border}`,
+      ...(compact
+        ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: pad(SP2.lg, SP2.md) }
+        : { display: 'flex', flexWrap: 'wrap', rowGap: SP2.lg }),
+    }}>
+      {items.map((s, i) => (
+        <div key={i} style={{
+          display: 'flex', alignItems: 'center', gap: SP2.sm, minWidth: 0,
+          ...(compact ? null : { padding: pad(0, SP2.lg, 0, i ? SP2.lg : 0), borderLeft: i ? `1px solid ${NEUTRAL.border}` : 'none' }),
+        }}>
+          <div style={UI2.iconBox(SZ2.icon.md, SITE_TONE, { round: true })}><i className={`ti ${s.icon || statIcon(s.label)}`} aria-hidden="true" /></div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ ...T2.eyebrow, color: NEUTRAL.muted, letterSpacing: LS2.wide }}>{s.label}</div>
+            <div style={{ ...UI2.text.rowTitleLg, color: NEUTRAL.text, marginTop: SP2.xxs }}>{s.value}</div>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

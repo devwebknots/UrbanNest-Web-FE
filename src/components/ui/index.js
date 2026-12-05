@@ -135,6 +135,8 @@ export { default as PaymentCard } from './PaymentCard';   // payment card visual
 export { default as LayersArt } from './LayersArt';   // glassy stack-of-layers mark for navy plan-card heads (PM Subscription)   // navy feature-card background (glow + wave band + sweep lines) — PM Subscription banner   // two tilted bank cards — "select an account" empty state (PM Bank Accounts)
 
 export { default as FormField, ReadField, SelectField, IconField, FIELD2 } from './FormField';
+export { default as ColorField } from './ColorField';   // colour picker: swatch + hex FIELD2.input (Website editor)
+export { default as ExpandRow } from './ExpandRow';     // expandable list row: title · status · chevron / meta → opens its content (Website editor)
 export { default as PasswordMeter } from './PasswordMeter';   // password strength under a password field (Sign Up, Verify Ownership)
 export { default as OtpInput } from './OtpInput';             // 6-digit code boxes (Verify Ownership)
 export { Switch, Checkbox, RadioPill, RadioMark, CheckMark, ChoiceTile, ChoiceCard } from './FormControls';

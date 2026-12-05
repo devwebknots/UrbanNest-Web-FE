@@ -28,6 +28,7 @@ import { ContactPair } from './sections/ContactSections';
 import { PropertyHeader } from './sections/PropertySections';
 import { Band, EmptyNote } from './primitives';
 import { themeVars, FONT, NEUTRAL, V, COMPACT_BELOW } from './websiteTheme';
+import { CQ2, LAYOUT2, SP2, SZ2 } from '../../constants';
 
 // Layout registry: renderer_key → layout variant. Both layouts share every
 // section; they differ only in chrome and a few presentation choices.
@@ -97,10 +98,10 @@ function PropertyDetailsBody({ pageConfig, mode, compact }) {
       <PropertyHeader />
       {full.map(s => renderSection(s, mode))}
       {(main.length > 0 || aside.length > 0) && (
-        <Band style={{ paddingTop: 24 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : 'minmax(0, 3fr) minmax(0, 2fr)', gap: compact ? 24 : 40, alignItems: 'start' }}>
+        <Band style={{ paddingTop: SP2.xxl }}>
+          <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : 'minmax(0, 3fr) minmax(0, 2fr)', gap: compact ? SP2.xxl : SP2.huge, alignItems: 'start' }}>
             <div style={{ order: compact ? 2 : 1 }}>{main.map(s => renderSection(s, mode))}</div>
-            <div style={{ order: compact ? 1 : 2, position: compact ? 'static' : 'sticky', top: 90 }}>{aside.map(s => renderSection(s, mode))}</div>
+            <div style={{ order: compact ? 1 : 2, position: compact ? 'static' : 'sticky', top: SZ2.topbar + SP2.lg }}>{aside.map(s => renderSection(s, mode))}</div>
           </div>
         </Band>
       )}
@@ -111,19 +112,26 @@ function PropertyDetailsBody({ pageConfig, mode, compact }) {
 export default function WebsiteRenderer({ manifest, content, data, page, mode = 'preview', onNavigate, actions }) {
   const [ref, width] = useContainerWidth();
   const compact = width < COMPACT_BELOW;
+  // narrow but roomy (editor side preview, tablets): card grids keep 2 columns; only phone widths go to 1
+  const twoUp = compact && width >= CQ2.asset;
+  // room for AssetRow's spread columns: the card's inner width (site width − page gutters − card padding) > CQ2.spread
+  const spreadRows = width - 2 * (LAYOUT2.pageX + LAYOUT2.cardX) > CQ2.spread;
   const layout = LAYOUT_REGISTRY[manifest?.renderer_key];
   const pages = enabledPages(manifest);
   const pageConfig = pages.find(p => p.page === page) || pages[0];
 
   const ctx = useMemo(() => ({
     manifest, content: content || {}, data: data || {}, page: pageConfig ? pageConfig.page : null,
-    mode, compact, layout, navigate: (to, params) => onNavigate && onNavigate(to, params),
+    mode, compact, twoUp, spreadRows, layout, navigate: (to, params) => onNavigate && onNavigate(to, params),
     actions: mode === 'live' ? (actions || {}) : {},
-  }), [manifest, content, data, pageConfig, mode, compact, layout, onNavigate, actions]);
+  }), [manifest, content, data, pageConfig, mode, compact, twoUp, spreadRows, layout, onNavigate, actions]);
 
   const root = {
     ...themeVars(content?.site), background: V.bg, color: NEUTRAL.text, fontFamily: FONT.body,
     minHeight: '100%', width: '100%',
+    // nothing may make the site wider than its frame (a wide word or row would shift the whole page sideways
+    // and leave a white strip past the site background); 'clip' keeps the sticky header working
+    overflowX: 'clip', overflowWrap: 'break-word',
   };
 
   let body;
